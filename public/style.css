@@ -128,7 +128,7 @@ body {
 
 /* ---- Level picker ---- */
 #levelbtn { background: transparent !important; padding: 2px 4px !important; }
-#levelpicker {
+#levelpicker, #keys {
   position: absolute;
   inset: 8px;
   max-width: 720px;
@@ -140,7 +140,13 @@ body {
   touch-action: pan-y;
   z-index: 5;
 }
-#levelpicker[hidden] { display: none; }
+#levelpicker[hidden], #keys[hidden] { display: none; }
+#keys { max-width: 420px; }
+.keys { border-collapse: collapse; width: 100%; font-size: 14px; }
+.keys th, .keys td { padding: 6px 4px; text-align: left; border-bottom: 1px solid #2a2640; }
+.keys th { font-weight: 600; white-space: nowrap; padding-right: 12px; }
+.keys .sep th { opacity: 0.7; font-weight: normal; padding-top: 14px; }
+.keys-note { opacity: 0.7; font-size: 13px; line-height: 1.4; margin: 10px 0 0; }
 .picker-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .picker-head button, .lvl {
   background: #2a2640; color: #eee; border: 0; border-radius: 8px; font: inherit;

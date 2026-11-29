@@ -36,6 +36,7 @@
         <div id="settings" role="menu" hidden>
           <button id="restart" type="button" role="menuitem" hidden>↺ Restart level</button>
           <button id="fullscreen" type="button" role="menuitem" hidden>⛶ Fullscreen</button>
+          <button id="keysbtn" type="button" role="menuitem">⌨ List keybinds</button>
           <button id="share" type="button" role="menuitem">🔗 Share room <b id="code">----</b></button>
           <button id="devskip" type="button" role="menuitem" hidden>⏭ Skip room (dev)</button>
         </div>
@@ -53,6 +54,24 @@
     <div id="levelpicker" hidden>
       <div class="picker-head"><b>Choose a level</b><button id="pickerclose" type="button" aria-label="Close">✕</button></div>
       <div id="levellist"></div>
+    </div>
+    <div id="keys" hidden>
+      <div class="picker-head"><b>Keybinds</b><button id="keysclose" type="button" aria-label="Close">✕</button></div>
+      <table class="keys">
+        <tr><th>← → / A D</th><td>Move</td></tr>
+        <tr><th>↑ / W / Space</th><td>Jump</td></tr>
+        <tr><th>Tab / Q</th><td>Switch character</td></tr>
+        <tr><th>R</th><td>Restart level</td></tr>
+        <tr><th>L</th><td>Choose a level</td></tr>
+        <tr><th>K</th><td>Show this list</td></tr>
+        <tr><th>Esc</th><td>Close menus</td></tr>
+        <tr class="sep"><th colspan="2">Challenge mode</th></tr>
+        <tr><th>E / Left Shift</th><td>Use active item (slot 1)</td></tr>
+        <tr><th>F</th><td>Use active item (slot 2)</td></tr>
+        <tr><th>Z / C</th><td>Switch slot 1 item</td></tr>
+        <tr><th>Shift+Z / Shift+C</th><td>Switch slot 2 item</td></tr>
+      </table>
+      <p class="keys-note">Left Shift uses your item when released. On touch, tap an item button to use it and swipe it left or right to switch.</p>
     </div>
   </main>
 

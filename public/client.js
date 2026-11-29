@@ -201,6 +201,9 @@
   function closePicker() { $('levelpicker').hidden = true; }
   $('levelbtn').addEventListener('click', () => ($('levelpicker').hidden ? openPicker() : closePicker()));
   $('pickerclose').addEventListener('click', closePicker);
+  const setKeys = (open) => { $('keys').hidden = !open; if (open) closePicker(); };
+  $('keysbtn').addEventListener('click', () => setKeys(true));
+  $('keysclose').addEventListener('click', () => setKeys(false));
   function setRoles(roles, active) {
     myRoles = roles;
     if (active !== myRole) { // start predicting the newly active character from scratch
@@ -388,8 +391,9 @@
     if (jumpKeys.has(e.code)) { e.preventDefault(); jumpQueued = true; }
     if (e.code === 'KeyR' && myRole) socket.emit('restart');
     if (e.code === 'Tab' || e.code === 'KeyQ') { e.preventDefault(); socket.emit('swap'); }
-    if (e.code === 'KeyL') $('levelpicker').hidden ? openPicker() : closePicker();
-    if (e.code === 'Escape') { closePicker(); setSettings(false); }
+    if (e.code === 'KeyL') { setKeys(false); $('levelpicker').hidden ? openPicker() : closePicker(); }
+    if (e.code === 'KeyK') setKeys($('keys').hidden);
+    if (e.code === 'Escape') { closePicker(); setKeys(false); setSettings(false); }
   });
   addEventListener('keyup', (e) => {
     const d = keyDir[e.code];
@@ -968,7 +972,7 @@
       btn.innerHTML = (it ? Bonuses.BY_ID[it.id].icon : '✦') + (many ? '<span class="cyc l">‹</span><span class="cyc r">›</span>' : '');
       btn.classList.toggle('spent', !it || !it.ready || it.cool);
       btn.classList.toggle('on', !!(it && it.id === 'phase' && me && me.phase));
-      btn.title = (it ? Bonuses.BY_ID[it.id].name : 'No item equipped: tap an item in the bar') + (many ? ' · swipe to switch' : '');
+      btn.title = (it ? Bonuses.BY_ID[it.id].name : 'No item equipped: tap an item in the bar') + (many ? ` · swipe or ${slot === 2 ? 'Shift+' : ''}Z/C to switch` : '');
     }
   }
   function useItem(slot = 1) {
@@ -994,6 +998,7 @@
   }
   function cycleItem(step, slot = 1) {
     if (run && run.locked[myRole]) return flashStatus('Phase replaces your other actives');
+    if (slot === 2 && !(run && run.secondSlot[myRole])) return flashStatus('No second active slot');
     const list = activeChoices(slot);
     if (!list.length) return flashStatus('No active items');
     const cur = list.findIndex((it) => it.uid === slotEquip(slot)[myRole]);
@@ -1024,13 +1029,25 @@
     });
     btn.addEventListener('pointercancel', () => { start = null; });
   }
+  // Z/C switch slot 1, Shift+Z/Shift+C switch slot 2. Left Shift alone uses slot 1, but on
+  // release, and only if no switch happened while it was held, so Shift+Z doesn't fire it.
+  let shiftUse = false;
   addEventListener('keydown', (e) => {
     if (mode !== 'challenge' || e.repeat) return;
-    if (e.code === 'KeyZ') cycleItem(-1);
-    if (e.code === 'KeyC') cycleItem(1);
-    if (e.code === 'KeyE' || e.code === 'ShiftLeft') useItem(1);
+    if (e.code === 'KeyZ' || e.code === 'KeyC') {
+      shiftUse = false;
+      cycleItem(e.code === 'KeyC' ? 1 : -1, e.shiftKey ? 2 : 1);
+    }
+    if (e.code === 'ShiftLeft') shiftUse = true;
+    if (e.code === 'KeyE') useItem(1);
     if (e.code === 'KeyF') useItem(2);
   });
+  addEventListener('keyup', (e) => {
+    if (e.code !== 'ShiftLeft') return;
+    if (shiftUse && mode === 'challenge') useItem(1);
+    shiftUse = false;
+  });
+  addEventListener('blur', () => { shiftUse = false; });
 
   // The map between rooms: team vote (rock paper scissors on a tie), then personal picks.
   function card(id, { chosen, votes, onPick }) {
