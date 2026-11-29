@@ -132,3 +132,32 @@ test('parseLevel rejects ragged rows and missing spawns', () => {
   assert.throws(() => P.parseLevel({ id: 'x', rows: ['#####', '#FW.#', '#####'] }), /exits/);
   assert.throws(() => P.parseLevel({ id: 'x', rows: ['######', '#FWfwZ', '######'] }), /unknown tile/);
 });
+
+test('ladder: jump on it to climb straight up through the rock and stand on top', () => {
+  // a cave (rows 5–7) under 2 rows of rock; the ladder runs from the top of row 3 to the cave floor
+  const def = {
+    id: 'ladder',
+    rows: ['########', '#....fw#', '#F.W...#', '########', '########', '#......#', '#......#', '#......#', '########'],
+    objects: [{ type: 'ladder', at: [4, 3], h: 5 }],
+  };
+  const level = P.parseLevel(def);
+  const T = P.TILE;
+  const b = P.createBody({ x: 2 * T, y: 8 * T - P.CHAR.height });
+  for (let i = 0; i < 10; i++) P.stepBody(level, b, NONE, []);
+  assert.ok(b.onGround, 'standing in the cave');
+  P.pressJump(b);
+  for (let i = 0; i < 10; i++) P.stepBody(level, b, NONE, []);
+  assert.ok(!b.climb, 'not on the ladder: just a jump');
+  for (let i = 0; i < 60; i++) P.stepBody(level, b, NONE, []);
+  b.x = 4 * T + 2; // at the ladder
+  P.pressJump(b);
+  P.stepBody(level, b, NONE, []);
+  assert.equal(b.climb, 1, 'climbing');
+  const ys = [];
+  for (let i = 0; i < 120 && b.climb; i++) { P.stepBody(level, b, RIGHT, []); ys.push(b.y); }
+  assert.ok(!b.climb, 'climb finished');
+  assert.ok(ys.every((y, i) => i === 0 || y < ys[i - 1]), 'straight up the whole way, steering ignored');
+  assert.equal(b.x, 4 * T + (T - P.CHAR.width) / 2, 'centred on the ladder');
+  for (let i = 0; i < 10; i++) P.stepBody(level, b, NONE, []);
+  assert.ok(b.onGround && Math.abs(b.y + P.CHAR.height - 3 * T) < 0.01, 'standing on the floor above the rock');
+});

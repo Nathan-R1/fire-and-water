@@ -124,6 +124,7 @@
   let statusOverride = null;
 
   let mode = 'campaign';
+  let devMode = false; // server runs with DEV=1: dev buttons in settings
   let levelLoad = 0; // server's load counter: snapshots from an older load are ignored
   function setLevel(info) {
     level = Physics.parseLevel(info.def);
@@ -157,7 +158,11 @@
     CHAR = msg.char;
     TILE = msg.tile;
     mode = msg.mode || 'campaign';
-    $('devskip').hidden = !msg.dev;
+    devMode = !!msg.dev;
+    $('devskip').hidden = !devMode;
+    $('devgoto').hidden = !devMode || mode !== 'challenge';
+    $('devreroll').hidden = !devMode || mode !== 'challenge';
+    $('devinvincible').hidden = !devMode || mode !== 'challenge';
     document.body.classList.toggle('challenge', mode === 'challenge');
     $('hearts').hidden = mode !== 'challenge';
     $('bar').hidden = mode !== 'challenge';
@@ -173,8 +178,35 @@
   // ---- Level picker ----
   let levelList = [];
   const WORLDS = { 1: 'Cinder Caves', 2: 'Tide Halls', 3: 'Gale Spire', 4: 'Twin Core', 5: 'Crate Works', 6: 'Pulley Mill', 7: 'Counterweights', 8: 'Grand Machine' };
+  // Dev mode in a challenge run: the picker lists the run's stages instead.
+  const STAGE_NAMES = ['Room 1', 'Room 2', 'Room 3', 'Room 4', 'Boss 1', 'Room 6', 'Room 7', 'Room 8', 'Room 9', 'Boss 2'];
+  function openStagePicker() {
+    const list = $('levellist');
+    list.innerHTML = '';
+    const grid = document.createElement('div');
+    grid.className = 'lvls';
+    STAGE_NAMES.forEach((name, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lvl' + (run && run.stage === i ? ' current' : '');
+      b.innerHTML = `<b>${i + 1}</b>${name}`;
+      b.addEventListener('click', () => { socket.emit('dev-goto', i); closePicker(); });
+      grid.append(b);
+    });
+    const reroll = document.createElement('button');
+    reroll.type = 'button';
+    reroll.className = 'lvl';
+    reroll.innerHTML = '<b>🎲</b>Reroll this one';
+    reroll.addEventListener('click', () => { socket.emit('dev-reroll'); closePicker(); });
+    grid.append(reroll);
+    list.append(grid);
+    $('pickertitle').textContent = 'Go to room (dev)';
+    $('levelpicker').hidden = false;
+  }
   function openPicker() {
+    if (mode === 'challenge' && devMode) return openStagePicker();
     if (mode === 'challenge') return flashStatus('No level picking in a challenge run');
+    $('pickertitle').textContent = 'Choose a level';
     if (!myRole || !levelList.length) return flashStatus(myRole ? 'Loading…' : 'Only players can change level');
     const list = $('levellist');
     list.innerHTML = '';
@@ -241,7 +273,7 @@
     if (s.run) renderRun(s.run, s.phase);
   });
 
-  const CAUSE = { lastchance: "didn't make it back in time", burrower: 'was caught by the burrower', mimic: 'was stabbed by a mimic box', fakechest: 'was bitten by a fake chest', charger: 'was run over by a charger', patrol: 'ran into a walker', bomb: 'was hit by a bomb', [T.LAVA]: 'fell in the lava', [T.WATER]: 'fell in the water', [T.ACID]: 'fell in the acid', sentry: 'touched a sentry', flyer: 'was caught by the flyer', walker: 'was squashed by the walker', shot: 'was shot', 'acid floor': 'was on the ground when it burned', drought: 'dried out in the drought', rain: 'was caught in the rain', flood: 'was caught in the acid flood' };
+  const CAUSE = { lastchance: "didn't make it back in time", burrower: 'was caught by the burrower', mimic: 'was stabbed by a mimic box', fakechest: 'was bitten by a fake chest', charger: 'was run over by a charger', patrol: 'ran into a walker', bomb: 'was hit by a bomb', [T.LAVA]: 'fell in the lava', [T.WATER]: 'fell in the water', [T.ACID]: 'fell in the acid', sentry: 'touched a sentry', flyer: 'was caught by the flyer', walker: 'was squashed by the walker', shot: 'was shot', 'acid floor': 'was on the ground when it burned', drought: 'dried out in the drought', rain: 'was caught in the rain', flood: 'was caught in the acid flood', leaf: 'touched the poison leaves', 'leaf shot': 'was hit by a flying leaf' };
   socket.on('event', (e) => {
     if (e.type === 'level') {
       setLevel(e);
@@ -262,7 +294,7 @@
       flashStatus(e.rare ? '✨ Rare chest! An uncommon team bonus after this room' : '📦 Chest! A team bonus after this room');
       if (e.role === myRole) navigator.vibrate?.(30);
     } else if (e.type === 'heal') {
-      flashStatus(`+${e.hearts} ❤ (${e.source === 'rest' ? 'Catch Your Breath' : 'Lifesteal'})`);
+      flashStatus(`+${e.hearts} ❤ (${{ rest: 'Catch Your Breath', heart: 'Heart' }[e.source] || 'Lifesteal'})`);
     } else if (e.type === 'solidify') {
       if (e.role === myRole) flashStatus('🪨 Solidify: this pool is hard now');
     } else if (e.type === 'stomp') {
@@ -293,6 +325,10 @@
 
   $('restart').addEventListener('click', () => socket.emit('restart'));
   $('devskip').addEventListener('click', () => socket.emit('dev-skip'));
+  $('devgoto').addEventListener('click', () => openPicker());
+  $('devreroll').addEventListener('click', () => socket.emit('dev-reroll'));
+  $('devinvincible').addEventListener('click', () => socket.emit('dev-invincible'));
+  socket.on('dev-msg', (m) => flashStatus(m));
 
   function updateStatus() {
     if (statusOverride) return;
@@ -463,7 +499,7 @@
     const enemiesBefore = predictedViews(true);
     me = {
       x: srv.x, y: srv.y, vx: srv.vx, vy: srv.vy, onGround: srv.onGround, coyoteT: srv.coyoteT, bufferT: srv.bufferT, pushing: srv.pushing,
-      jumpMul: srv.jumpMul, speedMul: srv.speedMul, maxAirJumps: srv.maxAirJumps, airJumps: srv.airJumps, flyT: srv.flyT, dashT: srv.dashT, dashDir: srv.dashDir, acidImmune: srv.acidImmune, magnet: srv.magnet, phase: srv.phase,
+      jumpMul: srv.jumpMul, speedMul: srv.speedMul, maxAirJumps: srv.maxAirJumps, airJumps: srv.airJumps, flyT: srv.flyT, dashT: srv.dashT, dashDir: srv.dashDir, acidImmune: srv.acidImmune, magnet: srv.magnet, phase: srv.phase, climb: srv.climb || 0,
     };
     resetLocalWorld(s);
     pending = pending.filter((p) => p.s > srv.ack);
@@ -632,7 +668,14 @@
       for (let tx = 0; tx < level.width; tx++) {
         const t = Physics.tileAt(level, tx, ty);
         const x = tx * TILE, y = ty * TILE;
-        if (t === T.SOLID) {
+        const wood = level.wood && level.wood.get(ty * level.width + tx);
+        if (wood) { // Old Oak's trunk (the branches sway: drawn each frame)
+          g.fillStyle = '#3b2414';
+          g.fillRect(x, y, TILE, TILE);
+          g.fillStyle = 'rgba(0, 0, 0, 0.18)';
+          g.fillRect(x + 6, y, 2, TILE); g.fillRect(x + 15, y + 4, 2, TILE - 8);
+          if (!Physics.isSolid(level, tx, ty - 1)) { g.fillStyle = '#6b4526'; g.fillRect(x, y, TILE, 3); }
+        } else if (t === T.SOLID) {
           g.fillStyle = COLORS.rock;
           g.fillRect(x, y, TILE, TILE);
           if (!Physics.isSolid(level, tx, ty - 1)) { g.fillStyle = COLORS.rockTop; g.fillRect(x, y, TILE, 4); }
@@ -649,6 +692,8 @@
         }
       }
     }
+    // Ladders: drawn over the rock, since you climb straight through it
+    for (const l of level.ladders || []) drawLadder(g, l.rect);
     // Doors
     for (const role of ['fire', 'water']) {
       const e = level.exits[role];
@@ -749,6 +794,28 @@
     });
   }
 
+  function drawLadder(g, { x, y, h }) {
+    g.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    g.fillRect(x + 3, y, TILE - 6, h);
+    g.fillStyle = '#c9a46a';
+    g.fillRect(x + 4, y, 3, h);
+    g.fillRect(x + TILE - 7, y, 3, h);
+    for (let ry = y + 5; ry < y + h; ry += 8) g.fillRect(x + 4, ry, TILE - 8, 2);
+  }
+
+  // A boss room's heart pickup, bobbing.
+  function drawHeartPickup(hp, now) {
+    const cx = hp.x + hp.w / 2, y = hp.y + Math.sin(now / 300) * 2;
+    ctx.fillStyle = '#ff4d6d';
+    ctx.beginPath();
+    ctx.moveTo(cx, y + hp.h);
+    ctx.bezierCurveTo(cx - hp.w * 0.7, y + hp.h * 0.45, cx - hp.w * 0.45, y - hp.h * 0.15, cx, y + hp.h * 0.28);
+    ctx.bezierCurveTo(cx + hp.w * 0.45, y - hp.h * 0.15, cx + hp.w * 0.7, y + hp.h * 0.45, cx, y + hp.h);
+    ctx.fill();
+    ctx.fillStyle = `rgba(255,255,255,${0.4 + 0.3 * Math.sin(now / 200)})`;
+    ctx.fillRect(cx - hp.w * 0.3, y + hp.h * 0.2, 3, 3);
+  }
+
   function drawGeysers(s, now) {
     for (const g of s.geysers || []) {
       ctx.fillStyle = 'rgba(160, 230, 255, 0.18)';
@@ -773,6 +840,19 @@
       ctx.moveTo(x + 3, y + 3); ctx.lineTo(x + n - 3, y + n - 3);
       ctx.moveTo(x + n - 3, y + 3); ctx.lineTo(x + 3, y + n - 3);
       ctx.stroke();
+    }
+  }
+
+  // Old Oak's branches, where they've swayed to.
+  function drawBranches(s) {
+    for (const r of Physics.platformRects(level, s)) {
+      if (r.branch === undefined) continue;
+      ctx.fillStyle = '#4e3019';
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+      ctx.fillRect(r.x, r.y + r.h - 6, r.w, 3);
+      ctx.fillStyle = '#6b4526';
+      ctx.fillRect(r.x, r.y, r.w, 3);
     }
   }
 
@@ -1268,6 +1348,15 @@
         const prop = Math.abs(Math.sin(now / 40)) * 10;
         ctx.fillRect(e.x + e.w / 2 - prop / 2, e.y - 2, prop, 2);
         ctx.fillStyle = '#ffb02e'; ctx.fillRect(e.x + e.w / 2 - 3, e.y + e.h - 4, 6, 4);
+      } else if (e.type === 'leaf') { // Old Oak's leaves: a clump of tiles, shaking before it shoots
+        const sx = e.shake ? Math.sin(now / 22) * 2.5 : 0, sy = e.shake ? Math.cos(now / 29) * 1.5 : 0;
+        for (const c of Enemies.leafClumps(level)[e.clump] || []) {
+          const x = c.tx * TILE + (e.dx || 0) + sx, y = c.ty * TILE + sy;
+          ctx.fillStyle = e.shake ? '#4fb83f' : '#2e8a35';
+          ctx.beginPath(); ctx.arc(x + TILE / 2, y + TILE / 2, TILE * 0.62, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(160, 230, 120, 0.35)';
+          ctx.beginPath(); ctx.arc(x + TILE * 0.38, y + TILE * 0.35, TILE * 0.22, 0, Math.PI * 2); ctx.fill();
+        }
       } else if (e.type === 'shooter') {
         ctx.fillStyle = '#8a86a8'; ctx.fillRect(e.x, e.y, e.w, e.h);
         ctx.fillStyle = '#ff6a2b'; ctx.fillRect(e.x + e.w / 2 - 4, e.y + e.h - 4, 8, 8);
@@ -1276,7 +1365,12 @@
     }
     ctx.fillStyle = '#ffb02e';
     for (const s of r.shots) {
-      ctx.fillStyle = s.kind === 'bomb' ? '#2a2640' : '#ffb02e';
+      ctx.fillStyle = s.kind === 'bomb' ? '#2a2640' : s.kind === 'leaf' ? '#5fd35a' : '#ffb02e';
+      if (s.kind === 'leaf') { // a spinning leaf
+        ctx.save(); ctx.translate(s.x + 5, s.y + 5); ctx.rotate(now / 90);
+        ctx.beginPath(); ctx.ellipse(0, 0, 7, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        continue;
+      }
       ctx.beginPath(); ctx.arc(s.x + 5, s.y + 5, 5, 0, Math.PI * 2); ctx.fill();
       if (s.kind === 'bomb') { ctx.fillStyle = '#ff6a2b'; ctx.fillRect(s.x + 4, s.y - 2, 2, 3); }
     }
@@ -1331,10 +1425,13 @@
     const world = predicting ? localState : Physics.cloneState(target);
     drawMechanisms(world);
     drawGeysers(world, now);
+    for (const l of world.ladders || []) drawLadder(ctx, l);
     drawPulleys(world);
+    drawBranches(world);
     drawBoxes(world);
     drawGems(target, now);
     if (target.run && target.run.chest) drawChest(target.run.chest, now);
+    if (target.run && target.run.heart) drawHeartPickup(target.run.heart, now);
     const scene = enemyScene(now);
     if (scene) drawEnemies(scene, now);
     if (target.run && target.run.ghost) {

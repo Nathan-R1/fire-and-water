@@ -256,9 +256,10 @@ test('personal passives change the physics of their owner only', () => {
   assert.equal(w.jumpMul, 1, "water doesn't get fire's powers");
 });
 
-test('boss 1: the flyer moves and the walker grows over 60 s', () => {
+test('boss 1: the flyer moves and the walker grows to full size in 15 s', () => {
   const r = run(12);
   r.run.stage = 4; r.loadStage();
+  for (let k = 0; k < 30 && r.levelDef.id === 'boss-1-oak'; k++) r.loadStage(); // the Twins
   assert.ok(r.levelDef.id.startsWith('boss-1'), r.levelDef.id);
   const flyer = r.run.enemies.find((e) => e.type === 'flyer');
   const walker = r.run.enemies.find((e) => e.type === 'walker');
@@ -268,8 +269,10 @@ test('boss 1: the flyer moves and the walker grows over 60 s', () => {
   tick(r, 60);
   assert.notEqual(flyer.x, fx);
   const s1 = walker.size;
-  tick(r, 60 * 30);
-  assert.ok(walker.size > s1 + 20, `walker grew from ${s1} to ${walker.size}`);
+  tick(r, 60 * 7);
+  assert.ok(walker.size > s1 + 20 && walker.size < walker.size1, `walker grew from ${s1} to ${walker.size} by 8 s`);
+  tick(r, 60 * 8);
+  assert.equal(walker.size, walker.size1, 'full size by 15 s');
 });
 
 test('boss 2: 3-2-1, then the ground burns for 0.1 s; acid skin survives; the turret shoots', () => {
@@ -494,25 +497,147 @@ test('each attempt waits: enemies and the clock start when someone moves', () =>
   assert.equal(r.run.started, false, 'and it waits again after a restart');
 });
 
-test('enemy mix: room 2 sentries or mimics; rooms 3–4 add patrolling walkers, never mixed; rooms 6–9 add a bomber', () => {
-  const kinds = { 1: new Set(), 2: new Set(), 6: new Set() };
+test('rooms 2–4: 1–2 sentries and 0–1 walker up top, plus an underground\'s two walkers; rooms 6–9 add a bomber', () => {
+  const kinds6 = new Set();
+  let undergrounds = 0, plain = 0, walkersUpTop = 0;
   for (let seed = 1; seed <= 40; seed++) {
-    for (const stage of [1, 2, 6]) {
+    for (const stage of [1, 2, 3, 6]) {
       const r = run(seed);
       r.run.stage = stage; r.loadStage();
-      const types = new Set(r.run.enemies.filter((e) => !e.chest).map((e) => e.type)); // fake chests come on their own
-      const ground = [...types].filter((t) => t !== 'bomber');
-      assert.ok(ground.length <= 1, `stage ${stage}: mixed ${ground}`);
+      const enemies = r.run.enemies.filter((e) => !e.chest); // fake chests come on their own
+      const types = new Set(enemies.map((e) => e.type));
       assert.equal(types.has('bomber'), stage >= 5, `stage ${stage}: bomber`);
-      for (const t of types) kinds[stage].add(t);
-      for (const e of r.run.enemies.filter((x) => x.type === 'patrol')) {
+      for (const e of enemies.filter((x) => x.type === 'patrol')) {
         assert.ok(e.x1 - e.x0 >= 2 * T - P.TILE * 0.2, 'a patrol route at least ~3 tiles long');
+      }
+      if (stage === 6) {
+        const ground = [...types].filter((t) => t !== 'bomber');
+        assert.ok(ground.length <= 1, `stage ${stage}: mixed ${ground}`);
+        for (const t of types) kinds6.add(t);
+        continue;
+      }
+      assert.equal(r.level.height, 23, 'levels keep their size');
+      const ug = r.underground;
+      if (ug) undergrounds++; else plain++;
+      const top = ug ? ug.top * T : Infinity;
+      const up = enemies.filter((e) => e.y < top), down = enemies.filter((e) => e.y >= top);
+      assert.ok([...new Set(up.map((e) => e.type))].every((t) => t === 'sentry' || t === 'patrol'), `seed ${seed} stage ${stage}: ${[...types]}`);
+      const sentries = up.filter((e) => e.type === 'sentry').length, walkers = up.filter((e) => e.type === 'patrol').length;
+      const room = C.sentrySpots(r.level, ug).length > 0; // some levels have nowhere safe for one
+      assert.ok(sentries >= (room ? 1 : 0) && sentries <= 2, `seed ${seed} stage ${stage}: ${sentries} sentries`);
+      assert.ok(walkers <= 1, `seed ${seed} stage ${stage}: ${walkers} walkers up top`);
+      walkersUpTop += walkers;
+      if (ug) {
+        const lo = Math.min(ug.shaft.x, ug.depth >= 10 ? ug.shaft.s2 : ug.shaft.s1) * T;
+        for (const e of down.concat(r.run.enemies.filter((x) => x.chest && x.y >= top), r.run.chest && r.run.chest.y >= top ? [r.run.chest] : [])) {
+          assert.ok((e.x ?? e.x0) >= lo, `seed ${seed} stage ${stage}: nothing spawns left of the steps`);
+        }
+        assert.equal(down.length, 2, 'two walkers underground');
+        assert.ok(down.every((e) => e.type === 'patrol'));
+      } else assert.equal(down.length, 0);
+    }
+  }
+  assert.ok(undergrounds > 5 && plain > 5, `some rooms have an underground (${undergrounds}) and some don't (${plain})`);
+  assert.ok(walkersUpTop > 5, 'some rooms have a walker up top');
+  assert.ok(kinds6.has('bomber'));
+});
+
+test('rooms 3–4 come from the hand-picked levels', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const r = run(seed);
+    for (const stage of [2, 3]) {
+      r.run.stage = stage; r.loadStage();
+      assert.ok(C.ROOMS_3_4.includes(parseInt(r.levelDef.id, 10)), `seed ${seed} stage ${stage}: ${r.levelDef.id}`);
+    }
+  }
+});
+
+// From standing on one tile, can a lone character jump onto a target floor (feet on row
+// `row`, somewhere in columns c0–c1) with the real physics? Tries a spread of start
+// columns, steering delays and how long to steer for.
+function canClimb(level, from, row, c0, c1) {
+  for (const sx of from.cols) for (const dir of [-1, 1]) for (let delay = 0; delay <= 24; delay += 3) for (let hold = 3; hold <= 45; hold += 3) {
+    const b = P.createBody({ x: sx * T + (T - P.CHAR.width) / 2, y: from.row * T - P.CHAR.height });
+    const st = P.createLevelState(level);
+    for (let i = 0; i < 5; i++) P.stepBody(level, b, {}, [], P.DT, st);
+    P.pressJump(b);
+    for (let i = 0; i < 90; i++) {
+      const steer = i >= delay && i < delay + hold;
+      P.stepBody(level, b, { left: steer && dir < 0, right: steer && dir > 0 }, [], P.DT, st);
+    }
+    const cx = Math.floor((b.x + P.CHAR.width / 2) / T);
+    if (b.onGround && Math.abs(b.y + P.CHAR.height - row * T) < 1 && cx >= c0 && cx <= c1) return true;
+  }
+  return false;
+}
+
+test('underground: the top rows move up, a cave with lava, water and two walkers, and a way back up', () => {
+  const made = { 5: 0, 10: 0 };
+  const span = (a, n) => Array.from({ length: n }, (_, k) => a + k);
+  for (const N of C.UNDERGROUND.depths) {
+    for (const def of g.LEVELS) {
+      const ug = C.underground({ rand: C.rng(7) }, def, N);
+      if (!ug) continue;
+      made[N]++;
+      const id = `${def.id} (${N} deep)`;
+      const level = P.parseLevel(ug.def);
+      assert.equal(level.height, def.rows.length, `${id}: same height`);
+      assert.equal(level.width, def.rows[0].length);
+      assert.equal(ug.top, level.height - N, `${id}: the cave is ${N} rows`);
+      assert.deepEqual(ug.def.rows.slice(1, ug.top - 2), def.rows.slice(N + 1, -2), `${id}: the level moved up ${N} rows`);
+      const lo = Math.min(ug.shaft.x, N >= 10 ? ug.shaft.s2 : ug.shaft.s1);
+      for (let y = ug.top; y < level.height - 1; y++) assert.ok(/^#+$/.test(ug.def.rows[y].slice(0, lo)), `${id}: filled in left of the steps (row ${y})`);
+      for (const w of ug.walkers) assert.ok(w.x0 >= lo * T, `${id}: walkers right of the steps`);
+      const cave = ug.def.rows.slice(ug.top).join('');
+      assert.ok(cave.includes('LL') && cave.includes('~~'), `${id}: a lava and a water pool in the cave`);
+      assert.equal(ug.walkers.length, 2, `${id}: two walkers`);
+      for (const w of ug.walkers) assert.ok(w.y > ug.top * T);
+      // the climb out, with the real physics
+      const { dir, ledge, s1, s2 } = ug.shaft, H = level.height, top = ug.top;
+      const near = (c, n) => span(dir > 0 ? c + 3 : c - n, n).filter((k) => k >= 1 && k <= level.width - 2); // the cave side
+      if (N >= 10) {
+        assert.ok(canClimb(level, { row: H - 1, cols: near(s2, 3) }, top + 6, s2, s2 + 2), `${id}: floor to low step`);
+        assert.ok(canClimb(level, { row: top + 6, cols: span(s2, 3) }, top + 3, s1, s1 + 2), `${id}: low step to high step`);
+      } else {
+        assert.ok(canClimb(level, { row: H - 1, cols: near(s1, 3) }, top + 3, s1, s1 + 2), `${id}: floor onto the step`);
+      }
+      const stepRow = top + 3;
+      assert.ok(canClimb(level, { row: stepRow, cols: span(s1, 3) }, top, ledge, ledge), `${id}: step to ledge`);
+      assert.ok(canClimb(level, { row: top, cols: [ledge] }, top - 2, 0, level.width), `${id}: ledge to the top`);
+      assert.equal(ug.def.rows[top - 1].slice(ug.shaft.x - 1, ug.shaft.x + 3), '#..#', `${id}: a 2-wide entrance`);
+      // the ladder: 2 from the right wall; jump at its foot and you end up on the floor above
+      const lad = level.ladders[0];
+      assert.ok(lad && lad.tx === level.width - 3, `${id}: a ladder 2 tiles from the right`);
+      const b = P.createBody({ x: lad.tx * T + 2, y: (H - 1) * T - P.CHAR.height });
+      const st = P.createLevelState(level);
+      for (let i = 0; i < 5; i++) P.stepBody(level, b, {}, [], P.DT, st);
+      P.pressJump(b);
+      for (let i = 0; i < 120; i++) P.stepBody(level, b, {}, [], P.DT, st);
+      assert.ok(b.onGround && Math.abs(b.y + P.CHAR.height - (top - 2) * T) < 0.01, `${id}: the ladder leads to the floor above`);
+      for (const el of g.ROLES) assert.equal(P.hazardUnder(level, b, el, st), 0, `${id}: nothing deadly at the top`);
+      // objects moved up with the rows
+      for (const [o, o2] of (def.objects || []).map((o, i) => [o, ug.def.objects[i]])) {
+        if (o.at) assert.deepEqual(o2.at, [o.at[0], o.at[1] - N]);
       }
     }
   }
-  assert.deepEqual([...kinds[1]].sort(), ['mimic', 'sentry']);
-  assert.deepEqual([...kinds[2]].sort(), ['mimic', 'patrol', 'sentry']);
-  assert.ok(kinds[6].has('bomber'));
+  assert.ok(made[5] >= 12 && made[10] >= 8, `enough levels can have one (${JSON.stringify(made)})`);
+});
+
+test('underground: roll none / 5 rows / 10 rows first (a third each), then pick a level that fits', () => {
+  const seen = { none: 0, 5: 0, 10: 0 };
+  for (let seed = 1; seed <= 150; seed++) {
+    const r = run(seed);
+    for (const stage of [1, 2, 3]) {
+      r.run.stage = stage; r.loadStage();
+      const ug = r.underground;
+      seen[ug ? ug.depth : 'none']++;
+      const orig = g.LEVELS.find((l) => l.id === r.levelDef.id);
+      if (ug) assert.ok(C.fitsUnderground(orig, ug.depth), `${orig.id} fits ${ug.depth} rows`);
+      if (stage >= 2) assert.ok(C.ROOMS_3_4.includes(parseInt(orig.id, 10)), 'still from the rooms 3–4 list');
+    }
+  }
+  for (const k of ['none', 5, 10]) assert.ok(seen[k] > 120 && seen[k] < 180, `about a third each: ${JSON.stringify(seen)}`);
 });
 
 test('patrolling walkers pace between the ends of their route', () => {
@@ -756,16 +881,151 @@ test('Leapfrog: the bomber patrols one section of the top of the room', () => {
   assert.ok(width >= 6 && width < 20, `covers one section (${width.toFixed(1)} tiles)`);
 });
 
-test('boss 1 picks one of three arenas, each with its own twin patrols', () => {
-  const seen = new Set();
-  for (let seed = 1; seed <= 40; seed++) {
+test('boss 1 is Old Oak half the time, otherwise the Twins in one of three arenas', () => {
+  const seen = new Map();
+  for (let seed = 1; seed <= 120; seed++) {
     const r = run(seed);
     r.run.stage = 4; r.loadStage();
-    seen.add(r.levelDef.id);
+    seen.set(r.levelDef.id, (seen.get(r.levelDef.id) || 0) + 1);
+    if (r.levelDef.id === 'boss-1-oak') {
+      assert.ok(r.run.enemies.length > 0 && r.run.enemies.every((e) => e.type === 'leaf'), 'the oak\'s leaves, no twins');
+      continue;
+    }
     const flyer = r.run.enemies.find((e) => e.type === 'flyer');
     assert.equal(flyer.y, r.levelDef.boss.flyer.y * T, 'flies where this arena says');
   }
-  assert.deepEqual([...seen].sort(), ['boss-1', 'boss-1b', 'boss-1c']);
+  assert.deepEqual([...seen.keys()].sort(), ['boss-1', 'boss-1-oak', 'boss-1b', 'boss-1c']);
+  const oak = seen.get('boss-1-oak');
+  assert.ok(oak > 40 && oak < 80, `Old Oak about half the time (${oak} of 120)`);
+});
+
+// Load boss 1 until it's the given arena.
+// need: [x, y] tiles that must have a branch (Old Oak drops 2 of its 6 at random).
+function bossArena(r, id, need = []) {
+  r.run.stage = 4;
+  const ok = () => r.levelDef && r.levelDef.id === id && need.every(([x, y]) => r.levelDef.rows[y][x] === '=');
+  for (let k = 0; k < 200 && !ok(); k++) r.loadStage();
+  assert.ok(ok(), `${id} with branches at ${JSON.stringify(need)}`);
+  assert.equal(r.levelDef.id, id);
+}
+
+test('Old Oak: the trunk is solid; leaves hurt to touch', () => {
+  const r = run(5);
+  bossArena(r, 'boss-1-oak', [[11, 18], [27, 18]]);
+  assert.ok(P.isSolid(r.level, 19, 15) && r.level.wood.get(15 * r.level.width + 19) === 'trunk', 'the trunk is solid wood');
+  assert.ok(P.platformRects(r.level, r.state).some((p) => p.branch !== undefined && p.x === 11 * T && p.w === 7 * T), 'branches are platforms');
+  // fire steps into the clump at the end of the low right branch, wherever it has swayed to
+  const leaf = r.run.enemies.find((e) => e.x === 29 * T);
+  const f = r.players.fire.body;
+  Object.assign(f, { x: 29 * T + (leaf.dx || 0) + 2, y: 17 * T - 6, vx: 0, vy: 0 });
+  tick(r);
+  assert.equal(r.phase, 'dead');
+  assert.equal(r.run.hearts, C.HEARTS.start - 1);
+});
+
+test('Old Oak: stand within a tile of a clump and it shakes for 1 s, then shoots a leaf at you', () => {
+  const r = run(6);
+  bossArena(r, 'boss-1-oak', [[27, 18]]);
+  for (const role of g.ROLES) r.run.invuln[role] = 1e9;
+  const leaf = r.run.enemies.find((e) => e.x === 29 * T); // at the end of the low right branch
+  const f = r.players.fire.body;
+  const branch = () => P.platformRects(r.level, r.state).find((p) => p.branch !== undefined && p.x === 22 * T && p.w === 6 * T);
+  // stand on that branch, `gap` px left of where the clump is now
+  const stand = (gap) => Object.assign(f, { x: 29 * T + (leaf.dx || 0) - P.CHAR.width - gap, y: branch().y - P.CHAR.height, vx: 0, vy: 0 });
+  stand(2 * T); tick(r, 1);
+  assert.equal(leaf.mode, 'idle', 'out of reach');
+  stand(12); tick(r, 1);
+  assert.equal(leaf.mode, 'shake', 'within a tile');
+  assert.ok(C.view(r).enemies.find((e) => e.id === leaf.id && e.mode === 'shake'), 'sent to the client');
+  tick(r, 55);
+  assert.equal(r.run.shots.filter((x) => x.kind === 'leaf').length, 0, 'still shaking');
+  tick(r, 8);
+  const shot = r.run.shots.find((x) => x.kind === 'leaf');
+  assert.ok(shot, 'shot after a second');
+  assert.ok(shot.vx < 0, 'toward fire, on its left');
+  assert.equal(leaf.mode, 'idle');
+  tick(r, 60);
+  stand(12); tick(r, 1);
+  assert.equal(leaf.mode, 'idle', 'rests a while');
+  tick(r, 70);
+  stand(12); tick(r, 1);
+  assert.equal(leaf.mode, 'shake', 'then goes again');
+});
+
+test('Old Oak: leaves sway a tile each way; branches rise a tile and back together, carrying you', () => {
+  const r = run(7);
+  bossArena(r, 'boss-1-oak', [[11, 18]]);
+  for (const role of g.ROLES) r.run.invuln[role] = 1e9;
+  const leaf = r.run.enemies[0];
+  const branches = () => P.platformRects(r.level, r.state).filter((p) => p.branch !== undefined);
+  const home = r.level.branches.map((b) => b.ty * T);
+  // fire stands on the low left branch
+  const f = r.players.fire.body;
+  const low = () => branches().find((p) => p.x === 11 * T);
+  Object.assign(f, { x: 12 * T + 2, y: low().y - P.CHAR.height, vx: 0, vy: 0, onGround: true });
+  let minDx = Infinity, maxDx = -Infinity, minOff = Infinity, maxOff = -Infinity;
+  for (let i = 0; i < 60 * 6; i++) {
+    tick(r);
+    minDx = Math.min(minDx, leaf.dx); maxDx = Math.max(maxDx, leaf.dx);
+    const offs = branches().map((p, k) => p.y - home[k]);
+    assert.ok(offs.every((o) => Math.abs(o - offs[0]) < 1e-9), 'all branches together');
+    minOff = Math.min(minOff, offs[0]); maxOff = Math.max(maxOff, offs[0]);
+    assert.ok(Math.abs(f.y + P.CHAR.height - low().y) < 1, `fire rides the branch (tick ${i})`);
+  }
+  assert.ok(minDx < -0.95 * T && maxDx > 0.95 * T, `leaves sway a tile each way (${minDx.toFixed(1)}…${maxDx.toFixed(1)})`);
+  assert.ok(minOff < -0.99 * T && maxOff > -0.01, `branches rise a tile and come back (${minOff.toFixed(1)}…${maxOff.toFixed(1)})`);
+  assert.ok(maxOff <= 0, 'never below where the level draws them');
+});
+
+test('Old Oak: a box sits centred on top of the trunk', () => {
+  const r = run(8);
+  bossArena(r, 'boss-1-oak');
+  tick(r, 30);
+  const box = r.state.boxes.find((b) => b.x + b.w / 2 === 20 * T);
+  assert.ok(box, 'there is a box');
+  assert.equal(box.x + box.w / 2, 20 * T, 'centred on the 4-wide trunk (columns 18–21)');
+  assert.equal(box.y + box.h, 11 * T, 'resting on the top of the trunk');
+});
+
+test('Old Oak: two square clumps of leaves grow on the trunk, sway out past the bark and shoot', () => {
+  const r = run(8);
+  bossArena(r, 'boss-1-oak', [[11, 18]]);
+  assert.ok(P.isSolid(r.level, 18, 16) && P.isSolid(r.level, 21, 13), 'still solid trunk');
+  const onTrunk = r.run.enemies.filter((e) => e.type === 'leaf' && e.w === 2 * T && e.h === 2 * T && P.isSolid(r.level, e.x / T, e.y / T));
+  assert.deepEqual(onTrunk.map((e) => [e.x / T, e.y / T]).sort(), [[18, 16], [20, 13]]);
+  r.run.enemies = r.run.enemies.filter((e) => onTrunk.includes(e));
+  r.run.started = true;
+  // the left one sways a tile out of the bark: on the low branch right next to the trunk it gets you
+  const leaf = onTrunk.find((e) => e.x === 18 * T);
+  const f = r.players.fire.body;
+  let hit = false;
+  for (let i = 0; i < 4 * 60 && !hit; i++) {
+    const br = P.platformRects(r.level, r.state).find((p) => p.branch !== undefined && p.x === 11 * T);
+    Object.assign(f, { x: 18 * T - P.CHAR.width, y: br.y - P.CHAR.height, vx: 0, vy: 0, onGround: true });
+    leaf.rest = 99; // no shooting for this part
+    hit = C.updateEnemies(r, P.DT).some((h) => h.role === 'fire' && h.cause === 'leaf');
+    r.state.sway += P.DT;
+  }
+  assert.ok(hit, 'touched the leaves when they swayed out');
+  // and they shoot out of the wood at someone close by
+  leaf.rest = 0; leaf.mode = 'idle';
+  Object.assign(f, { x: 16 * T, y: 18 * T - P.CHAR.height });
+  for (let i = 0; i < 2 * 60 && !r.run.shots.some((s) => s.kind === 'leaf'); i++) C.updateEnemies(r, P.DT);
+  const shot = r.run.shots.find((s) => s.kind === 'leaf');
+  assert.ok(shot, 'shot');
+  assert.ok(!P.isSolid(r.level, Math.floor((shot.x + 4) / T), Math.floor((shot.y + 4) / T)), 'starting outside the trunk');
+});
+
+test('Old Oak: there is a way over the tree that touches no leaves', () => {
+  const def = require('../levels/boss-1-oak.json');
+  const { analyse } = require('../tools/levelcheck');
+  const leavesAsRock = { ...def, rows: def.rows.map((row) => row.replace(/g/g, '#')) };
+  const a = analyse(leavesAsRock);
+  const L = P.parseLevel(def);
+  for (const el of g.ROLES) {
+    const e = L.exits[el];
+    assert.ok(a.reach[el].has(`${e.tx},${e.ty}`), `${el} can reach its door`);
+  }
 });
 
 test('Half Walls: the ground twin is shut in the middle room until a lever opens a gate', () => {
@@ -923,7 +1183,7 @@ test('Solidify: harden your own pool so your teammate can walk on it', () => {
 test('pools: Challenge rooms get lava and water in dead-end corners; room 1 stays untouched', () => {
   const { analyse } = require('../tools/levelcheck');
   const has = (def, t) => P.parseLevel(def).tiles.some((x) => x === t);
-  const bosses = ['boss-1', 'boss-1b', 'boss-1c', 'boss-2'].map((f) => require(`../levels/${f}.json`));
+  const bosses = ['boss-1', 'boss-1b', 'boss-1c', 'boss-1-oak', 'boss-2'].map((f) => require(`../levels/${f}.json`));
   for (const def of [...g.LEVELS.slice(0, 48), ...bosses]) {
     const out = C.withPools(def);
     // Mill Finale has no dead-end floor for a water pool, so it only gets lava
@@ -1197,4 +1457,185 @@ test('Dash: shoots you ~4 tiles forward in a straight line, over a 3-tile gap', 
   assert.ok(f.x - x0 > 3.5 * T, `moved ${(f.x - x0) / T} tiles`);
   assert.ok(f.onGround && f.y + P.CHAR.height <= 4 * T + 0.01, 'landed on the far side');
   assert.equal(r.phase, 'playing');
+});
+
+test('dev: go to any stage, from playing or the map, keeping hearts and items', () => {
+  const r = run(90);
+  C.grant(r, 'umbrella', null);
+  r.run.hearts = 3;
+  assert.equal(C.devGoto(r, 4), true);
+  assert.equal(r.run.stage, 4);
+  assert.ok(r.levelDef.id.startsWith('boss-1'), r.levelDef.id);
+  assert.equal(r.phase, 'playing');
+  assert.equal(r.run.hearts, 3);
+  assert.ok(r.run.items.some((i) => i.id === 'umbrella'));
+  finishRoom(r);
+  assert.equal(r.phase, 'map');
+  assert.equal(C.devGoto(r, 9), true, 'from the map too');
+  assert.equal(r.run.map, null);
+  assert.equal(r.levelDef.id, 'boss-2');
+  assert.equal(C.devGoto(r, 10), false);
+  assert.equal(C.devGoto(r, 'x'), false);
+});
+
+test('dev: reroll picks a different level or arena, like the Reroll item', () => {
+  const r = run(91);
+  C.devGoto(r, 2);
+  const seen = new Set([r.levelDef.id]);
+  for (let k = 0; k < 4; k++) {
+    const before = r.levelDef.id;
+    assert.equal(C.devReroll(r), true);
+    assert.notEqual(r.levelDef.id, before);
+    assert.ok(C.ROOMS_3_4.includes(parseInt(r.levelDef.id, 10)), 'still from room 3\'s list');
+    seen.add(r.levelDef.id);
+  }
+  assert.equal(seen.size, 5);
+  C.devGoto(r, 4);
+  const boss = r.levelDef.id;
+  assert.equal(C.devReroll(r), true);
+  assert.notEqual(r.levelDef.id, boss, 'boss 1 can become another arena (or Old Oak)');
+  C.devGoto(r, 9);
+  assert.equal(C.devReroll(r), false, 'boss 2 has only one arena');
+});
+
+test('boss rooms: no stars; a heart shows at 3 hearts or fewer and gives 1 back, once per boss room', () => {
+  for (const id of ['boss-1', 'boss-1b', 'boss-1c', 'boss-1-oak', 'boss-2']) {
+    assert.equal(P.parseLevel(require(`../levels/${id}.json`)).gems.length, 0, `${id} has no stars`);
+  }
+  for (let seed = 1; seed <= 8; seed++) {
+    const r = run(100 + seed);
+    C.devGoto(r, seed % 2 ? 4 : 9);
+    assert.ok(r.run.heart, `${r.levelDef.id} has a heart spot`);
+    const hp = r.run.heart;
+    assert.ok(P.isSolid(r.level, Math.floor((hp.x + hp.w / 2) / T), (hp.y + hp.h) / T), 'on the floor');
+  }
+  const r = run(120);
+  C.devGoto(r, 4);
+  assert.equal(C.view(r).heart, null, '5 hearts: not shown');
+  r.run.hearts = 3;
+  const hp = C.view(r).heart;
+  assert.ok(hp, '3 hearts: shown');
+  r.run.enemies = []; r.run.shots = []; r.run.weather = null; r.weatherDef = null;
+  Object.assign(r.players.fire.body, { x: hp.x, y: hp.y + hp.h - P.CHAR.height, vx: 0, vy: 0 });
+  tick(r);
+  assert.equal(r.run.hearts, 4, 'standing on it gives a heart');
+  assert.equal(C.view(r).heart, null, 'and it\'s gone');
+  r.run.hearts = 3;
+  g.restart(r);
+  assert.equal(C.view(r).heart, null, 'not back after a restart');
+});
+
+test('Ladder: from the floor in front of you up to the next surface; jump on it to climb', () => {
+  const r = run(121);
+  arena(r, [
+    '############',
+    '#..........#',
+    '#..........#',
+    '#......###.#',
+    '#..........#',
+    '#..........#',
+    '#..........#',
+    '#.WF.....wf#',
+    '############',
+  ]);
+  C.grant(r, 'ladder', null);
+  C.equip(r, 'fire', r.run.items.find((i) => i.id === 'ladder').uid);
+  const f = r.players.fire.body;
+  Object.assign(f, { x: 6 * T + 2, y: 8 * T - P.CHAR.height, facing: 1, onGround: true });
+  assert.equal(C.use(r, 'fire'), true);
+  assert.deepEqual(r.state.ladders, [{ x: 7 * T, y: 3 * T, w: T, h: 5 * T }], 'column 7, floor up to the top of the rock');
+  assert.equal(C.use(r, 'fire'), false, 'once per room');
+  f.x = 7 * T + 2;
+  P.pressJump(f);
+  for (let i = 0; i < 120 && (i === 0 || f.climb); i++) P.stepBody(r.level, f, {}, [], P.DT, r.state);
+  assert.ok(Math.abs(f.y + P.CHAR.height - 3 * T) < 0.01 && f.onGround, 'climbed up through the rock to stand on it');
+  // a pulley-free open sky above: nowhere to stand, so no ladder (and the use isn't spent)
+  const r2 = run(122);
+  arena(r2, ['######', '#....#', '#....#', '#WFwf#', '######']);
+  Object.assign(r2.players.fire.body, { facing: 1 });
+  assert.equal(C.ladderSpot(r2, r2.players.fire.body), null);
+  // a platform lower than the rock comes first
+  r.state.ladders = [];
+  arena(r, [
+    '############',
+    '#..........#',
+    '#..........#',
+    '#......###.#',
+    '#..........#',
+    '#..........#',
+    '#..........#',
+    '#.WF.....wf#',
+    '############',
+  ]);
+  r.level.pulleys = [{ a: { x: 7 * T, y: 5 * T, tx: 7, ty: 5 }, b: { x: 1 * T, y: 1 * T, tx: 1, ty: 1 }, w: T, tw: 1 }];
+  r.state.pulleys = [{ o: 0 }];
+  Object.assign(f, { x: 6 * T + 2, y: 8 * T - P.CHAR.height, facing: 1 });
+  assert.equal(C.ladderSpot(r, f).y, 5 * T, 'up to the platform');
+});
+
+test('Ladder is a common team drop and survives in snapshots for prediction', () => {
+  const b = B.BY_ID.ladder;
+  assert.equal(b.scope, 'team'); assert.equal(b.rarity, 'common'); assert.equal(b.color, 'yellow');
+  const r = run(123);
+  r.state.ladders.push({ x: 1, y: 2, w: 3, h: 4 });
+  const s = P.cloneState(g.snapshot(r));
+  assert.deepEqual(s.ladders, [{ x: 1, y: 2, w: 3, h: 4 }]);
+});
+
+test('Old Oak: standing on the trunk top with a foot over the top branch, its sway down doesn\'t sink you', () => {
+  const r = run(8);
+  bossArena(r, 'boss-1-oak', [[16, 12], [17, 12]]);
+  r.run.enemies = []; r.state.boxes = [];
+  const f = r.players.fire.body;
+  // the left top branch is columns 16–17, level with the trunk top (row 11) at the top of its sway
+  r.state.sway = P.SWAY.period / 2;
+  Object.assign(f, { x: 18 * T - P.CHAR.width / 2, y: 11 * T - P.CHAR.height, vx: 0, vy: 0, onGround: true });
+  for (let i = 0; i < 2 * 60; i++) { P.stepEnv(r.level, r.state, [f], P.DT); P.stepBody(r.level, f, {}, [], P.DT, r.state); }
+  assert.ok(Math.abs(f.y + P.CHAR.height - 11 * T) < 0.01, `still on the trunk top (feet at ${(f.y + P.CHAR.height) / T})`);
+});
+
+test('Old Oak: 2 of the 6 branches break off to a 1-tile stub with a box dropping in their place; always a way over', () => {
+  const full = C.oakBranches(C.OAK);
+  assert.equal(full.length, 6);
+  const { analyse } = require('../tools/levelcheck');
+  const seenGone = new Set();
+  for (let seed = 1; seed <= 60; seed++) {
+    const def = C.oakVariant({ rand: C.rng(seed) }, C.OAK);
+    const now = C.oakBranches(def);
+    assert.equal(now.length, 6, 'still 6 branches (2 of them stubs)');
+    const stubs = now.filter((b) => b.w === 1);
+    assert.equal(stubs.length, 2, 'two stubs');
+    for (const b of stubs) {
+      assert.ok(['T', 'G'].includes(def.rows[b.y][b.side === 'left' ? b.x + 1 : b.x - 1]), 'the stub is against the trunk');
+      seenGone.add(`${b.side},${b.y}`);
+    }
+    const mids = stubs.filter((b) => b.y === 15 || b.y === 16).length; // middle stubs (a row lower with the low one gone)
+    const boxes = def.objects.filter((o) => o.type === 'box');
+    assert.equal(boxes.length, 3 + mids, 'a box for each, one more on the ground for a middle one, plus the one on the trunk');
+    assert.equal(boxes.filter((o) => o.at[1] === 20).length >= mids, true, 'on the ground');
+    assert.deepEqual(analyse(def).errors, [], 'still crossable');
+  }
+  assert.ok(seenGone.size >= 5, 'different branches go in different runs');
+});
+
+test('Old Oak: a broken middle branch lifts the low one a row; a broken middle or low one drops the ones above a row', () => {
+  const full = C.oakBranches(C.OAK);
+  for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) {
+    const gone = [full[a], full[b]];
+    const now = C.oakBranches(C.withoutBranches(C.OAK, gone));
+    for (const side of ['left', 'right']) {
+      const lost = (y) => gone.some((g) => g.side === side && g.y === y);
+      const want = [12 + (lost(15) || lost(18) ? 1 : 0), 15 + (lost(18) ? 1 : 0), 18 - (lost(15) ? 1 : 0)];
+      const rows = now.filter((n) => n.side === side).map((n) => n.y).sort((p, q) => p - q);
+      assert.deepEqual(rows, want, `${side} rows with ${JSON.stringify(gone.map((g) => `${g.side}@${g.y}`))}`);
+    }
+  }
+});
+
+test('dev: invincible shields the given players for 30 s', () => {
+  const r = run(130);
+  assert.equal(C.devInvincible(r, ['fire']), true);
+  assert.equal(r.run.effects.fire.shieldT, 30);
+  assert.equal(r.run.effects.water.shieldT, 0, 'only who asked');
+  assert.equal(C.devInvincible(r, []), false);
 });

@@ -125,6 +125,21 @@ io.on('connection', (socket) => {
     if (s.run) { s.run.enemies = []; s.run.shots = []; s.run.acid = null; }
   });
 
+  // Dev only: go to any stage of a challenge run (0–9), or reroll the current one.
+  socket.on('dev-goto', (stage) => {
+    if (!DEV || !room || room.state.mode !== 'challenge') return;
+    game.C.devGoto(room.state, stage);
+  });
+  socket.on('dev-reroll', () => {
+    if (!DEV || !room || room.state.mode !== 'challenge') return;
+    if (!game.C.devReroll(room.state)) socket.emit('error-msg', 'Nothing else to reroll to');
+  });
+
+  socket.on('dev-invincible', () => {
+    if (!DEV || !room || room.state.mode !== 'challenge' || !ctl || !ctl.roles.size) return;
+    if (game.C.devInvincible(room.state, [...ctl.roles])) socket.emit('dev-msg', '🛡 Invincible for 30 s');
+  });
+
   // After a run ends: start a new one in the same room.
   socket.on('newrun', () => {
     if (!room || room.state.mode !== 'challenge' || room.state.phase !== 'over' || !ctl.roles.size) return;

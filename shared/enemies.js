@@ -15,7 +15,9 @@
   const T = P.TILE;
 
   // Enemies the client predicts (the rest are interpolated between snapshots).
-  const PREDICTED = new Set(['sentry', 'flyer', 'walker', 'patrol', 'bomber', 'mimic', 'shooter']);
+  const PREDICTED = new Set(['sentry', 'flyer', 'walker', 'patrol', 'bomber', 'mimic', 'shooter', 'leaf']);
+  // Old Oak's leaf clumps sway a tile left and a tile right, each a little out of step.
+  const LEAF_SWAY = { amp: T, period: 3 };
 
   const SHOT_SIZE = 10;  // enemy shots and bombs
   const GUN_SIZE = 8;    // Blaster shots
@@ -71,7 +73,15 @@
       if (e.x < e.x0) { e.x = e.x0; e.dir = 1; } else if (e.x > e.x1) { e.x = e.x1; e.dir = -1; }
       e.yNow = e.y + Math.sin(time * 1.7) * e.amp; // e.y is the centre line
     } else if (e.type === 'walker') {
+      const before = enemyRect(e);
       e.size = e.size0 + (e.size1 - e.size0) * Math.min(1, time / e.grow);
+      // Growing next to a wall, closed gate or box grows away from it, not into it (it
+      // would then walk straight through, since only new contact turns it round).
+      for (const o of blockedRects(level, state, enemyRect(e))) {
+        if (overlaps(before, o)) continue;
+        if (o.x >= before.x + before.w - 0.001) e.x = Math.min(e.x, o.x - e.size);
+        else if (o.x + o.w <= before.x + 0.001) e.x = Math.max(e.x, o.x + o.w);
+      }
       walk(level, state, e, dt);
       if (e.x < e.x0) { e.x = e.x0; e.dir = 1; } else if (e.x + e.size > e.x1) { e.x = e.x1 - e.size; e.dir = -1; }
     } else if (e.type === 'patrol') {
@@ -83,6 +93,8 @@
       e.cool = Math.max(0, (e.cool ?? 0) - dt);
     } else if (e.type === 'mimic') {
       e.shakeT = (e.shakeT + dt) % MIMIC.shakeEvery;
+    } else if (e.type === 'leaf') {
+      e.dx = Math.sin((2 * Math.PI * time) / LEAF_SWAY.period + (e.clump || 0) * 1.7) * LEAF_SWAY.amp;
     }
     return true;
   }
@@ -171,19 +183,45 @@
     if (pr.weather) stepWeather(pr.weather, dt, level.pxHeight, () => Infinity);
   }
 
+  // Leaves ('g' tiles) in clumps: groups of touching tiles, in a fixed order, so the server
+  // and the client number them the same.
+  function leafClumps(level) {
+    if (level._clumps) return level._clumps;
+    const key = (c) => c.ty * level.width + c.tx;
+    const at = new Map(level.leaves.map((c) => [key(c), c]));
+    const seen = new Set(), out = [];
+    for (const c of level.leaves) {
+      if (seen.has(key(c))) continue;
+      const clump = [], todo = [c];
+      seen.add(key(c));
+      while (todo.length) {
+        const k = todo.pop();
+        clump.push(k);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const n = at.get(key({ tx: k.tx + dx, ty: k.ty + dy }));
+          if (n && !seen.has(key(n))) { seen.add(key(n)); todo.push(n); }
+        }
+      }
+      out.push(clump);
+    }
+    level._clumps = out;
+    return out;
+  }
+
   // What the client draws for an enemy.
   function view(e) {
     const r = liveRect(e);
     return {
       id: e.id, type: e.type, x: r.x, y: r.y, w: r.w, h: r.h, stun: e.stunT > 0,
       chest: !!e.chest, rare: !!e.rare, // a fake chest: a mimic drawn as a chest
-      phase: e.phase, shake: e.type === 'mimic' && e.shakeT > MIMIC.shakeEvery - MIMIC.shake, mode: e.mode, dir: e.dir,
+      phase: e.phase, shake: (e.type === 'mimic' && e.shakeT > MIMIC.shakeEvery - MIMIC.shake) || (e.type === 'leaf' && e.mode === 'shake'),
+      mode: e.mode, dir: e.dir, clump: e.clump, dx: e.dx || 0,
     };
   }
 
   return {
-    PREDICTED, SHOT_SIZE, GUN_SIZE, MIMIC, ACID, WEATHER,
+    PREDICTED, SHOT_SIZE, GUN_SIZE, MIMIC, ACID, WEATHER, LEAF_SWAY,
     overlaps, enemyRect, liveRect, blockedRects, walk, move, hitsSolid,
-    stepShots, stepBullets, stepAcid, stepWeather, floodLevel, predict, view,
+    stepShots, stepBullets, stepAcid, stepWeather, floodLevel, predict, view, leafClumps,
   };
 });

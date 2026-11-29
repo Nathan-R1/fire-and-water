@@ -2,8 +2,8 @@
 // (walk, jump, fall, partner boost, fans) and reports levels where an exit, gem or
 // switch can't be reached. It's a coarse model, not a proof of solvability:
 // gates are assumed openable and partner boosts are allowed anywhere. Pulley platforms
-// count as floors at every height they can reach, and a box (like a partner) can give
-// a boost. It also checks pulleys have room to move and boxes don't start in a wall.
+// count as floors at every height they can reach, a box is a step where it lands, and a
+// box (like a partner) can give a boost. It also checks pulleys have room to move and boxes don't start in a wall.
 // Playtest anyway.
 //
 // Usage: node tools/levelcheck.js [levels/NN-name.json ...]
@@ -16,6 +16,8 @@ const { T } = P;
 const REACH = { 0: 4, 1: 4, 2: 4, 3: 3, 4: 2 };
 
 function analyse(def) {
+  // Swaying branches ('=') count as rock where the level draws them (their lowest point).
+  if (def.rows.some((r) => r.includes('='))) def = { ...def, rows: def.rows.map((r) => r.replace(/=/g, '#')) };
   const level = P.parseLevel(def);
   const errors = [];
   const info = [];
@@ -41,6 +43,13 @@ function analyse(def) {
   });
   for (const b of level.boxes) {
     if (P.isSolid(level, b.tx, b.ty)) errors.push(`box at (${b.tx},${b.ty}) starts inside rock`);
+  }
+  // A box is a step where it comes to rest: dropped straight down from where it starts.
+  for (const b of level.boxes) {
+    const c0 = Math.floor(b.x / P.TILE), c1 = Math.floor((b.x + P.BOX.size - 1) / P.TILE);
+    let y = b.ty;
+    while (y + 1 < level.height && ![c0, c1].some((c) => P.isSolid(level, c, y + 1))) y++;
+    for (let c = c0; c <= c1; c++) platFloor.add(`${c},${y}`);
   }
   // In a level with boxes, a box pushed into a pool is a stepping stone: allow standing
   // on top of a box resting on any pool tile (coarse, like the partner boost).

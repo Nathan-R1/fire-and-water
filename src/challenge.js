@@ -10,6 +10,9 @@ const E = require('../shared/enemies');
 const ROLES = ['fire', 'water'];
 const STAGES = ['room', 'room', 'room', 'room', 'boss1', 'room', 'room', 'room', 'room', 'boss2'];
 const HEARTS = { start: 5, max: 8 };
+// Boss rooms: a heart on the floor while the team is down to `below` hearts or fewer.
+// Standing on it gives 1 heart back, once per boss room (not again after a restart).
+const HEART_PICKUP = { below: 3, w: 20, h: 18 };
 const GUARDIAN_SECONDS = 1;          // Guardian: shielded after your first hit each room
 const LAST_CHANCE_SECONDS = 5;      // Last Chance: seconds to get back to the start
 // The acid floor, weather clock and mimic timings live in shared/enemies.js (the client
@@ -32,8 +35,22 @@ const CHEST = { chance: 0.5, rare: 0.1, rarePlatform: 0.7, w: 20, h: 16 };
 // Fake chests (same rooms): mimics that look like a chest. Rolled separately from the
 // real chest, so a room can have either, both or neither.
 const FAKE_CHEST = { chance: 0.25 };
+// Underground (rooms 2–4): a third of rooms get a 5-row one, a third a 10-row one, a third
+// none; a level that can't fit the depth rolled gets none. The level's top rows are cut off
+// (only where they're plain copies of the row below, so nothing the level uses goes) and a
+// cave of that height is added at the bottom, reached by a 2-wide shaft near the start,
+// with steps back up, and a ladder 2 tiles from the right wall that climbs straight up
+// through the rock to the floor above. It always has two patrolling walkers and a lava and
+// a water pool.
+const UNDERGROUND = { depths: [5, 10], maxDist: 16 };
+// Rooms 3–4 come from these campaign levels (by number).
+const ROOMS_3_4 = [11, 16, 22, 25, 26, 27, 30, 31, 32, 35, 36, 37];
+// Boss 1, Old Oak: leaves ('g' clumps) hurt to touch; stand within a tile of a clump and
+// it shakes for a second, then shoots a leaf at you, then rests.
+const LEAF = { near: 24, shake: 1, rest: 2, speed: 230 };
 const LIFESTEAL = 0.3; // chance of a heart per enemy destroyed
-// Boss 1 has three arenas (picked at random per run); boss 2 has one.
+// Boss 1 is Old Oak half the time, otherwise the Twins in one of three arenas; boss 2 has one.
+const OAK = require('../levels/boss-1-oak.json');
 const BOSS_DEFS = {
   boss1: [require('../levels/boss-1.json'), require('../levels/boss-1b.json'), require('../levels/boss-1c.json')],
   boss2: [require('../levels/boss-2.json')],
@@ -90,21 +107,29 @@ function createRun(seed = (Math.random() * 2 ** 32) >>> 0) {
 
 // ── Rooms ──
 
-// Normal rooms come from the campaign: earlier worlds before boss 1, later after.
-function pickLevel(run, levels) {
-  const early = run.stage < 4;
-  const range = early ? [0, 16] : [16, 48];
-  const options = [];
-  for (let i = range[0]; i < Math.min(range[1], levels.length); i++) if (!run.used.has(i)) options.push(i);
-  const i = options.length ? options[Math.floor(run.rand() * options.length)] : range[0];
+// Normal rooms come from the campaign: rooms 1–2 from levels 1–16, rooms 3–4 from a
+// hand-picked list, rooms 6–9 from levels 17–48. A level is only used once per run.
+const span = (a, b) => Array.from({ length: b - a }, (_, k) => a + k);
+// `fits` (optional) narrows the pool to levels that can take a given underground.
+function pickLevel(run, levels, fits = null) {
+  let pool = run.stage < 2 ? span(0, 16)
+    : run.stage < 4 ? ROOMS_3_4.map((n) => levels.findIndex((l) => parseInt(l.id, 10) === n)).filter((i) => i >= 0)
+      : span(16, 48);
+  pool = pool.filter((i) => i < levels.length);
+  let options = pool.filter((i) => !run.used.has(i));
+  if (fits) {
+    options = options.filter((i) => fits(levels[i]));
+    if (!options.length) return -1;
+  }
+  const i = options.length ? options[Math.floor(run.rand() * options.length)] : (pool[0] ?? 0);
   run.used.add(i);
   return i;
 }
 
 // Where a standing enemy can go without blocking the level: open floor you can jump
 // over (3 clear tiles above), away from spawns, doors, switches, boxes and machinery.
-function sentrySpots(level) {
-  const busy = [];
+function sentrySpots(level, ug = null) {
+  const busy = ug ? ug.busy.slice() : [];
   const mark = (tx, ty, r = 4) => busy.push({ tx, ty, r });
   const sp = (s) => ({ tx: Math.floor((s.x + 10) / T), ty: Math.floor((s.y + 29) / T) });
   for (const el of ROLES) { const s = sp(level.spawns[el]); mark(s.tx, s.ty, 5); mark(level.exits[el].tx, level.exits[el].ty, 4); }
@@ -114,7 +139,7 @@ function sentrySpots(level) {
   const solid = (x, y) => P.tileAt(level, x, y) === P.T.SOLID;
   const empty = (x, y) => P.tileAt(level, x, y) === P.T.EMPTY;
   const spots = [];
-  for (let y = 2; y < level.height - 1; y++) {
+  for (let y = 2; y < (ug ? ug.top : level.height - 1); y++) { // not in an underground
     for (let x = 2; x < level.width - 2; x++) {
       if (!empty(x, y) || !solid(x, y + 1)) continue;
       if (!(solid(x - 1, y + 1) && solid(x + 1, y + 1) && empty(x - 1, y) && empty(x + 1, y))) continue;
@@ -184,10 +209,10 @@ function poolCorners(level, el) {
 
 const hasChests = (run) => STAGES[run.stage] === 'room' && run.stage !== 0; // rooms 2–4, 6–9
 
-// Tiles to keep clear of: spawns, exits and machinery.
-function busyTiles(level) {
+// Tiles to keep clear of: spawns, exits and machinery (and an underground's shaft and steps).
+function busyTiles(level, extra = []) {
   const sp = (s) => ({ tx: Math.floor((s.x + 10) / T), ty: Math.floor((s.y + 29) / T) });
-  const out = [];
+  const out = extra.slice();
   for (const el of ROLES) { out.push({ ...sp(level.spawns[el]), r: 3 }, { ...level.exits[el], r: 3 }); }
   for (const o of [...level.plates, ...level.levers, ...level.boxes, ...level.gems]) out.push({ tx: o.tx, ty: o.ty, r: 1 });
   for (const g of level.gates) for (let y = g.ty; y < g.ty + g.th; y++) for (let x = g.tx; x < g.tx + g.tw; x++) out.push({ tx: x, ty: y, r: 1 });
@@ -225,9 +250,9 @@ function chestPlatform(run, def) {
 
 // Floor for an ordinary chest: an empty tile with headroom and rock under it, away from
 // spawns, exits, machinery, stars and enemies.
-function chestFloor(run, level, enemies) {
+function chestFloor(run, level, enemies, extra = []) {
   const empty = (x, y) => P.tileAt(level, x, y) === P.T.EMPTY;
-  const busy = busyTiles(level);
+  const busy = busyTiles(level, extra);
   const spots = [];
   for (let y = 2; y < level.height - 1; y++) for (let x = 1; x < level.width - 1; x++) {
     if (!empty(x, y) || !empty(x, y - 1) || !P.isSolid(level, x, y + 1) || nearBusy(busy, x, y)) continue;
@@ -240,15 +265,124 @@ function chestFloor(run, level, enemies) {
   return at;
 }
 
+// ── Underground ──
+
+// Cut the top N rows off and add a cave of that height below. Returns { def, top, busy,
+// walkers, shaft } (top: the cave's first row) or null when the level can't have one: its
+// top rows are in use, or there's no plain floor near a spawn for the shaft.
+function underground(run, def, N = 10) {
+  const src = def.rows, H = src.length, W = src[0].length;
+  for (let y = 1; y <= N; y++) if (src[y] !== src[N + 1] || !/^[#.]+$/.test(src[y])) return null;
+  const reach = (o) => (o.type === 'pulley' ? Math.max(o.travel || 4, -(o.min ?? 0), o.max ?? 0) : 0);
+  const objs = def.objects || [];
+  if (objs.some((o) => ['at', 'a', 'b'].some((k) => o[k] && o[k][1] - reach(o) <= N))) return null;
+  // The shaft: 2 tiles of plain floor (rock below, down to the bottom, and on each side),
+  // near a spawn standing on that floor, clear of everything else.
+  const level = P.parseLevel(def);
+  const busy = busyTiles(level);
+  for (const p of level.pulleys) for (const s of [p.a, p.b]) for (let i = -1; i <= p.tw; i++) busy.push({ tx: s.tx + i, ty: H - 3, r: 0 });
+  let site = null;
+  for (const r of ROLES) {
+    const sx = Math.floor((level.spawns[r].x + 10) / T), sy = Math.floor((level.spawns[r].y + 29) / T);
+    if (sy !== H - 3) continue;
+    for (let x = 2; x + 2 <= W - 5; x++) { // clear of the ladder
+      const d = Math.abs(x + 0.5 - sx);
+      if (d > UNDERGROUND.maxDist || (site && site.d <= d)) continue;
+      let ok = true;
+      for (let xx = x - 1; xx <= x + 2 && ok; xx++) if (src[H - 2][xx] !== '#' || src[H - 1][xx] !== '#') ok = false;
+      for (let xx = x; xx <= x + 1 && ok; xx++) for (const y of [sy, sy - 1]) if (src[y][xx] !== '.' || nearBusy(busy, xx, y)) ok = false;
+      if (ok) site = { x, d };
+    }
+  }
+  if (!site) return null;
+  const x = site.x;
+  // Steps toward the middle: a 1-tile ledge just under the ground in one column of the
+  // shaft (the other is the drop), then 3-wide steps 3 rows apart under the drop: two of
+  // them 10 rows deep; 5 rows deep (4 open rows) the one step sits on the cave floor.
+  const deep = N >= 10, reachOut = deep ? 6 : 3;
+  let dir = x + 1 < W / 2 ? 1 : -1;
+  if (dir > 0 && x + reachOut > W - 5) dir = -1;
+  if (dir < 0 && x + 1 - reachOut < 1) return null;
+  const rows = [src[0], ...src.slice(N + 1)];
+  const top = rows.length;
+  while (rows.length < H - 1) rows.push('#' + '.'.repeat(W - 2) + '#');
+  rows.push('#'.repeat(W));
+  const set = (tx, ty, str) => { rows[ty] = rows[ty].slice(0, tx) + str + rows[ty].slice(tx + str.length); };
+  set(x, top - 2, '..'); set(x, top - 1, '..');
+  const ledge = dir > 0 ? x : x + 1, s1 = dir > 0 ? x + 1 : x - 2, s2 = deep ? (dir > 0 ? x + 4 : x - 5) : null;
+  set(ledge, top, '#');
+  set(s1, top + 3, '###');
+  if (deep) set(s2, top + 6, '###');
+  // Everything left of the steps is solid rock: the cave starts at them.
+  const last = deep ? s2 : s1;
+  const lo = Math.min(x, last), hi = Math.max(x + 1, last + 2);
+  if (lo > 1) for (let y = top; y < H - 1; y++) set(1, y, '#'.repeat(lo - 1));
+  if (dir > 0) for (let y = top + 1; y < H - 1; y++) set(ledge, y, '#'); // and the pocket under the ledge
+  // Pools right of the steps (clear of the ladder), a third and two thirds of the way along.
+  const [a, b] = [hi + 2, W - 5];
+  const len = b - a + 1;
+  if (len < 8) return null;
+  const pools = run.rand() < 0.5 ? ['LL', '~~'] : ['~~', 'LL'];
+  const px = [a + Math.floor(len / 3) - 1, a + Math.floor((2 * len) / 3) - 1];
+  set(px[0], H - 1, pools[0]); set(px[1], H - 1, pools[1]);
+  // Two walkers on the two longest stretches of floor between the pools (and the block).
+  const blocked = new Set([px[0], px[0] + 1, px[1], px[1] + 1, ...(deep ? [] : [s1, s1 + 1, s1 + 2])]);
+  for (let c = 1; c < (dir > 0 ? lo + 1 : lo); c++) blocked.add(c); // filled in
+  const runs = [];
+  for (let c = 1, start = null; c <= W - 1; c++) {
+    const open = c <= W - 2 && !blocked.has(c);
+    if (open && start === null) start = c;
+    if (!open && start !== null) { if (c - start >= PATROL.minRun) runs.push([start, c - 1]); start = null; }
+  }
+  runs.sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]));
+  const walkers = runs.slice(0, 2).map(([s0, e]) => {
+    const x0 = s0 * T, x1 = (e + 1) * T - PATROL.size;
+    return { type: 'patrol', x0, x1, x: x0 + run.rand() * (x1 - x0), y: (H - 1) * T - PATROL.size, w: PATROL.size, h: PATROL.size, speed: PATROL.speed };
+  });
+  const busyOut = [];
+  for (let xx = x - 1; xx <= x + 2; xx++) busyOut.push({ tx: xx, ty: top - 3, r: 2 });
+  for (let yy = top; yy < H; yy++) for (let xx = lo; xx <= hi; xx++) busyOut.push({ tx: xx, ty: yy, r: 1 });
+  for (const p of px) for (let k = 0; k < 2; k++) busyOut.push({ tx: p + k, ty: H - 2, r: 0 });
+  const objects = objs.map((o) => {
+    const c = { ...o };
+    for (const k of ['at', 'a', 'b']) if (o[k]) c[k] = [o[k][0], o[k][1] - N];
+    return c;
+  });
+  // The ladder out: 2 tiles from the right wall, from the cave floor up through the rock to
+  // the floor above, which must be rock there with room to stand on it (no pool, box or gate).
+  const lx = W - 3;
+  const gateAt = (y) => objects.some((o) => o.type === 'gate' && lx >= o.at[0] && lx < o.at[0] + (o.size || [1, 1])[0] && y >= o.at[1] && y < o.at[1] + (o.size || [1, 1])[1]);
+  const clear = (y) => !'#LA~X'.includes(rows[y][lx]) && !gateAt(y);
+  if (rows[top - 2][lx] !== '#' || rows[top - 1][lx] !== '#' || !clear(top - 3) || !clear(top - 4)) return null;
+  objects.push({ type: 'ladder', at: [lx, top - 2], h: H - 1 - (top - 2) });
+  busyOut.push({ tx: lx, ty: top - 3, r: 2 }, { tx: lx, ty: H - 2, r: 1 });
+  return { def: { ...def, rows, objects }, top, depth: N, busy: busyOut, walkers, shaft: { x, dir, ledge, s1, s2 }, ladder: { tx: lx, top: top - 2 } };
+}
+
+// Can this level take an underground this deep? (Doesn't depend on the run's dice.)
+const fitsCache = new Map();
+function fitsUnderground(def, depth) {
+  const key = `${def.id}|${depth}|${def.rows.join('')}`;
+  if (!fitsCache.has(key)) fitsCache.set(key, !!underground({ rand: () => 0.5 }, def, depth));
+  return fitsCache.get(key);
+}
+
 const chestAt = (tx, ty, rare) => ({ x: tx * T + (T - CHEST.w) / 2, y: (ty + 1) * T - CHEST.h, w: CHEST.w, h: CHEST.h, rare, open: false });
 
-function enemySpecs(run, kind, level, def = {}) {
+function enemySpecs(run, kind, level, def = {}, ug = null) {
+  if (kind === 'boss1' && def.boss && def.boss.type === 'oak') {
+    return E.leafClumps(level).map((cells, clump) => {
+      const xs = cells.map((c) => c.tx), ys = cells.map((c) => c.ty);
+      const x0 = Math.min(...xs), y0 = Math.min(...ys);
+      return { type: 'leaf', clump, x: x0 * T, y: y0 * T, w: (Math.max(...xs) - x0 + 1) * T, h: (Math.max(...ys) - y0 + 1) * T };
+    });
+  }
   if (kind === 'boss1') {
     // each arena says where the twins fly and walk (tiles); defaults: the original arena
     const b = def.boss || { flyer: { x0: 4, x1: 36, y: 9.5, amp: 3 }, walker: { x0: 6, x1: 33, x: 6 } };
     return [
       { type: 'flyer', x0: b.flyer.x0 * T, x1: b.flyer.x1 * T, y: b.flyer.y * T, amp: b.flyer.amp * T, speed: 95, w: 34, h: 24 },
-      { type: 'walker', x0: b.walker.x0 * T, x1: b.walker.x1 * T, x: b.walker.x * T, floor: 21 * T, speed: 70, size0: 22, size1: 72, grow: 60 },
+      { type: 'walker', x0: b.walker.x0 * T, x1: b.walker.x1 * T, x: b.walker.x * T, floor: 21 * T, speed: 70, size0: 22, size1: 72, grow: 15 },
     ];
   }
   if (kind === 'boss2') {
@@ -256,11 +390,19 @@ function enemySpecs(run, kind, level, def = {}) {
   }
   // Room 1 is an exact campaign level, untouched, so it's winnable with no bonuses at all.
   if (run.stage === 0) return [];
-  const count = run.stage < 4 ? 1 + Math.floor(run.rand() * 2) : 2 + Math.floor(run.rand() * 2);
-  const spots = sentrySpots(level);
-  // Room 2 has sentries or mimics; rooms 3–4 sentries, patrolling walkers or mimics;
-  // rooms 6–9 one of sentries, walkers, burrowers, mimics or chargers. Never a mix.
-  const types = run.stage < 2 ? ['sentry', 'mimic'] : run.stage < 4 ? ['sentry', 'patrol', 'mimic'] : ['sentry', 'patrol', 'burrower', 'mimic', 'charger'];
+  const spots = sentrySpots(level, ug);
+  // Rooms 2–4: 1–2 sentries, then 0–1 patrolling walker on floor clear of them, plus an
+  // underground's own two walkers.
+  if (run.stage < 4) {
+    const sentries = sentrySpecs(run, spots, 1 + Math.floor(run.rand() * 2));
+    const at = sentries.map((e) => ({ tx: Math.floor(e.x / T), ty: Math.round((e.y + 18) / T) - 1 }));
+    const free = spots.filter((s) => !at.some((a) => a.ty === s.ty && Math.abs(a.tx - s.tx) <= 2));
+    const walkers = patrolSpecs(run, free, run.rand() < 0.5 ? 1 : 0);
+    return sentries.concat(walkers, ug ? ug.walkers : []);
+  }
+  const count = 2 + Math.floor(run.rand() * 2);
+  // Rooms 6–9: one of sentries, walkers, burrowers, mimics or chargers. Never a mix.
+  const types = ['sentry', 'patrol', 'burrower', 'mimic', 'charger'];
   const type = types[Math.floor(run.rand() * types.length)];
   let specs = [];
   if (type === 'patrol') specs = patrolSpecs(run, spots, count);
@@ -420,6 +562,7 @@ function resetEnemies(room) {
   room.state.blocks = [];
   for (const e of run.enemies) {
     if (e.type === 'mimic') { e.block = { x: e.x, y: e.y, w: e.w, h: e.h }; room.state.blocks.push(e.block); e.shakeT = run.rand() * MIMIC.shakeEvery; }
+    if (e.type === 'leaf') { Object.assign(e, { mode: 'idle', t: 0, rest: 0, target: null }); E.move(e, 0, 0, room.level, room.state); }
     if (e.type === 'burrower') { e.phase = 'hidden'; e.t = BURROW.hideMin * 0.6; e.x = 0; e.y = 0; }
     if (e.type === 'charger') {
       Object.assign(e, { mode: 'ready', homeX: e.x, vx: 0, vy: 0, onGround: false, coyoteT: 0, bufferT: 0, w: CHARGER.size, h: CHARGER.size });
@@ -465,6 +608,9 @@ function updateEnemies(room, dt) {
       harden(room, room.players[r].body, r);
       room.events.push({ type: 'solidify', role: r });
     }
+    // Boss rooms' heart: stand on it for 1 heart back
+    const hp = shownHeart(run);
+    if (hp && overlaps(charRect(room.players[r].body), hp)) { hp.taken = true; heal(room, 1, 'heart'); }
     // Chest: either of you touching it opens it
     const c = run.chest;
     if (c && !c.open && overlaps(charRect(room.players[r].body), c)) {
@@ -504,6 +650,8 @@ function updateEnemies(room, dt) {
       }
     } else if (e.type === 'charger') {
       stepCharger(room, e, dt, cloaked);
+    } else if (e.type === 'leaf') {
+      stepLeaf(room, e, dt, cloaked);
     } else if (e.type === 'shooter') {
       e.cool = (e.cool ?? SHOOTER.period) - dt;
       if (e.cool <= 0) {
@@ -526,7 +674,7 @@ function updateEnemies(room, dt) {
   run.bullets = E.stepBullets(run.bullets, playerDt, room.level, room.state).filter((b) => {
     const br = { x: b.x, y: b.y, w: GUN.size, h: GUN.size };
     for (const e of run.enemies) {
-      if (e.dead || !overlaps(br, liveRect(e))) continue;
+      if (e.dead || !(e.type === 'leaf' ? leafCells(room, e).some((c) => overlaps(br, c)) : overlaps(br, liveRect(e)))) continue;
       if (e.type === 'burrower' && e.phase !== 'out') continue;
       if (killable(e)) kill(room, e); else e.stunT = Math.max(e.stunT, 1.5);
       return false;
@@ -562,6 +710,10 @@ function updateEnemies(room, dt) {
           if (Math.hypot(me.x - c.x, me.y - c.y) < BURROW.radius + 12) { hits.push({ role: r, cause: 'burrower' }); break; }
           continue;
         }
+        if (e.type === 'leaf') {
+          if (leafCells(room, e).some((c) => overlaps(cr, c))) { hits.push({ role: r, cause: 'leaf' }); break; }
+          continue;
+        }
         if (e.type === 'mimic') {
           if (teamCount(run, 'keeneye')) continue; // Keen Eye: decoys can't hurt you
           // walking into its side ("pushing" it) gets you stabbed; standing on it is fine
@@ -576,7 +728,7 @@ function updateEnemies(room, dt) {
       }
     }
     const umbrella = teamCount(run, 'umbrella') > 0; // bombs bounce off umbrellas
-    for (const sh of run.shots) if (!(umbrella && sh.kind === 'bomb') && overlaps(cr, { x: sh.x, y: sh.y, w: SHOOTER.size, h: SHOOTER.size })) { hits.push({ role: r, cause: sh.kind === 'bomb' ? 'bomb' : 'shot' }); break; }
+    for (const sh of run.shots) if (!(umbrella && sh.kind === 'bomb') && overlaps(cr, { x: sh.x, y: sh.y, w: SHOOTER.size, h: SHOOTER.size })) { hits.push({ role: r, cause: sh.kind === 'bomb' ? 'bomb' : sh.kind === 'leaf' ? 'leaf shot' : 'shot' }); break; }
   }
   return hits;
 }
@@ -652,6 +804,45 @@ function stepCharger(room, e, dt, cloaked) {
 }
 
 // Stomp: land on an enemy from above to destroy it (bigger ones are stunned) and bounce.
+// A leaf clump's tiles where it has swayed to (e.dx), each a little smaller than a tile
+// (as other enemies are shrunk).
+function leafCells(room, e) {
+  const dx = e.dx || 0;
+  return E.leafClumps(room.level)[e.clump].map((c) => ({ x: c.tx * T + dx + 2, y: c.ty * T + 2, w: T - 4, h: T - 4 }));
+}
+
+// A leaf clump: someone (visible) within LEAF.near of it → it shakes for LEAF.shake s,
+// then shoots a leaf from its nearest tile at where they are now, then rests.
+function stepLeaf(room, e, dt, cloaked) {
+  const run = room.run;
+  e.rest = Math.max(0, e.rest - dt);
+  const cells = leafCells(room, e);
+  const centre = (b) => ({ x: b.x + P.CHAR.width / 2, y: b.y + P.CHAR.height / 2 });
+  if (e.mode === 'shake') {
+    e.t -= dt;
+    if (e.t > 0) return;
+    e.mode = 'idle'; e.rest = LEAF.rest;
+    if (cloaked(e.target)) return;
+    const c = centre(room.players[e.target].body);
+    const from = cells.map((k) => ({ x: k.x + k.w / 2, y: k.y + k.h / 2 })).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+    const dx = c.x - from.x, dy = c.y - from.y, d = Math.hypot(dx, dy) || 1;
+    // leaves on the trunk: the leaf flies out of the wood first
+    const h2 = SHOOTER.size / 2 + 1;
+    const inWood = () => [[-h2, -h2], [h2, -h2], [-h2, h2], [h2, h2]].some(([ox, oy]) => P.isSolid(room.level, Math.floor((from.x + ox) / T), Math.floor((from.y + oy) / T)));
+    for (let k = 0; k < 16 && inWood(); k++) { from.x += (dx / d) * T / 4; from.y += (dy / d) * T / 4; }
+    run.shots.push({ id: ++run.shotId, x: from.x - SHOOTER.size / 2, y: from.y - SHOOTER.size / 2, vx: (dx / d) * LEAF.speed, vy: (dy / d) * LEAF.speed, kind: 'leaf' });
+    room.events.push({ type: 'leaf' });
+    return;
+  }
+  if (e.rest > 0) return;
+  for (const r of ROLES) {
+    if (cloaked(r) || run.ghost[r] > 0) continue;
+    const b = room.players[r].body;
+    const near = { x: b.x - LEAF.near, y: b.y - LEAF.near, w: P.CHAR.width + 2 * LEAF.near, h: P.CHAR.height + 2 * LEAF.near };
+    if (cells.some((k) => overlaps(near, k))) { e.mode = 'shake'; e.t = LEAF.shake; e.target = r; return; }
+  }
+}
+
 function stomps(room) {
   const run = room.run;
   for (const r of ROLES) {
@@ -661,7 +852,7 @@ function stomps(room) {
     run.prevFeet[r] = feet;
     if (!run.personal[r].some((i) => i.id === 'stomp') || feet < prev - 0.01) continue; // only coming down
     for (const e of run.enemies) {
-      if (e.dead || (e.type === 'burrower' && e.phase !== 'out')) continue;
+      if (e.dead || e.type === 'leaf' || (e.type === 'burrower' && e.phase !== 'out')) continue;
       const er = liveRect(e);
       const across = b.x < er.x + er.w && b.x + P.CHAR.width > er.x;
       if (!across || prev > er.y + 6 || feet < er.y - 2) continue;
@@ -736,6 +927,8 @@ function kill(room, e) {
   if (teamCount(run, 'lifesteal') && run.rand() < LIFESTEAL) heal(room, 1, 'lifesteal');
 }
 
+const shownHeart = (run) => (run.heart && !run.heart.taken && run.hearts <= HEART_PICKUP.below && run.hearts < run.maxHearts ? run.heart : null);
+
 function heal(room, n, source) {
   const run = room.run;
   const before = run.hearts;
@@ -770,6 +963,69 @@ function onAttempt(room) {
   resetEnemies(room);
 }
 
+// Old Oak: 2 of its branches (runs of '=') are broken off to a 1-tile stub at the trunk;
+// a box drops from the middle of the broken-off part instead. With a side's middle branch
+// gone, the low branch on that side grows a row higher to make up the climb. Only pairs
+// that leave a way over the tree (by the level checker) are drawn.
+// Shifts on a side with a broken branch: the low branch grows a row higher when the middle
+// one's gone, and the branches above a broken middle or low one sit a row lower.
+const OAK_SHIFT = { lowUp: 1, aboveDown: 1 };
+const oakBranches = (def) => {
+  const out = [];
+  def.rows.forEach((row, y) => {
+    for (const m of row.matchAll(/=+/g)) {
+      const x = m.index, w = m[0].length;
+      out.push({ x, y, w, side: row[x + w] === 'T' || row[x + w] === 'G' ? 'left' : 'right' });
+    }
+  });
+  return out;
+};
+function withoutBranches(def, gone) {
+  const rows = def.rows.slice();
+  const objects = (def.objects || []).slice();
+  const set = (x, y, str) => { rows[y] = rows[y].slice(0, x) + str + rows[y].slice(x + str.length); };
+  const all = oakBranches(def);
+  const ys = [...new Set(all.map((b) => b.y))].sort((a, b) => a - b); // top, middle, low
+  const isGone = (b) => gone.some((g) => g.x === b.x && g.y === b.y);
+  const placed = all.map((b) => {
+    const tier = ys.indexOf(b.y);
+    const mine = (t) => all.find((o) => o.side === b.side && o.y === ys[t]);
+    let y = b.y;
+    if (tier === 2 && mine(1) && isGone(mine(1))) y -= OAK_SHIFT.lowUp;
+    if ([1, 2].some((t) => t > tier && mine(t) && isGone(mine(t)))) y += OAK_SHIFT.aboveDown;
+    return { ...b, y, tier, gone: isGone(b) };
+  });
+  for (const b of all) set(b.x, b.y, '.'.repeat(b.w));
+  for (const b of placed) {
+    if (!b.gone) { set(b.x, b.y, '='.repeat(b.w)); continue; }
+    const stub = b.side === 'left' ? b.x + b.w - 1 : b.x; // against the trunk
+    const x0 = b.side === 'left' ? b.x : b.x + 1;        // the broken-off part
+    set(stub, b.y, '=');
+    objects.push({ type: 'box', at: [x0 + (b.w - 2) / 2, b.y] });
+    if (b.tier === 1) { // a broken middle branch: another box on the ground below it
+      const c = Math.floor(x0 + (b.w - 2) / 2);
+      let gy = rows.length - 1;
+      while (gy > 0 && rows[gy][c] !== '.') gy--;
+      objects.push({ type: 'box', at: [x0 + (b.w - 2) / 2, gy] });
+    }
+  }
+  return { ...def, rows, objects };
+}
+let oakPairs = null;
+function oakVariant(run, def) {
+  const br = oakBranches(def);
+  if (!oakPairs) {
+    const { analyse } = require('../tools/levelcheck');
+    oakPairs = [];
+    for (let a = 0; a < br.length; a++) for (let b = a + 1; b < br.length; b++) {
+      if (!analyse(withoutBranches(def, [br[a], br[b]])).errors.length) oakPairs.push([a, b]);
+    }
+  }
+  if (!oakPairs.length) return def;
+  const [a, b] = oakPairs[Math.floor(run.rand() * oakPairs.length)];
+  return withoutBranches(def, [br[a], br[b]]);
+}
+
 function stageKind(run) { return STAGES[run.stage]; }
 
 // Load the room for the current stage (or a different one, for Reroll).
@@ -777,15 +1033,30 @@ function loadStage(room, load) {
   const run = room.run;
   const kind = stageKind(run);
   let def, label;
+  let depth = null;
   if (kind === 'room') {
-    const i = pickLevel(run, room.levels);
+    // Rooms 2–4: roll the underground first (none, 5 rows or 10 rows, a third each), then
+    // pick a level that can take it. No level left for that depth: try the other, then none.
+    let i = -1;
+    if (run.stage >= 1 && run.stage <= 3) {
+      depth = [null, ...UNDERGROUND.depths][Math.floor(run.rand() * 3)];
+      for (const d of depth ? [depth, ...UNDERGROUND.depths.filter((x) => x !== depth)] : []) {
+        i = pickLevel(run, room.levels, (l) => fitsUnderground(l, d));
+        if (i >= 0) { depth = d; break; }
+      }
+      if (i < 0) depth = null;
+    }
+    if (i < 0) i = pickLevel(run, room.levels);
     def = room.levels[i];
     label = `Room ${run.stage + 1}/${STAGES.length}`;
   } else {
     const arenas = BOSS_DEFS[kind];
-    def = arenas[Math.floor(run.rand() * arenas.length)];
+    def = kind === 'boss1' && run.rand() < 0.5 ? oakVariant(run, OAK) : arenas[Math.floor(run.rand() * arenas.length)];
     label = `Boss ${kind === 'boss1' ? 1 : 2}`;
   }
+  const ug = depth ? underground(run, def, depth) : null;
+  if (ug) def = ug.def;
+  room.underground = ug;
   if (run.stage > 0) def = withPools(def); // room 1 stays an exact copy
   run.chest = null;
   let chest = null; // 'common' | 'rare' | a placed rare chest
@@ -798,15 +1069,21 @@ function loadStage(room, load) {
   }
   room.enemySpecs = [];
   load(def, { index: run.stage, total: STAGES.length, label });
-  room.enemySpecs = enemySpecs(run, kind, room.level, def);
+  room.enemySpecs = enemySpecs(run, kind, room.level, def, ug);
+  const keepClear = ug ? ug.busy : [];
   if (typeof chest === 'string') {
-    const at = chestFloor(run, room.level, room.enemySpecs);
+    const at = chestFloor(run, room.level, room.enemySpecs, keepClear);
     if (at) run.chest = chestAt(at.x, at.y, chest === 'rare');
   } else run.chest = chest;
   if (hasChests(run) && run.rand() < FAKE_CHEST.chance) {
     const rare = run.rand() < CHEST.rare; // looks rare as often as a real one is
-    const at = chestFloor(run, room.level, room.enemySpecs.concat(run.chest ? [run.chest] : []));
+    const at = chestFloor(run, room.level, room.enemySpecs.concat(run.chest ? [run.chest] : []), keepClear);
     if (at) room.enemySpecs.push({ type: 'mimic', chest: true, rare, ...chestAt(at.x, at.y, rare), open: undefined });
+  }
+  run.heart = null;
+  if (kind !== 'room') {
+    const at = chestFloor(run, room.level, room.enemySpecs, keepClear);
+    if (at) run.heart = { x: at.x * T + (T - HEART_PICKUP.w) / 2, y: (at.y + 1) * T - HEART_PICKUP.h, w: HEART_PICKUP.w, h: HEART_PICKUP.h, taken: false };
   }
   room.weatherDef = rollWeather(run, def);
   onAttempt(room);
@@ -952,6 +1229,39 @@ function advance(room) {
   }
 }
 
+// ── Dev tools (the server only allows them with DEV=1) ──
+
+// Jump straight to a stage (0–9), from anywhere in the run, keeping hearts and items.
+function devGoto(room, stage) {
+  const run = room.run;
+  if (!Number.isInteger(stage) || stage < 0 || stage >= STAGES.length) return false;
+  run.map = null; run.result = null;
+  run.stage = stage;
+  room.phase = 'playing';
+  room.loadStage();
+  return true;
+}
+
+// Reroll the current stage, as the Reroll item does, until it's a different level (or
+// arena). False if there's nothing else it could be (boss 2 has one arena).
+function devReroll(room) {
+  if (room.phase !== 'playing') return false;
+  const before = room.levelDef.id;
+  for (let k = 0; k < 20; k++) {
+    room.loadStage();
+    if (room.levelDef.id !== before) return true;
+  }
+  return false;
+}
+
+// Dev only: shield these players from everything for `seconds` (like the Shield item).
+function devInvincible(room, roles, seconds = 30) {
+  if (room.phase !== 'playing') return false;
+  const rs = roles.filter((r) => ROLES.includes(r));
+  for (const r of rs) room.run.effects[r].shieldT = Math.max(room.run.effects[r].shieldT, seconds);
+  return rs.length > 0;
+}
+
 const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 
 // Messages from players while on the map. Returns false if not allowed.
@@ -1022,6 +1332,40 @@ function boxSpot(room, body) {
   return null;
 }
 
+// Ladder: in the column in front of you (or your own, with a wall in front), from the
+// floor up to the top of the next surface above it, rock or a platform, with room to
+// stand up there. Null if neither column has one.
+function ladderSpot(room, body) {
+  const level = room.level;
+  const solid = (tx, ty) => P.isSolid(level, tx, ty);
+  const feet = body.y + P.CHAR.height;
+  const fy = Math.floor((feet - 1) / T); // the row your feet are in
+  const cx = Math.floor((body.x + P.CHAR.width / 2) / T);
+  const facing = body.facing || 1;
+  for (const tx of [cx + facing, cx]) {
+    if (tx < 1 || tx >= level.width - 1 || solid(tx, fy) || solid(tx, fy - 1)) continue;
+    let bot = fy;
+    while (bot + 1 < level.height && !solid(tx, bot + 1)) bot++;
+    if (bot + 1 >= level.height) continue;
+    let y = fy - 1; // the first rock above, then up to its top
+    while (y >= 0 && !solid(tx, y)) y--;
+    let top = null, under = -Infinity; // the surface, and the underside of what it's on
+    if (y >= 0) {
+      let s2 = y;
+      while (s2 > 0 && solid(tx, s2 - 1)) s2--;
+      if (s2 >= 2 && !solid(tx, s2 - 2)) { top = s2 * T; under = (y + 1) * T; }
+    }
+    // a platform (pulley, branch) lower down than that rock comes first
+    for (const r of P.platformRects(level, room.state)) {
+      if (r.x >= (tx + 1) * T || r.x + r.w <= tx * T || r.y + r.h > feet - P.CHAR.height || r.y + r.h <= under) continue;
+      top = r.y; under = r.y + r.h;
+    }
+    if (top === null) continue;
+    return { x: tx * T, y: top, w: T, h: (bot + 1) * T - top };
+  }
+  return null;
+}
+
 // Solidify: harden the whole connected pool of your element under your feet.
 function harden(room, me, role) {
   const own = role === 'fire' ? P.T.LAVA : P.T.WATER;
@@ -1068,6 +1412,12 @@ function use(room, role, slot = 1) {
       const spot = boxSpot(room, me);
       if (!spot) return false;
       room.state.boxes.push({ x: spot.x, y: spot.y, w: P.BOX.size, h: P.BOX.size, vy: 0, onGround: false });
+      break;
+    }
+    case 'ladder': {
+      const spot = ladderSpot(room, me);
+      if (!spot) return false;
+      room.state.ladders.push(spot);
       break;
     }
     case 'geyser': {
@@ -1138,6 +1488,7 @@ function view(room) {
     ghost: run.ghost,
     keenEye: teamCount(run, 'keeneye') > 0,
     umbrella: teamCount(run, 'umbrella') > 0,
+    heart: shownHeart(run) && (({ x, y, w, h }) => ({ x, y, w, h }))(run.heart),
     chest: run.chest && { x: run.chest.x, y: run.chest.y, w: run.chest.w, h: run.chest.h, rare: run.chest.rare, open: run.chest.open },
     effects: run.effects,
     map: run.map && {
@@ -1165,6 +1516,6 @@ function view(room) {
 }
 
 module.exports = {
-  STAGES, HEARTS, ACID, WEATHER, weatherOptions, withPools, createRun, start, loadStage, onAttempt, onComplete, updateEnemies, absorb,
-  act, equip, use, view, grant, sentrySpots, enemySpecs, rng, offer, offerTeam, kill, CHEST,
+  STAGES, HEARTS, HEART_PICKUP, oakBranches, withoutBranches, oakVariant, ladderSpot, ACID, WEATHER, LEAF, OAK, devGoto, devReroll, devInvincible, weatherOptions, withPools, createRun, start, loadStage, onAttempt, onComplete, updateEnemies, absorb,
+  act, equip, use, view, grant, sentrySpots, enemySpecs, rng, offer, offerTeam, kill, CHEST, underground, fitsUnderground, UNDERGROUND, ROOMS_3_4,
 };

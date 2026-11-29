@@ -28,6 +28,9 @@
   const FLY = { speed: 110, accel: 1500 };  // Wings: a gentle rise while flying
   // Dash: a straight, gravity-free burst; 600 px/s for 0.16 s = 96 px = 4 tiles
   const DASH = { speed: 600, time: 0.16 };
+  // Ladder: jump while touching one and you climb straight up it (through anything) and
+  // step off at its top.
+  const LADDER = { speed: 300 };
 
   /*
    * Optional per-character modifiers (Challenge mode powers), stored on the body so the
@@ -47,7 +50,14 @@
 
   // Tile types
   const T = { EMPTY: 0, SOLID: 1, LAVA: 2, WATER: 3, ACID: 4, FAN: 5 };
-  const TILE_CHARS = { '#': T.SOLID, L: T.LAVA, '~': T.WATER, A: T.ACID, '^': T.FAN };
+  // 'T' (tree trunk) is rock drawn as wood. '=' (branch) is a platform that sways: all of
+  // a level's branches rise a tile and come back down together (see SWAY). 'g' (leaves)
+  // is open space that hurts (Challenge enemies handle it). 'G' is trunk with leaves on it:
+  // solid wood, and a leaf tile too (the leaves sway out past the bark).
+  const TILE_CHARS = { '#': T.SOLID, L: T.LAVA, '~': T.WATER, A: T.ACID, '^': T.FAN, T: T.SOLID, G: T.SOLID };
+  const SWAY = { rise: TILE, period: 4 };
+  // How far the branches are above where the level draws them (0 … -rise), t seconds in.
+  const swayOffset = (t) => -SWAY.rise * (1 - Math.cos((2 * Math.PI * t) / SWAY.period)) / 2;
   const SOLID_TYPES = new Set([T.SOLID, T.LAVA, T.WATER, T.ACID]); // pools are walkable surfaces
 
   /*
@@ -56,6 +66,8 @@
    *   id, name,
    *   rows: ["####", "#F.w#", ...],
    *     '#' solid   'L' lava   '~' water   'A' acid   '^' fan (pushes up)
+   *     'T' / '='   tree trunk (solid) / swaying branch (a platform)   'g' leaves (empty here)
+   *     'G'         leaves growing on the trunk (solid trunk + leaves)
    *     'F' / 'W'   fire / water spawn (cell the character stands in)
    *     'f' / 'w'   fire / water exit door (cell the character stands in)
    *     'r' / 'b'   red (fire) / blue (water) gem
@@ -65,6 +77,10 @@
    *     { type: "lever", at: [x, y], ch: 1, dir: 1 }     turns on when walked through moving in dir and stays on;
    *                                                    with toggle: true, walking through the other way turns it off
    *     { type: "gate",  at: [x, y], size: [w, h], ch: 1, invert: false }   open while channel ch is active
+   *     { type: "box", at: [x, y] }                      a box (like 'X'); x may be fractional, e.g. 19.5 to
+   *                                                    sit centred on an even-width surface
+   *     { type: "ladder", at: [x, y], h: 6 }             a 1-wide ladder from row y down h rows; its top is
+   *                                                    the top of row y, where a climb ends
    *     { type: "pulley", a: [x, y], b: [x, y], w: 3, travel: 4 }
    *        two linked platforms w tiles wide, their tops starting at the top of row y. The side
    *        carrying more weight (characters and boxes, 1 each, stacked ones included) sinks and
@@ -82,11 +98,23 @@
     const exits = {};
     const gems = [];
     const boxes = [];
+    const wood = new Map(); // tile index -> 'trunk'
+    const leaves = [];
+    const branches = []; // { tx, ty, tw }
     def.rows.forEach((row, ty) => {
       if (row.length !== width) throw new Error(`level ${def.id}: row ${ty} has length ${row.length}, expected ${width}`);
       for (let tx = 0; tx < width; tx++) {
         const ch = row[tx];
-        if (ch in TILE_CHARS) tiles[ty * width + tx] = TILE_CHARS[ch];
+        if (ch in TILE_CHARS) {
+          tiles[ty * width + tx] = TILE_CHARS[ch];
+          if (ch === 'T' || ch === 'G') wood.set(ty * width + tx, 'trunk');
+          if (ch === 'G') leaves.push({ tx, ty });
+        } else if (ch === 'g') leaves.push({ tx, ty });
+        else if (ch === '=') {
+          const last = branches[branches.length - 1]; // runs of '=' in a row make one branch
+          if (last && last.ty === ty && last.tx + last.tw === tx) last.tw++;
+          else branches.push({ tx, ty, tw: 1 });
+        }
         else if (ch === 'F') spawns.fire = spawnAt(tx, ty);
         else if (ch === 'W') spawns.water = spawnAt(tx, ty);
         else if (ch === 'f') exits.fire = { tx, ty };
@@ -101,7 +129,7 @@
     if (!exits.fire || !exits.water) throw new Error(`level ${def.id}: needs f and w exits`);
 
     const inBounds = (tx, ty) => tx >= 0 && ty >= 0 && tx < width && ty < height;
-    const plates = [], levers = [], gates = [], pulleys = [];
+    const plates = [], levers = [], gates = [], pulleys = [], ladders = [];
     for (const o of def.objects || []) {
       if (o.type === 'pulley') {
         const [ax, ay] = o.a, [bx, by] = o.b;
@@ -123,6 +151,10 @@
         plates.push({ ch: o.ch, tx, ty, rect: { x: tx * TILE + 2, y: (ty + 1) * TILE - 6, w: TILE - 4, h: 6 } });
       } else if (o.type === 'lever') {
         levers.push({ ch: o.ch, tx, ty, dir: o.dir || 1, toggle: !!o.toggle, start: !!o.on, rect: { x: tx * TILE, y: ty * TILE, w: TILE, h: TILE } });
+      } else if (o.type === 'box') {
+        boxes.push({ tx: Math.floor(tx), ty, x: tx * TILE, y: ty * TILE });
+      } else if (o.type === 'ladder') {
+        ladders.push({ tx, ty, th: o.h, rect: { x: tx * TILE, y: ty * TILE, w: TILE, h: o.h * TILE } });
       } else if (o.type === 'gate') {
         const [w, h] = o.size || [1, 1];
         gates.push({ ch: o.ch, invert: !!o.invert, tx, ty, tw: w, th: h, rect: { x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE } });
@@ -133,7 +165,7 @@
 
     return {
       id: def.id, name: def.name, width, height, pxWidth: width * TILE, pxHeight: height * TILE,
-      tiles, spawns, exits, gems, plates, levers, gates, boxes, pulleys,
+      tiles, spawns, exits, gems, plates, levers, gates, boxes, pulleys, ladders, wood, leaves, branches,
     };
   }
 
@@ -168,6 +200,8 @@
       geysers: [], // temporary updrafts (Challenge mode): { x, y, w, h, t }
       blocks: [],  // extra solid rects that don't move (Challenge mode mimics): { x, y, w, h }
       safePools: [], // pool tiles made safe for everyone (Solidify): "x,y"
+      sway: 0,       // seconds the branches have been swaying
+      ladders: [],   // ladders placed during play (Challenge mode): { x, y, w, h }
     };
   }
 
@@ -183,6 +217,8 @@
       geysers: (s.geysers || []).map((g) => ({ ...g })),
       blocks: (s.blocks || []).map((b) => ({ ...b })),
       safePools: (s.safePools || []).slice(),
+      sway: s.sway || 0,
+      ladders: (s.ladders || []).map((l) => ({ ...l })),
     };
   }
 
@@ -219,7 +255,38 @@
       out.push({ x: p.a.x, y: p.a.y + o, w: p.w, h: PULLEY.thickness, pulley: i, side: 'a' });
       out.push({ x: p.b.x, y: p.b.y - o, w: p.w, h: PULLEY.thickness, pulley: i, side: 'b' });
     });
+    if (level.branches && level.branches.length) out.push(...branchRects(level, state.sway || 0));
     return out;
+  }
+
+  // The branches, t seconds into their sway.
+  function branchRects(level, t) {
+    const dy = swayOffset(t);
+    return level.branches.map((b, i) => ({ x: b.tx * TILE, y: b.ty * TILE + dy, w: b.tw * TILE, h: TILE, branch: i }));
+  }
+
+  // Sway the branches one step, carrying whatever stands on them; anything a branch would
+  // move into is pushed out of its way (on top if it was above it, else below).
+  function stepBranches(level, state, chars, dt) {
+    if (!level.branches || !level.branches.length) return;
+    const before = branchRects(level, state.sway || 0);
+    state.sway = (state.sway || 0) + dt;
+    const after = branchRects(level, state.sway);
+    const d = after[0].y - before[0].y;
+    const all = chars.concat(state.boxes || []);
+    const riders = new Set();
+    for (const r of before) for (const b of ridersOf(r, all)) riders.add(b);
+    // Going down, someone also standing on rock beside the branch (the trunk) stays put.
+    const onRock = (b) => { const r = { ...rectOf(b), y: b.y + d }; const t = tileRange(r); for (let ty = t.ty0; ty <= t.ty1; ty++) for (let tx = t.tx0; tx <= t.tx1; tx++) if (isSolid(level, tx, ty)) return true; return false; };
+    for (const b of riders) if (!(d > 0 && onRock(b))) b.y += d;
+    for (const b of all) {
+      if (riders.has(b)) continue;
+      for (const r of after) {
+        const br = rectOf(b);
+        if (!overlaps(br, r)) continue;
+        if (br.y + br.h / 2 < r.y + r.h / 2) { b.y = r.y - br.h; if (b.vy > 0) b.vy = 0; } else { b.y = r.y + r.h; if (b.vy < 0) b.vy = 0; }
+      }
+    }
   }
 
   // Solid rects overlapping r: tiles, closed gates, pulley platforms, and `bodies`
@@ -296,9 +363,35 @@
     return v < target ? Math.min(v + amount, target) : Math.max(v - amount, target);
   }
 
+  // Every ladder: the level's own, then ones placed during play (Challenge mode's Ladder
+  // item, state.ladders: { x, y, w, h }).
+  function ladderRects(level, state) {
+    const out = (level.ladders || []).map((l) => l.rect);
+    if (state && state.ladders) out.push(...state.ladders);
+    return out;
+  }
+
   // Step one character. input: { left, right }; jumps come from pressJump().
   // `others` are the other characters; boxes and platforms come from `state`.
   function stepBody(level, body, input, others, dt = DT, state = null) {
+    // On a ladder: jumping starts a climb (body.climb = ladder index + 1), straight up at a
+    // fixed speed, through rock and everything else, until standing on the ladder's top.
+    const ladders = ladderRects(level, state);
+    if (!body.climb && body.bufferT > 0 && ladders.length) {
+      const i = ladders.findIndex((l) => overlaps(rectOf(body), l));
+      if (i >= 0) { body.climb = i + 1; body.bufferT = 0; body.dashT = 0; }
+    }
+    if (body.climb && !ladders[body.climb - 1]) body.climb = 0; // its ladder is gone
+    if (body.climb) {
+      const l = ladders[body.climb - 1];
+      body.x = l.x + (TILE - CHAR.width) / 2;
+      body.vx = 0; body.vy = -LADDER.speed; body.onGround = false; body.pushing = false;
+      body.y -= LADDER.speed * dt;
+      if (body.y + CHAR.height <= l.y) {
+        body.y = l.y - CHAR.height; body.vy = 0; body.climb = 0; body.onGround = true; body.coyoteT = CHAR.coyote;
+      }
+      return;
+    }
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     if (dir) body.facing = dir;
     const cap = (body.pushing ? CHAR.pushSpeed : CHAR.maxSpeed) * (body.speedMul || 1);
@@ -454,6 +547,7 @@
     }
     updateMechanisms(level, state, chars);
     stepPulleys(level, state, chars, dt);
+    stepBranches(level, state, chars, dt);
     stepBoxes(level, state, chars, dt);
   }
 
@@ -512,8 +606,8 @@
   }
 
   return {
-    TILE, DT, CHAR, FAN, FLY, DASH, BOX, PULLEY, T,
+    TILE, DT, CHAR, FAN, FLY, DASH, LADDER, BOX, PULLEY, SWAY, T, swayOffset,
     parseLevel, tileAt, isSolid, isDeadly, createLevelState, cloneState, createBody, pressJump,
-    stepBody, stepWorld, stepEnv, updateMechanisms, platformRects, hazardUnder, collectGems, atExit, doorRect,
+    stepBody, stepWorld, ladderRects, stepEnv, updateMechanisms, platformRects, hazardUnder, collectGems, atExit, doorRect,
   };
 });

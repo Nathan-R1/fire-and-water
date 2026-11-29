@@ -94,7 +94,7 @@ test('45 Seesaw: one player on each side holds it level', () => {
 
 test('36 Wedge It: a box in the doorway keeps the gate open', () => {
   const s = setup('36');
-  s.fire.x = 9 * T + 2; // on plate 1: gate 1 opens
+  s.fire.x = 13 * T + 2; // on plate 1: gate 1 opens
   s.run(5);
   assert.equal(s.state.gates[0], true);
   s.state.boxes[0].x = 16 * T; // wedge box 1 in the gateway
@@ -265,4 +265,45 @@ test('64 The Grand Machine: stepping stone, lid, ratchet and plate in one', () =
   s.walk('water', 34.5);
   s.walk('fire', 18); s.walk('fire', 23); s.jumpTo('fire', 28.6); s.walk('fire', 29.6); s.jumpTo('fire', 34.8); s.walk('fire', 38.4);
   assert.ok(s.atExit('fire') && s.atExit('water'), 'both at their exits');
+});
+
+test('Boss 1 "The Twins": box off the middle tier onto the plate opens the shaft up to the doors', () => {
+  const def = require('../levels/boss-1.json');
+  const level = P.parseLevel(def);
+  const state = P.createLevelState(level);
+  const fire = P.createBody(level.spawns.fire), water = P.createBody(level.spawns.water);
+  const run = (n, fi = NONE, wi = NONE) => {
+    for (let i = 0; i < n; i++) {
+      P.stepWorld(level, [fire, water], [fi, wi], P.DT, state);
+      for (const [b, el] of [[fire, 'fire'], [water, 'water']]) {
+        const h = P.hazardUnder(level, b, el);
+        if (h) throw new Error(`${el} died at (${(b.x / T).toFixed(1)}, ${(b.y / T).toFixed(1)})`);
+      }
+    }
+  };
+  const box = state.boxes[0];
+  const put = (b, tx, feetRow) => { b.x = tx * T + 2; b.y = feetRow * T - P.CHAR.height; b.vx = b.vy = 0; };
+  run(10);
+  assert.equal(state.gates[0], false, 'the shaft starts shut');
+  // water pushes the box off the right end of the middle-tier platform
+  put(water, 23, 17);
+  run(90, NONE, RIGHT);
+  run(30);
+  assert.ok(Math.abs(box.y - 20 * T) < 1 && box.x >= 27 * T - 1, `the box dropped to the floor (${(box.x / T).toFixed(1)}, ${(box.y / T).toFixed(1)})`);
+  // and along the floor onto the plate (water can wade the water pool behind it)
+  put(water, Math.floor(box.x / T) - 1, 21);
+  for (let i = 0; i < 400 && !state.plates[0]; i++) run(1, NONE, RIGHT);
+  run(20);
+  assert.equal(state.plates[0], true, 'the box holds the plate down');
+  assert.equal(state.gates[0], true, 'the gate to the shaft is open');
+  // fire hops over the box, goes through the gate and rides the fans up, then steps left onto the doors' platform
+  put(water, 30, 21);
+  put(fire, 35, 21);
+  run(20, RIGHT, NONE);
+  for (let i = 0; i < 240 && fire.y + P.CHAR.height > 3 * T; i++) run(1);
+  assert.ok(fire.y + P.CHAR.height <= 3 * T + 1, `the fans lift fire to the top (row ${((fire.y + P.CHAR.height) / T).toFixed(1)})`);
+  run(25, LEFT, NONE);
+  run(40);
+  assert.ok(fire.onGround && Math.abs(fire.y + P.CHAR.height - 3 * T) < 1, 'standing on the doors\' platform');
+  assert.ok(fire.x < 36 * T, 'off the shaft');
 });

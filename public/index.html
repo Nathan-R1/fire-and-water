@@ -39,6 +39,9 @@
           <button id="keysbtn" type="button" role="menuitem">⌨ List keybinds</button>
           <button id="share" type="button" role="menuitem">🔗 Share room <b id="code">----</b></button>
           <button id="devskip" type="button" role="menuitem" hidden>⏭ Skip room (dev)</button>
+          <button id="devgoto" type="button" role="menuitem" hidden>⤵ Go to room… (dev)</button>
+          <button id="devreroll" type="button" role="menuitem" hidden>🎲 Reroll room (dev)</button>
+          <button id="devinvincible" type="button" role="menuitem" hidden>🛡 Invincible (dev)</button>
         </div>
       </span>
     </span>
@@ -52,7 +55,7 @@
     <div id="mapview" hidden></div>
     <div id="over" hidden></div>
     <div id="levelpicker" hidden>
-      <div class="picker-head"><b>Choose a level</b><button id="pickerclose" type="button" aria-label="Close">✕</button></div>
+      <div class="picker-head"><b id="pickertitle">Choose a level</b><button id="pickerclose" type="button" aria-label="Close">✕</button></div>
       <div id="levellist"></div>
     </div>
     <div id="keys" hidden>
