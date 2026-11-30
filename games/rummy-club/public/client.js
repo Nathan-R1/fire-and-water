@@ -438,12 +438,15 @@
     const t = $('bdtable'); t.innerHTML = '';
     const tr = (cells, cls) => { const x = document.createElement('tr'); if (cls) x.className = cls; for (const [v, k] of cells) { const td = document.createElement(cls === 'head' ? 'th' : 'td'); td.textContent = v; if (k) td.className = k; x.append(td); } t.append(x); };
     tr([['Meld'], ['Melds'], ['Chips'], ['Mult'], ['Points']], 'head');
-    let base = 0, value = 0;
+    // Points are what the melds are really worth; * marks a row where that isn't just
+    // chips × mult (an enhanced chip, a power chip or the boss changed it)
+    let value = 0, starred = false;
     for (const r of [...rows.values()].sort((a, b) => a.order - b.order)) {
-      tr([[r.label], [r.melds], [r.chips, 'chips'], [`×${r.mult}`, 'mult'], [r.base]], r.melds ? null : 'none');
-      base += r.base; value += r.value;
+      const star = r.value !== r.base;
+      starred = starred || star;
+      tr([[r.label], [r.melds], [r.chips, 'chips'], [`×${r.mult}`, 'mult'], [`${r.value}${star ? ' *' : ''}`]], r.melds ? null : 'none');
+      value += r.value;
     }
-    if (value !== base) tr([['Extras (enhancements, power chips, boss)'], [''], [''], [''], [`${value - base >= 0 ? '+' : ''}${value - base}`]]);
     tr([['Board'], [''], [''], [''], [value]], 'sum');
     let board = value;
     if (R.multiplier) { board = Math.round(value * 1.25); tr([['✖ Multiplier power chip'], [''], [''], ['×1.25', 'mult'], [board]]); }
@@ -451,6 +454,7 @@
     tr([['Score'], [''], [''], [''], [c.score]], 'total');
     if (Math.round(board * c.momentum) !== c.score) tr([['(a draw reset Momentum: the score updates at the next End turn)'], [''], [''], [''], ['']], 'none');
     tr([['Target'], [''], [''], [''], [c.target]]);
+    if (starred) tr([['* special chips (enhancements), power chips or the boss change these points from chips × mult'], [''], [''], [''], ['']], 'note');
     $('breakdown').hidden = false;
   }
   $('scorebox').addEventListener('click', showBreakdown);

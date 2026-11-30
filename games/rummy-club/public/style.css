@@ -99,3 +99,5 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 #bdtable td.chips { color: #7fc8ff; font-weight: 700; }
 #bdtable tr.sum td { border-top: 2px solid rgba(255,255,255,0.25); font-weight: 700; }
 #bdtable tr.total td { color: #ffd27a; font-size: 17px; font-weight: 800; }
+#bdtable tr.note td { font-size: 12px; opacity: 0.7; border-top: 0; white-space: normal; }
+#bdtable tr.note td:first-child { padding-top: 8px; }
