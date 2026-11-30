@@ -373,3 +373,14 @@ test('flushes: 3–4 of a number in one colour × 8; 5–6 × 20', () => {
   assert.equal(val([ch(8, 'b'), ch(8, 'b'), ch(8, 'b')], Chips.rulesFor([], 'splitter')).ok, false, 'The Splitter: no sets of any kind');
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')]).kind, 'set', 'mixed colours are still a set');
 });
+
+test('the run remembers when a flush or big flush is first played (the breakdown lists them from then on)', () => {
+  const r = room('solo', 40);
+  assert.deepEqual(g.snapshot(r, 'p1').seen, []);
+  const fl = [ch(2, 'b'), ch(2, 'b'), ch(2, 'b')];
+  giveHand(r, 'p1', [...fl, ch(9, 'r')]);
+  g.endTurn(r, 'p1', [fl.map((k) => k.id)]);
+  assert.deepEqual(g.snapshot(r, 'p1').seen, ['flush']);
+  g.startCombat(r);
+  assert.deepEqual(g.snapshot(r, 'p1').seen, ['flush'], 'kept for the run');
+});

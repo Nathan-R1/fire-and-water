@@ -23,6 +23,7 @@ function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 
     players: Object.fromEntries(roles.map((r) => [r, { socketId: null }])),
     chips: {}, bag: [], rack: [], coins: 0, ante: 0, blind: 0, bosses: [],
     phase: 'combat', result: null, combat: null, shop: null,
+    seen: [], // meld kinds played this run that the breakdown only lists once seen ('flush', 'bigflush')
   };
   for (const ch of Chips.startingBag(() => room.nextId++)) { room.chips[ch.id] = ch; room.bag.push(ch.id); }
   room.bosses = Array.from({ length: Cat.TARGETS.length }, () => Cat.BOSSES[Math.floor(room.rand() * Cat.BOSSES.length)].id);
@@ -112,6 +113,11 @@ function endTurn(room, role, after) {
   const before = c.score;
   c.momentum = Math.round((c.momentum + MOMENTUM) * 10) / 10;
   c.score = Math.round(Chips.scoreBoard(c.board.map((m) => m.map((id) => room.chips[id])), rules(room)) * c.momentum);
+  for (const m of c.board) {
+    const a = Chips.analyse(m.map((id) => room.chips[id]), rules(room));
+    const kind = a.kind === 'flush' ? (m.length >= 5 ? 'bigflush' : 'flush') : null;
+    if (kind && !room.seen.includes(kind)) room.seen.push(kind);
+  }
   ev(room, 'scored', { role, score: c.score, gained: c.score - before, played: res.played.length, momentum: c.momentum });
   if (c.score >= c.target) return winCombat(room), true;
   nextTurn(room);
@@ -418,7 +424,7 @@ function snapshot(room, role) {
   const out = {
     v: PROTOCOL, mode: room.mode, roles: room.roles, me: role, present: present(room),
     phase: room.phase, result: room.result, ante: room.ante, blind: room.blind, antes: Cat.TARGETS.length,
-    bosses: room.bosses, boss: bossActive(room), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length,
+    bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length,
   };
   if (c) {
     const partner = room.roles.find((r) => r !== role);

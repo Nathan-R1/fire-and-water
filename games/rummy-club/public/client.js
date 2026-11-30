@@ -438,14 +438,17 @@
     for (let n = 3; n <= 5; n++) row(`run${n}`, `Runs of ${n}`, RCChips.baseMult('run', n, R), n);
     row('set3', 'Sets of 3', RCChips.baseMult('set', 3, R), 20);
     row('set4', 'Sets of 4', RCChips.baseMult('set', 4, R), 21);
-    row('flush', 'Flushes (3–4, one colour)', RCChips.baseMult('flush', 3, R), 22);
-    row('bigflush', 'Big flushes (5–6, one colour)', RCChips.baseMult('flush', 5, R), 23);
+    // flushes are a discovery: listed once one has been played this run
+    const seen = S.seen || [];
+    if (seen.includes('flush')) row('flush', 'Flushes (3–4, one colour)', RCChips.baseMult('flush', 3, R), 22);
+    if (seen.includes('bigflush')) row('bigflush', 'Big flushes (5–6, one colour)', RCChips.baseMult('flush', 5, R), 23);
     for (const m of c.board) {
       const a = RCChips.analyse(m, R);
       if (!a.ok) continue;
       const len = m.length;
       const key = a.kind === 'run' ? `run${len}` : a.kind === 'set' ? `set${len}` : len >= 5 ? 'bigflush' : 'flush';
-      const r = row(key, `Runs of ${len}`, RCChips.baseMult(a.kind, len, R), len);
+      const label = { set3: 'Sets of 3', set4: 'Sets of 4', flush: 'Flushes (3–4, one colour)', bigflush: 'Big flushes (5–6, one colour)' }[key] || `Runs of ${len}`;
+      const r = row(key, label, RCChips.baseMult(a.kind, len, R), { set3: 20, set4: 21, flush: 22, bigflush: 23 }[key] || len);
       const chipsTotal = RCChips.chipSum(m);
       r.melds++; r.chips += chipsTotal; r.base += chipsTotal * r.mult; r.value += a.value;
     }
