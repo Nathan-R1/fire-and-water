@@ -44,6 +44,9 @@ every edit is a choice.
   - **Set**: 3 or 4 chips of the same number, all different colours.
   - **Run**: 3 or more consecutive numbers in one colour (no wrapping 13 → 1 unless a power
     chip says so).
+  - **Flush**: 3 to 6 chips of the same number, all the **same** colour. The starting bag
+    has only two of each, so flushes come from wilds, Glass, Clone, and a bag built up with
+    Duplicate and Recolour: the payoff for deck-building.
 - **The board** is shared. On your turn you can:
   - lay new melds from your hand;
   - add chips from your hand to any meld;
@@ -68,6 +71,8 @@ A meld's value is the **sum of its chips**, multiplied:
 |---|---|---|
 | Set of 3 | sum of its chips × 4 | three 7s → 21 × 4 = 84 |
 | Set of 4 | sum of its chips × 6 | four 7s → 28 × 6 = 168 · four 13s → 52 × 6 = 312 |
+| Flush (3–4 of a number, **one colour**) | sum of its chips × 8 | three blue 8s → 24 × 8 = 192 |
+| Big flush (5–6 of a number, one colour) | sum of its chips × 20 | five blue 8s → 40 × 20 = 800 |
 | Run | sum of its chips × its length | 10-11-12 → 33 × 3 = 99 · 9-10-11-12 → 42 × 4 = 168 · 2-3-4-5 → 14 × 4 = 56 |
 
 - A **wild is worth 1**, whatever it stands in for: 7-wild-7 as a set is 15 × 4 = 60.

@@ -1,5 +1,5 @@
-// Chips and melds: is a group of chips a valid set or run, how the wilds fill in, and
-// what it's worth. Shared by server (authoritative) and client (showing valid melds).
+// Chips and melds: is a group of chips a valid set, flush or run, how the wilds fill in,
+// and what it's worth. Shared by server (authoritative) and client (showing valid melds).
 //
 // A chip: { id, n: 1..13 | null, c: 'r' | 'b' | 'y' | 'k' | null, wild: bool, enh: null | enhancement id,
 //          action?: action chip id (played on its own, never in a meld), temp?: a Clone's copy }
@@ -45,6 +45,19 @@
     return { ok: true, display: chips.map((c) => ({ chip: c, n: isWild(c, rules) ? num : c.n, c: c.wild ? null : c.c })), n: num };
   }
 
+  // A flush: 3–6 of one number, all one colour (e.g. four blue 8s). Glass and wilds fit in.
+  function asFlush(chips, rules) {
+    if (rules.noSets) return { ok: false, reason: 'No sets against The Splitter' };
+    if (chips.length < 3 || chips.length > 6) return { ok: false, reason: 'A flush is 3 to 6 chips' };
+    const nat = chips.filter((c) => !isWild(c, rules));
+    const n = nat.length ? nat[0].n : null;
+    if (nat.some((c) => c.n !== n)) return { ok: false, reason: 'A flush is one number' };
+    const cols = [...new Set(nat.filter((c) => !anyColour(c)).map((c) => c.c))];
+    if (cols.length > 1) return { ok: false, reason: 'A flush is one colour' };
+    const num = n || 13;
+    return { ok: true, display: chips.map((c) => ({ chip: c, n: isWild(c, rules) ? num : c.n, c: cols[0] || null })), colour: cols[0] || null };
+  }
+
   // Is this a valid run? Positions are found for the wilds; value doesn't depend on where.
   function asRun(chips, rules) {
     const len = chips.length;
@@ -76,7 +89,9 @@
   function value(kind, chips, info, rules) {
     const len = chips.length;
     const sum = chips.reduce((a, c) => a + chipValue(c), 0);
-    let mul = kind === 'set' ? (len === 4 ? (rules.bigHands ? 8 : 6) : 4) : rules.longArm && len >= 5 ? len + 2 : len;
+    let mul = kind === 'set' ? (len === 4 ? (rules.bigHands ? 8 : 6) : 4)
+      : kind === 'flush' ? (len >= 5 ? 20 : 8)
+      : rules.longArm && len >= 5 ? len + 2 : len;
     let v = sum * mul;
     v += 10 * chips.filter((c) => c.enh === 'bonus').length;
     v *= Math.pow(1.5, chips.filter((c) => c.enh === 'mult').length);
@@ -90,11 +105,16 @@
   function analyse(chips, rules) {
     if (chips.some((c) => c.action)) return { ok: false, reason: 'Action chips are used on their own, not in melds' };
     if (rules.purist && chips.some((c) => c.wild)) return { ok: false, reason: 'Wilds can\'t be played against The Purist' };
-    const set = asSet(chips, rules), run = asRun(chips, rules);
+    const set = asSet(chips, rules), run = asRun(chips, rules), flush = asFlush(chips, rules);
     const opts = [];
     if (set.ok) opts.push({ ok: true, kind: 'set', display: set.display, value: value('set', chips, set, rules) });
+    if (flush.ok) opts.push({ ok: true, kind: 'flush', display: flush.display, value: value('flush', chips, flush, rules) });
     if (run.ok) opts.push({ ok: true, kind: 'run', display: run.display, value: value('run', chips, run, rules) });
-    if (!opts.length) return { ok: false, reason: chips.length < 3 ? 'A meld is at least 3 chips' : (run.reason || set.reason) };
+    if (!opts.length) {
+      const nat = chips.filter((c) => !isWild(c, rules));
+      const oneNumber = nat.every((c) => c.n === (nat[0] && nat[0].n));
+      return { ok: false, reason: chips.length < 3 ? 'A meld is at least 3 chips' : oneNumber ? (chips.length > 4 ? flush.reason : set.reason) : run.reason };
+    }
     return opts.sort((a, b) => b.value - a.value)[0];
   }
 

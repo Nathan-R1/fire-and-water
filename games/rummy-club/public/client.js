@@ -368,7 +368,7 @@
       const a = RCChips.analyse(list, R);
       const m = document.createElement('div');
       m.className = `meld ${a.ok ? 'good' : 'bad'}${!mine && preview ? ' preview' : ''}`;
-      m.title = a.ok ? `${a.kind === 'set' ? 'Set' : 'Run'}` : a.reason;
+      m.title = a.ok ? { set: 'Set', run: 'Run', flush: list.length >= 5 ? 'Big flush' : 'Flush' }[a.kind] : a.reason;
       const shown = a.ok ? a.display : list.map((ch) => ({ chip: ch, n: ch.n }));
       for (const d of shown) {
         const id = d.chip.id;

@@ -358,3 +358,18 @@ test('the shop sells action chips into the bag; they can only be enhanced as Sta
   assert.ok(g.service(r, 'p1', { kind: 'enhance', id: a.id, arg: 'starting' }));
   assert.equal(g.service(r, 'p1', { kind: 'nudge', id: a.id, arg: 1 }), false);
 });
+
+test('flushes: 3–4 of a number in one colour × 8; 5–6 × 20', () => {
+  assert.equal(val([ch(8, 'b'), ch(8, 'b'), ch(8, 'b')]).value, 192, '24 × 8');
+  assert.equal(val([ch(8, 'b'), ch(8, 'b'), ch(8, 'b'), ch(8, 'b')]).value, 256, '32 × 8');
+  const five = val([ch(8, 'b'), ch(8, 'b'), ch(8, 'b'), ch(8, 'b'), ch(8, 'b')]);
+  assert.ok(five.ok && five.kind === 'flush');
+  assert.equal(five.value, 800, '40 × 20');
+  assert.equal(val(Array.from({ length: 6 }, () => ch(13, 'r'))).value, 1560, '78 × 20');
+  assert.equal(val(Array.from({ length: 7 }, () => ch(13, 'r'))).ok, false, 'at most 6');
+  assert.equal(val([ch(8, 'b'), ch(8, 'b'), ch(8, 'r'), ch(8, 'b'), ch(8, 'b')]).ok, false, 'one colour');
+  assert.equal(val([ch(8, 'b'), W(), ch(8, 'b')]).value, 136, 'a wild fits: 17 × 8');
+  assert.equal(val([ch(8, 'b'), ch(8, 'b', { enh: 'glass' }), ch(8, 'r', { enh: 'glass' })]).ok, true, 'glass is any colour');
+  assert.equal(val([ch(8, 'b'), ch(8, 'b'), ch(8, 'b')], Chips.rulesFor([], 'splitter')).ok, false, 'The Splitter: no sets of any kind');
+  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')]).kind, 'set', 'mixed colours are still a set');
+});
