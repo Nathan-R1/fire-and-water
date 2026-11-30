@@ -139,3 +139,4 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 #infodesc { font-size: 15px; line-height: 1.4; }
 /* a sideways swipe sorts (left: colour, right: number); without this the browser takes it as a pan and cancels it */
 #bagchips, #pickerlist, #partner { touch-action: pan-y; }
+.plabel { background: none; padding: 4px 6px; font-size: 14px; text-decoration: underline dotted; text-underline-offset: 4px; }

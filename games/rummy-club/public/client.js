@@ -227,7 +227,6 @@
     if (ids.length !== 1) return showMsg('Select one chip from your hand to recycle');
     socket.emit('recycle', ids[0]);
   });
-  $('show').addEventListener('click', () => socket.emit('show'));
   $('bagbtn').addEventListener('click', () => { if (S && S.combat) openBag(); });
   // The selected action chip (exactly one, in your hand), and the other chips selected with it.
   function selectedAction() {
@@ -414,8 +413,10 @@
     // partner
     const pt = $('partner'); pt.innerHTML = '';
     if (c.partner) {
-      const lbl = document.createElement('span');
-      lbl.textContent = `Partner${S.present.includes(c.partner.role) ? '' : ' (away)'}: ${c.partner.count} chips${c.partner.hand ? '' : ' · tap 👁 to see them'}`;
+      // tap the label to see your partner's hand, tap again to hide it
+      const lbl = document.createElement('button'); lbl.type = 'button'; lbl.className = 'plabel';
+      lbl.textContent = `Partner${S.present.includes(c.partner.role) ? '' : ' (away)'}: ${c.partner.count} chips · ${c.partner.hand ? 'tap to hide 🙈' : 'tap to see them 👁'}`;
+      lbl.addEventListener('click', () => socket.emit('show'));
       pt.append(lbl);
       if (c.partner.hand) for (const ch of sortObjs(c.partner.hand)) pt.append(chipEl(ch, { small: true, onClick: () => chipInfo(ch), onHold: () => chipInfo(ch) }));
     } else pt.textContent = 'Solo';
@@ -465,8 +466,6 @@
     $('pass').hidden = S.mode === 'solo';
     $('pass').disabled = !mine || c.passesLeft === 0;
     $('pass').textContent = c.passesLeft === null ? '🤝 Pass' : `🤝 Pass (${c.passesLeft})`;
-    $('show').hidden = S.mode === 'solo';
-    $('show').textContent = c.partner && c.partner.hand ? '🙈 Hide partner' : '👁 Partner\'s hand';
     const sa = selectedAction();
     $('use').hidden = !sa;
     if (sa) {
