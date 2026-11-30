@@ -8,8 +8,10 @@
 //             dashT, sprintT (seconds left of a Dash or Sprint) }
 // 0 trolleys: on foot. 1: pushing one. 2: pushing a pair side by side (solo only).
 //
-// A world: { lvl (BBBelt.parse), parked: [{ id, x, y, bags }], bays: [{ tx, ty, has }] }.
-// Parked and bay trolleys are solid. The other porter isn't: the server pushes porters
+// A world: { lvl (BBBelt.parse), parked: [{ id, x, y, bags }], bays: [{ tx, ty, has }],
+//            lanes: [{ tx, ty, front }] }.
+// Parked and bay trolleys are solid, and so is a passenger at the front of a lane (an
+// empty lane spot isn't). The other porter isn't: the server pushes porters
 // apart gently (see room.js), and prediction ignores your partner.
 
 (function (root, factory) {
@@ -54,6 +56,12 @@
     const ty0 = Math.floor(r.y / T), ty1 = Math.floor((r.y + r.h - 0.001) / T);
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       if (Belt.solidTile(world.lvl, tx, ty)) out.push({ x: tx * T, y: ty * T, w: T, h: T });
+    }
+    // a passenger only blocks their lane's front spot while they're standing in it
+    for (const l of world.lanes || []) {
+      if (!l.front) continue;
+      const lr = { x: l.tx * T, y: l.ty * T, w: T, h: T };
+      if (overlaps(r, lr)) out.push(lr);
     }
     for (const t of world.parked || []) if (t !== ignore) { const pr = parkedRect(t); if (overlaps(r, pr)) out.push(pr); }
     for (const b of world.bays || []) {
@@ -122,9 +130,19 @@
   //   reach), hook (solo, one trolley, another in reach), load (a bag on the belt in
   //   reach, and room for it), putback (at the belt, nothing to load), leave (elsewhere).
   // opts: { solo, bags: [{ id, x, y }] (belt bags now), fronts: [{ lane, tx, ty }] }
+  // Points just off each side of the porter (and their trolley): you can interact with
+  // what's beside you, not only in front. The front one comes first.
+  function probes(p) {
+    const r = rectFor(p), g = 0.4 * T;
+    const at = { 1: { x: p.x, y: r.y - g }, 2: { x: p.x, y: r.y + r.h + g }, 3: { x: r.x - g, y: p.y }, 4: { x: r.x + r.w + g, y: p.y } };
+    const order = { 1: [1, 3, 4, 2], 2: [2, 3, 4, 1], 3: [3, 1, 2, 4], 4: [4, 1, 2, 3] }[p.face] || [1, 2, 3, 4];
+    return order.map((k) => at[k]);
+  }
+
   function interactTarget(world, p, opts = {}) {
-    const F = frontPoint(p);
-    const dist = (a) => Math.hypot(a.x - F.x, a.y - F.y);
+    const P = probes(p);
+    // distance from the nearest side (the front wins ties, by a hair)
+    const dist = (a) => Math.min(...P.map((q, i) => Math.hypot(a.x - q.x, a.y - q.y) + (i ? 0.05 * T : 0)));
     const n = p.trolleys.length;
     const trolleyInReach = () => {
       let best = null;
@@ -147,8 +165,9 @@
       const t = trolleyInReach();
       if (t) return { kind: 'hook', from: t };
     }
-    const near = Belt.nearestD(world.lvl, F.x, F.y);
-    if (near && near.dist <= 0.75 * T) {
+    let near = null;
+    for (const q of P) { const nd = Belt.nearestD(world.lvl, q.x, q.y); if (nd && nd.dist <= 0.75 * T && (!near || nd.dist < near.dist)) near = nd; }
+    if (near) {
       const used = p.trolleys.reduce((a, t) => a + t.bags.length, 0);
       if (used < (p.cap || CAPACITY) * n) {
         let best = null;

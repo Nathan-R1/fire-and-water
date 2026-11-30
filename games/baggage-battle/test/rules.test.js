@@ -246,3 +246,48 @@ test('the shift waits for someone to move', () => {
   tick(r, 60);
   assert.ok(r.shift.wt > 0.9);
 });
+
+test('interact reaches sideways: load a bag beside you, hand over to a passenger beside you', () => {
+  const r = room('solo');
+  const s = r.shift;
+  s.bags = [];
+  // facing left along the top belt edge (it's below): the bag is beside, not in front
+  place(r, 'p1', 12, 4, 3, [{ id: 50, bags: [] }]);
+  s.bags.push({ id: 81, key: 'red', d0: s.lvl.index.get('12,5') * T - s.speed * T / 60, t0: s.wt });
+  press(r, 'p1');
+  assert.deepEqual(r.porters.p1.trolleys[0].bags, ['red'], 'loaded from the side');
+  const lane = s.lanes[0];
+  lane.front.wants = [{ key: 'red', n: 1 }];
+  place(r, 'p1', lane.tx + 1, lane.ty, 1, r.porters.p1.trolleys); // beside the passenger, facing up
+  press(r, 'p1');
+  assert.equal(s.served, 1, 'handed over from the side');
+});
+
+test('hold interact 2 s to drop the top bag off your trolley; letting go starts again', () => {
+  const r = room('solo');
+  place(r, 'p1', 15, 11, 3, [{ id: 60, bags: ['red', 'blue'] }]);
+  tick(r, 60, { p1: { h: true } });
+  tick(r, 1);
+  tick(r, 90, { p1: { h: true } });
+  assert.deepEqual(r.porters.p1.trolleys[0].bags, ['red', 'blue'], 'let go after 1 s: nothing yet');
+  tick(r, 30, { p1: { h: true } });
+  assert.deepEqual(r.porters.p1.trolleys[0].bags, ['red'], 'held 2 s: the top bag dropped');
+  tick(r, 120, { p1: { h: true } });
+  assert.deepEqual(r.porters.p1.trolleys[0].bags, [], 'keep holding: the next one');
+  assert.ok(g.takeEvents(r).some((e) => e.type === 'dropbag'));
+});
+
+test('lane spots with nobody in them are open floor; a passenger blocks their spot', () => {
+  const r = room('solo');
+  const s = r.shift;
+  const used = new Set(s.lanes.map((l) => l.tx));
+  const empty = s.lvl.lanes.find((l) => !used.has(l.tx));
+  assert.ok(empty, 'this shift leaves a lane spot empty');
+  place(r, 'p1', empty.tx, empty.ty - 1, 2);
+  tick(r, 40, { p1: { d: 2 } });
+  assert.ok(r.porters.p1.y > (empty.ty + 0.2) * T, 'walked into the empty spot');
+  const lane = s.lanes[0];
+  place(r, 'p1', lane.tx, lane.ty - 1, 2);
+  tick(r, 40, { p1: { d: 2 } });
+  assert.ok(r.porters.p1.y < lane.ty * T, 'stopped by the passenger');
+});

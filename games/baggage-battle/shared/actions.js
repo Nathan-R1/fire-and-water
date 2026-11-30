@@ -139,6 +139,18 @@
     return null;
   }
 
+  // Holding interact for HOLD_DROP seconds drops the top bag off your trolley (it's left
+  // for lost-and-found); keep holding to drop the next. held: interact is down this step.
+  const HOLD_DROP = 2;
+  function hold(w, p, held) {
+    const tr = [...p.trolleys].reverse().find((t) => t.bags.length);
+    if (!held || !tr || !w.started) { p.holdT = 0; return null; }
+    p.holdT = (p.holdT || 0) + Sim.DT;
+    if (p.holdT < HOLD_DROP - 1e-9) return null;
+    p.holdT = 0;
+    return { type: 'dropbag', key: tr.bags.pop() };
+  }
+
   // ── Prediction (client) ──
 
   const copy = (x) => JSON.parse(JSON.stringify(x)); // a JSON round trip: works on older Safari
@@ -172,18 +184,20 @@
   function apply(world, me, inp) {
     Sim.step(world, me, inp);
     if (!world.started && (inp.d || inp.a)) world.started = true;
-    if (!inp.a || !world.started) return null;
-    if (Number.isFinite(inp.wt)) world.wt = Math.max(world.wt, inp.wt);
-    const ev = interact(world, me);
-    if (ev && ev.type === 'served') {
-      world.served++;
-      world.lanes[ev.lane].front = null; // the next passenger's order: wait for the server
+    let ev = null;
+    if (inp.a && world.started) {
+      if (Number.isFinite(inp.wt)) world.wt = Math.max(world.wt, inp.wt);
+      ev = interact(world, me);
+      if (ev && ev.type === 'served') {
+        world.served++;
+        world.lanes[ev.lane].front = null; // the next passenger's order: wait for the server
+      }
     }
-    return ev;
+    return hold(world, me, !!inp.h) || ev;
   }
 
   // Porter fields a snapshot carries for prediction (movement, reach, drops' effects).
-  const PORTER_FIELDS = ['vx', 'vy', 'speedMul', 'footMul', 'cap', 'reach', 'handReach', 'accelMul', 'twin', 'dashT', 'sprintT'];
+  const PORTER_FIELDS = ['vx', 'vy', 'speedMul', 'footMul', 'cap', 'reach', 'handReach', 'accelMul', 'twin', 'dashT', 'sprintT', 'holdT'];
 
-  return { interact, useActive, ready, fromSnapshot, apply, bagsAt, fronts, PORTER_FIELDS };
+  return { interact, useActive, ready, hold, HOLD_DROP, fromSnapshot, apply, bagsAt, fronts, PORTER_FIELDS };
 });

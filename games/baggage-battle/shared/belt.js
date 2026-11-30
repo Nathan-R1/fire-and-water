@@ -19,7 +19,7 @@
   const TILE = 40;
   const W = 32, H = 15;
   const ARROW = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], 'v': [0, 1] };
-  const SOLID = new Set(['#', '_', 'C', 'P', '>', '<', '^', 'v']);
+  const SOLID = new Set(['#', '_', 'C', '>', '<', '^', 'v']); // 'P' is solid only with a passenger in it (see sim.js)
 
   function parse(def) {
     const rows = def.rows;

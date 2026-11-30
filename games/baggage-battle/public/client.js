@@ -8,7 +8,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { TILE: T } = BBBelt;
-  const PROTOCOL = 2;
+  const PROTOCOL = 3;
   const DT = BBSim.DT;
   const STEP_MS = DT * 1000;
 
@@ -192,14 +192,15 @@
   // ---- Input ----
   const keyDirs = [];
   const KEYS = { ArrowUp: 1, KeyW: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3, ArrowRight: 4, KeyD: 4 };
-  let padDir = 0, actQueued = false;
+  let padDir = 0, actQueued = false, keyHeld = false, padHeld = false; // held: hold to drop a bag
   addEventListener('keydown', (e) => {
     const d = KEYS[e.code];
     if (d) { e.preventDefault(); if (!e.repeat) { const i = keyDirs.indexOf(d); if (i >= 0) keyDirs.splice(i, 1); keyDirs.push(d); } }
-    if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); actQueued = true; }
+    if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) { actQueued = true; keyHeld = true; } }
   });
-  addEventListener('keyup', (e) => { const d = KEYS[e.code]; if (d) { const i = keyDirs.indexOf(d); if (i >= 0) keyDirs.splice(i, 1); } });
-  addEventListener('blur', () => { keyDirs.length = 0; padDir = 0; });
+  addEventListener('keyup', (e) => {
+    if (e.code === 'Space' || e.code === 'Enter') keyHeld = false; const d = KEYS[e.code]; if (d) { const i = keyDirs.indexOf(d); if (i >= 0) keyDirs.splice(i, 1); } });
+  addEventListener('blur', () => { keyDirs.length = 0; padDir = 0; keyHeld = padHeld = false; });
   const currentDir = () => keyDirs[keyDirs.length - 1] || padDir || 0;
 
   // The pad: touch anywhere on it; the direction is the strongest axis from its centre.
@@ -215,8 +216,8 @@
   pad.addEventListener('pointermove', (e) => { if (pad.hasPointerCapture(e.pointerId)) { padDir = padFrom(e); showPad(); } });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(t, () => { padDir = 0; showPad(); });
   const act = $('act');
-  act.addEventListener('pointerdown', (e) => { e.preventDefault(); actQueued = true; act.classList.add('on'); navigator.vibrate?.(8); });
-  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) act.addEventListener(t, () => act.classList.remove('on'));
+  act.addEventListener('pointerdown', (e) => { e.preventDefault(); act.setPointerCapture(e.pointerId); actQueued = true; padHeld = true; act.classList.add('on'); navigator.vibrate?.(8); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) act.addEventListener(t, () => { padHeld = false; act.classList.remove('on'); });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   // A hidden tab stops ticking: tell the server to stop us rather than wait.
   document.addEventListener('visibilitychange', () => {
@@ -246,9 +247,9 @@
 
   setInterval(() => {
     if (!myRole) return;
-    const inp = { s: ++seq, d: currentDir(), a: actQueued, wt: worldTime(performance.now()) };
+    const inp = { s: ++seq, d: currentDir(), a: actQueued, h: keyHeld || padHeld, wt: worldTime(performance.now()) };
     actQueued = false;
-    socket.emit('i', { s: inp.s, d: inp.d, a: inp.a });
+    socket.emit('i', { s: inp.s, d: inp.d, a: inp.a, h: inp.h });
     if (!playing()) return;
     pending.push(inp);
     if (pending.length > 120) pending.shift();
@@ -261,6 +262,7 @@
     if (ev.type === 'served') { navigator.vibrate?.(20); flash(`✔ Served! ${localWorld.served}/${target.quota}`, 900); }
     else if (ev.type === 'refused') flash('✖ Not what they want', 1100);
     else if (ev.type === 'cant-leave') flash('No room to leave the trolley here', 1000);
+    else if (ev.type === 'dropbag') { flash('Bag dropped off', 700); navigator.vibrate?.(25); }
     else if (ev.type === 'active') { const d = BBDrops.BY_ID[ev.id]; flash(`${d.icon} ${d.name}`, 700); navigator.vibrate?.(15); }
     else navigator.vibrate?.(10);
   }
@@ -387,7 +389,6 @@
       g.fillStyle = (tx + ty) % 2 ? '#c9c4b8' : '#d3cec2'; // floor tiles
       g.fillRect(x, y, T, T);
       if (ch === 'B') { g.strokeStyle = '#e0b000'; g.lineWidth = 3; g.setLineDash([6, 4]); g.strokeRect(x + 3, y + 3, T - 6, T - 6); g.setLineDash([]); }
-      if (ch === 'P') { g.fillStyle = '#b8b0a0'; g.fillRect(x, y, T, T); }
       if (ch === 'C') {
         g.fillStyle = '#5d6b7c'; g.fillRect(x + 2, y + 2, T - 4, T - 4);
         g.fillStyle = '#222'; g.fillRect(x + 8, y + T - 12, T - 16, 10);
@@ -508,15 +509,61 @@
     const left = Math.max(0, Math.min(1, (f.deadline - wt) / f.patience));
     ctx.lineWidth = 4; ctx.strokeStyle = left > 0.5 ? '#30a46c' : left > 0.25 ? '#f5a524' : '#e5484d';
     ctx.beginPath(); ctx.arc(cx, cy, 0.42 * T, -Math.PI / 2, -Math.PI / 2 + left * 2 * Math.PI); ctx.stroke();
-    // bubble
+    drawBubble(f, cx, cy - 0.55 * T - 8, mine, { maxX: VW });
+  }
+
+  // Bubbles for passengers the follow camera can't see, at the edge of the screen (the
+  // bottom, as they're below you) where the line from the screen's centre to that
+  // passenger crosses it, so the bubble sits on a straight line to who wants it; its tail
+  // points at them. Drawn in screen pixels.
+  function drawOffscreenBubbles(world, wt, mine, camT) {
+    ctx.setTransform(scr.dpr, 0, 0, scr.dpr, 0, 0);
+    const W = scr.w, H = scr.h, m = 8, C = { x: W / 2, y: H / 2 };
+    for (const l of world.lanes) {
+      const f = l.front;
+      if (!f) continue;
+      const px = camT.tx + (l.tx + 0.5) * T * camT.z, py = camT.ty + (l.ty + 0.5) * T * camT.z;
+      if (px >= 0 && px <= W && py >= 0 && py <= H) continue; // on screen: its own bubble shows
+      const { w: bw, h: bh } = bubbleSize(f);
+      const dx = px - C.x, dy = py - C.y;
+      const ts = [];
+      if (dy > 0) ts.push((H - m - bh / 2 - C.y) / dy);
+      if (dy < 0) ts.push((m + bh / 2 - C.y) / dy);
+      if (dx > 0) ts.push((W - m - bw / 2 - C.x) / dx);
+      if (dx < 0) ts.push((m + bw / 2 - C.x) / dx);
+      const t = Math.min(...ts.filter((x) => x > 0));
+      if (!Number.isFinite(t)) continue;
+      const ax = C.x + dx * t, ay = C.y + dy * t;
+      const left = Math.max(0, Math.min(1, (f.deadline - wt) / f.patience));
+      drawBubble(f, ax, ay + bh / 2, mine, { maxX: W, tail: { x: px, y: py }, left });
+    }
+    ctx.setTransform(camT.z * scr.dpr, 0, 0, camT.z * scr.dpr, camT.tx * scr.dpr, camT.ty * scr.dpr);
+  }
+
+  const BUBBLE = { n: 20, gap: 6 };
+  const bubbleSize = (f) => ({ w: f.wants.length * (22 + BUBBLE.n) + BUBBLE.gap * 2, h: BUBBLE.n + 14 });
+  // A thought bubble whose bottom is at `bottom`, centred on cx (kept within 0..maxX).
+  // opts.tail: { x, y } to point the tail at (off-screen bubbles), else the little dots.
+  // opts.left: patience left (0..1), drawn as a bar along the bottom.
+  function drawBubble(f, cx, bottom, mine, opts = {}) {
     const have = new Map();
     if (mine) for (const k of mine) have.set(k, (have.get(k) || 0) + 1);
-    const n = 20, gap = 6, entryW = 22 + n;
-    const bw = f.wants.length * entryW + gap * 2, bh = n + 14;
-    const bx = Math.min(VW - bw - 4, Math.max(4, cx - bw / 2)), by = cy - 0.55 * T - bh - 8;
+    const n = BUBBLE.n, gap = BUBBLE.gap, entryW = 22 + n;
+    const { w: bw, h: bh } = bubbleSize(f);
+    const bx = Math.min(opts.maxX - bw - 4, Math.max(4, cx - bw / 2)), by = bottom - bh;
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 10) : ctx.rect(bx, by, bw, bh); ctx.fill();
-    ctx.beginPath(); ctx.arc(cx - 4, by + bh + 4, 4, 0, 7); ctx.arc(cx - 8, by + bh + 11, 2.5, 0, 7); ctx.fill();
+    if (opts.tail) {
+      const ang = Math.atan2(opts.tail.y - (by + bh / 2), opts.tail.x - (bx + bw / 2));
+      const ex = bx + bw / 2 + Math.cos(ang) * (bw / 2 + 4), ey = by + bh / 2 + Math.sin(ang) * (bh / 2 + 4);
+      ctx.beginPath(); ctx.arc(ex, ey, 4, 0, 7); ctx.arc(ex + Math.cos(ang) * 9, ey + Math.sin(ang) * 9, 2.5, 0, 7); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.arc(cx - 4, by + bh + 4, 4, 0, 7); ctx.arc(cx - 8, by + bh + 11, 2.5, 0, 7); ctx.fill();
+    }
+    if (opts.left !== undefined) {
+      ctx.fillStyle = opts.left > 0.5 ? '#30a46c' : opts.left > 0.25 ? '#f5a524' : '#e5484d';
+      ctx.fillRect(bx + 6, by + bh - 4, (bw - 12) * opts.left, 3);
+    }
     f.wants.forEach((w, i) => {
       const x = bx + gap + i * entryW, y = by + 7;
       const got = Math.min(w.n, have.get(w.key) || 0);
@@ -581,6 +628,14 @@
     const mine = predicting() ? me.trolleys.flatMap((t) => t.bags) : (s.porters[myRole] ? s.porters[myRole].trolleys.flatMap((t) => t.bags) : []);
     for (const l of world.lanes) drawLane(l, wt, mine);
     for (const r of Object.keys(drawn)) drawPorter(r, drawn[r], !s.present || s.present.includes(r) ? 1 : 0.35);
+    // holding interact: a ring fills over 2 s, then the top bag drops off
+    if (predicting() && me.holdT > 0) {
+      const p = drawn[myRole];
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(p.x, p.y, 0.62 * T, 0, 7); ctx.stroke();
+      ctx.strokeStyle = '#f5c518'; ctx.beginPath(); ctx.arc(p.x, p.y, 0.62 * T, -Math.PI / 2, -Math.PI / 2 + (me.holdT / BBActions.HOLD_DROP) * 2 * Math.PI); ctx.stroke();
+    }
+    // following: passengers off screen still show their bubbles, at the screen's edge
+    if (camT.z > view + 1e-6) drawOffscreenBubbles(world, wt, mine, camT);
     // HUD clock, interact hint, waiting messages
     $('clock').textContent = `⏱ ${fmt(s.clock - wt)}`;
     if (predicting()) {

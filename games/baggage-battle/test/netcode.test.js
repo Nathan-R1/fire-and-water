@@ -43,7 +43,7 @@ for (const seed of [3, 4, 5]) {
   test(`prediction matches the server exactly under jitter (seed ${seed})`, () => {
     const r = setup(seed);
     const rand = rng(seed * 97);
-    const world = () => ({ lvl: r.shift.lvl, parked: r.shift.parked, bays: r.shift.bays });
+    const world = () => ({ lvl: r.shift.lvl, parked: r.shift.parked, bays: r.shift.bays, lanes: r.shift.lanes });
     const me = JSON.parse(JSON.stringify(r.porters.p1));
     const predicted = new Map();
     const inflight = []; // [arrival tick, input]
@@ -168,4 +168,21 @@ test('a contested trolley: both reach for the last one in a bay; the loser\'s pr
   assert.equal(r.porters.p2.trolleys.length, 0, 'the server gave it to p1');
   const after = Actions.fromSnapshot(JSON.parse(JSON.stringify(g.snapshot(r))), r.shift.lvl, 'p2');
   assert.equal(after.me.trolleys.length, 0, 'p2\'s next reconcile shows it with p1');
+});
+
+test('hold-to-drop is predicted exactly', () => {
+  const Actions = require('../shared/actions');
+  const r = setup(11);
+  r.shift.started = true;
+  Object.assign(r.porters.p1, { x: 15.5 * 40, y: 11.5 * 40, trolleys: [{ id: 1, bags: ['red', 'green'] }] });
+  const { world, me } = Actions.fromSnapshot(JSON.parse(JSON.stringify(g.snapshot(r))), r.shift.lvl, 'p1');
+  let seq = 0;
+  for (let i = 0; i < 150; i++) {
+    const inp = { s: ++seq, d: 0, a: false, h: i < 130 };
+    Actions.apply(world, me, inp);
+    g.queueInput(r, 'p1', inp);
+    g.step(r);
+    assert.deepEqual(me.trolleys[0].bags, r.porters.p1.trolleys[0].bags, `tick ${i}`);
+  }
+  assert.deepEqual(me.trolleys[0].bags, ['red']);
 });

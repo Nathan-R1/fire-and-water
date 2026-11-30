@@ -58,7 +58,11 @@ any spare edge. Each lane shows its front passenger and one person behind them.
   the belt and ride round at belt speed until someone takes them. Porters and trolleys
   can't cross belt tiles, only **walkways** (gaps), so the shape of the belt is the maze
   you route through between the bays and the queues.
-- **Passenger queues** (bottom band): 2–6 lanes. Only the passenger at the front of a
+- **Off screen**: with the follow camera, a passenger you can't see still shows their
+  thought bubble at the edge of the screen (the bottom, mostly), on the straight line from
+  the middle of the screen to them, with its tail pointing their way and a patience bar.
+- **Passenger queues** (bottom band): 2–6 lanes. A lane spot the shift doesn't use is
+  hidden and is plain floor; a passenger only blocks their spot while standing in it. Only the passenger at the front of a
   lane can be served, and only they show a full thought bubble. When served (or when they
   give up) the queue shuffles forward and someone new may join at the back.
 
@@ -102,7 +106,10 @@ sits above interact (tap: use; swipe: switch, like Fire & Water).
 **Keyboard**: arrows or WASD to move (the last direction pressed wins, so movement stays
 4-way), Space to interact, E to use the active item, Z / C to switch it.
 
-**Interact** does the obvious thing for where you are, in this order:
+**Interact** reaches all four sides of you (and your trolley), front first, so a bag or
+passenger beside you counts. **Holding** interact for 2 s drops the top bag off your
+trolley (it's left for lost-and-found; keep holding for the next), with a ring that fills
+as you hold. Otherwise it does the obvious thing for where you are, in this order:
 
 | You are… | Interact |
 |---|---|

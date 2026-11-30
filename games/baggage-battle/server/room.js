@@ -14,7 +14,7 @@ const Run = require('./run');
 
 const T = Belt.TILE;
 const DT = Sim.DT;
-const PROTOCOL = 2; // bump when the client/server messages change: old clients are told to reload
+const PROTOCOL = 3; // bump when the client/server messages change: old clients are told to reload
 const ROLES = ['p1', 'p2'];
 const TICKS = { clearedPause: 150, failedPause: 150 };
 // Input buffer, as in Fire & Water: one input per client tick, one step per input, in
@@ -251,7 +251,7 @@ function leave(room, socketId) {
 }
 const isEmpty = (room) => room.roles.every((r) => !room.players[r].socketId);
 
-// One tick of input: { s: seq, d: 0..4, a: interact pressed, u: item }.
+// One tick of input: { s: seq, d: 0..4, a: interact pressed this tick, h: interact held }.
 function queueInput(room, role, msg) {
   const p = room.players[role];
   if (!p || !msg) return;
@@ -259,7 +259,7 @@ function queueInput(room, role, msg) {
   if (!Number.isInteger(s) || s <= p.lastSeq) return;
   if (!Number.isInteger(d) || d < 0 || d > 4) return;
   p.lastSeq = s;
-  p.queue.push({ s, d, a: msg.a === true });
+  p.queue.push({ s, d, a: msg.a === true, h: msg.h === true });
   if (p.queue.length > MAX_QUEUE) p.queue.shift();
 }
 
@@ -290,7 +290,7 @@ function nextSteps(room) {
 
 // ── The shift ──
 
-const world = (room) => ({ lvl: room.shift.lvl, parked: room.shift.parked, bays: room.shift.bays });
+const world = (room) => ({ lvl: room.shift.lvl, parked: room.shift.parked, bays: room.shift.bays, lanes: room.shift.lanes });
 const wtSec = (room) => room.shift.wt;
 function bagsNow(room) {
   const s = room.shift;
@@ -437,6 +437,8 @@ function step(room) {
     }
     Sim.step(w, room.porters[role], inp || { d: 0 });
     if (inp && inp.a && s.started) interact(room, role);
+    const dropped = Actions.hold(s, room.porters[role], !!(inp && inp.h));
+    if (dropped) room.events.push({ role, ...dropped });
   }
   separate(room);
   if (s.started) stepShift(room);
