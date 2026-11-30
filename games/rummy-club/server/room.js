@@ -138,7 +138,9 @@ function draw(room, role) {
   c.hands[role].push(c.pile.shift());
   const lost = c.momentum > 1;
   c.momentum = 1;
-  ev(room, 'drew', { role, lostMomentum: lost, putBack: full });
+  // the score shown drops with the Momentum: the board as it stands, × 1.0
+  if (lost) c.score = Math.round(Chips.scoreBoard(c.board.map((m) => m.map((id) => room.chips[id])), rules(room)) * c.momentum);
+  ev(room, 'drew', { role, lostMomentum: lost, putBack: full, score: c.score });
   if (full) c.putBack = role; // the turn passes once they've put one back
   else nextTurn(room);
   return true;

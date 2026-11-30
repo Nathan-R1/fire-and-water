@@ -282,6 +282,7 @@ test('Momentum: each turn ended by playing adds ×0.1 to the board; a draw reset
   assert.equal(r.combat.score, 65, '54 × 1.2 = 64.8');
   g.draw(r, 'p1');
   assert.equal(r.combat.momentum, 1, 'drawing resets it');
+  assert.equal(r.combat.score, 54, 'and the score shown drops with it: 54 × 1.0');
   assert.ok(g.takeEvents(r).some((e) => e.type === 'drew' && e.lostMomentum));
   board.push(melds[2].map((k) => k.id)); g.endTurn(r, 'p1', board.map((m) => m.slice()));
   assert.equal(r.combat.momentum, 1.1);
