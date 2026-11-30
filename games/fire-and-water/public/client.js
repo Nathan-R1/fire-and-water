@@ -4,7 +4,7 @@
   const ctx = canvas.getContext('2d');
   const { T } = Physics;
 
-  // ---- Start menu, or straight into a room from a ?room= link ----
+  // ---- Straight into a room from a ?room= link (the splash at / makes them) ----
   // ?level=N starts a new room at level N (handy for testing).
   const CODE_RE = /^[A-Z0-9]{4,8}$/;
   const params = new URLSearchParams(location.search);
@@ -12,37 +12,14 @@
   const startLevel = parseInt(params.get('level'), 10) || undefined;
   const startMode = params.get('mode') === 'challenge' ? 'challenge' : undefined; // only used if the room is new
 
-  const goToRoom = (c, mode) => {
-    const p = new URLSearchParams({ room: c });
-    if (startLevel) p.set('level', startLevel);
-    if (mode) p.set('mode', mode);
-    location.href = `${location.pathname}?${p}`;
-  };
-  const newCode = () => {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    return Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-  };
-
   if (!CODE_RE.test(code)) {
-    // No room yet: show the menu and stop here (no connection until you pick one).
-    document.body.classList.add('on-menu');
-    $('menu').hidden = false;
-    for (const id of ['hud', 'stage', 'controls']) $(id).hidden = true;
-    $('create').addEventListener('click', () => goToRoom(newCode()));
-    $('challenge').addEventListener('click', () => goToRoom(newCode(), 'challenge'));
-    $('joincode').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
-    $('joinform').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const c = $('joincode').value.trim().toUpperCase();
-      if (CODE_RE.test(c)) return goToRoom(c);
-      $('menuerror').textContent = 'Room codes are 4–8 letters or numbers.';
-      $('menuerror').hidden = false;
-    });
+    // No room: the app's splash is where you host or join (Fire & Water's options).
+    location.replace('/#fw');
     return;
   }
   $('code').textContent = code;
 
-  $('back').addEventListener('click', () => { location.href = location.pathname; });
+  $('back').addEventListener('click', () => { location.href = '/#fw'; });
 
   // Settings dropdown: restart, fullscreen, share.
   const settings = $('settings');
@@ -149,7 +126,7 @@
 
   // ---- Networking ----
   // WebSocket straight away (no slow polling start); polling only if that fails.
-  const socket = io({ transports: ['websocket', 'polling'], tryAllTransports: true });
+  const socket = io('/fire-and-water', { transports: ['websocket', 'polling'], tryAllTransports: true });
   socket.on('connect', () => socket.emit('join', { code, level: startLevel, mode: startMode }));
   socket.on('disconnect', () => { $('status').textContent = 'Reconnecting…'; });
   socket.on('error-msg', (msg) => { $('status').textContent = msg; });
@@ -1258,7 +1235,7 @@
     const again = document.createElement('button'); again.type = 'button'; again.textContent = 'New run';
     again.addEventListener('click', () => socket.emit('newrun'));
     const menu = document.createElement('button'); menu.type = 'button'; menu.textContent = 'Menu';
-    menu.addEventListener('click', () => { location.href = location.pathname; });
+    menu.addEventListener('click', () => { location.href = '/#fw'; });
     view.append(again, menu);
   }
 

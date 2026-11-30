@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "levels": "node tools/levelcheck.js"
+    "levels": "node games/fire-and-water/tools/levelcheck.js"
   },
   "repository": {
     "type": "git",

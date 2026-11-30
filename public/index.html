@@ -2,98 +2,49 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14121f">
-  <title>Fire &amp; Water</title>
-  <link rel="stylesheet" href="style.css">
+  <title>Co-op Arcade</title>
+  <link rel="stylesheet" href="splash.css">
 </head>
 <body>
-  <div id="menu" hidden>
-    <div class="menu-card">
-      <h1>🔥 Fire &amp; Water 💧</h1>
-      <p class="menu-sub">Two players, one puzzle. Play together on two phones, or on one with ⇄.</p>
-      <button id="create" type="button" class="menu-primary">Campaign: create a room</button>
-      <button id="challenge" type="button" class="menu-challenge">Challenge run ☠</button>
-      <p class="menu-hint">Challenge: 10 random rooms and 2 bosses. Shared hearts, items and powers.</p>
+  <main id="menu">
+    <!-- Host or join a game by its code -->
+    <div class="menu-card" data-panel="home">
+      <h1>Co-op Arcade</h1>
+      <p class="menu-sub">Host a game for a friend, or type the code they gave you.</p>
+      <button id="host" type="button" class="menu-primary">Host a game</button>
       <form id="joinform" autocomplete="off">
         <input id="joincode" name="code" maxlength="8" placeholder="Room code" aria-label="Room code" autocapitalize="characters" spellcheck="false">
         <button type="submit">Join</button>
       </form>
       <p id="menuerror" class="menu-error" hidden></p>
     </div>
-  </div>
-
-  <header id="hud">
-    <button id="back" type="button" aria-label="Back to menu" title="Back to menu">←</button>
-    <span id="status">Connecting…</span>
-    <span id="hearts" hidden></span>
-    <span id="levelinfo"><button id="levelbtn" type="button" title="Choose a level (L)"><b id="levelnum">–</b> <span id="levelname"></span> ▾</button> · <span id="timer">0:00</span> · <span id="gemcount"></span></span>
-    <span class="hud-right">
-      <span id="ping" title="Round trip to the server"></span>
-      <button id="swap" type="button" aria-label="Switch character" title="Switch character (Tab)">⇄</button>
-      <span class="settings-wrap">
-        <button id="settingsbtn" type="button" aria-label="Settings" aria-haspopup="true" aria-expanded="false" title="Settings">⚙</button>
-        <div id="settings" role="menu" hidden>
-          <button id="restart" type="button" role="menuitem" hidden>↺ Restart level</button>
-          <button id="fullscreen" type="button" role="menuitem" hidden>⛶ Fullscreen</button>
-          <button id="keysbtn" type="button" role="menuitem">⌨ List keybinds</button>
-          <button id="share" type="button" role="menuitem">🔗 Share room <b id="code">----</b></button>
-          <button id="devskip" type="button" role="menuitem" hidden>⏭ Skip room (dev)</button>
-          <button id="devgoto" type="button" role="menuitem" hidden>⤵ Go to room… (dev)</button>
-          <button id="devreroll" type="button" role="menuitem" hidden>🎲 Reroll room (dev)</button>
-          <button id="devinvincible" type="button" role="menuitem" hidden>🛡 Invincible (dev)</button>
-        </div>
-      </span>
-    </span>
-  </header>
-  <div id="bar" hidden></div>
-  <div id="tip" hidden></div>
-
-  <main id="stage">
-    <canvas id="game"></canvas>
-    <div id="banner" hidden></div>
-    <div id="mapview" hidden></div>
-    <div id="over" hidden></div>
-    <div id="levelpicker" hidden>
-      <div class="picker-head"><b id="pickertitle">Choose a level</b><button id="pickerclose" type="button" aria-label="Close">✕</button></div>
-      <div id="levellist"></div>
+    <!-- Host: which game -->
+    <div class="menu-card" data-panel="host" hidden>
+      <h1>Pick a game</h1>
+      <button type="button" class="menu-primary" data-go="fw">🔥 Fire &amp; Water 💧</button>
+      <button type="button" class="menu-bb" data-go="bb">🧳 Baggage Battle</button>
+      <button type="button" class="menu-back" data-back>← Back</button>
     </div>
-    <div id="keys" hidden>
-      <div class="picker-head"><b>Keybinds</b><button id="keysclose" type="button" aria-label="Close">✕</button></div>
-      <table class="keys">
-        <tr><th>← → / A D</th><td>Move</td></tr>
-        <tr><th>↑ / W / Space</th><td>Jump</td></tr>
-        <tr><th>Tab / Q</th><td>Switch character</td></tr>
-        <tr><th>R</th><td>Restart level</td></tr>
-        <tr><th>L</th><td>Choose a level</td></tr>
-        <tr><th>K</th><td>Show this list</td></tr>
-        <tr><th>Esc</th><td>Close menus</td></tr>
-        <tr class="sep"><th colspan="2">Challenge mode</th></tr>
-        <tr><th>E / Left Shift</th><td>Use active item (slot 1)</td></tr>
-        <tr><th>F</th><td>Use active item (slot 2)</td></tr>
-        <tr><th>Z / C</th><td>Switch slot 1 item</td></tr>
-        <tr><th>Shift+Z / Shift+C</th><td>Switch slot 2 item</td></tr>
-      </table>
-      <p class="keys-note">Left Shift uses your item when released. On touch, tap an item button to use it and swipe it left or right to switch.</p>
+    <!-- Fire & Water: campaign or challenge -->
+    <div class="menu-card" data-panel="fw" hidden>
+      <h1>🔥 Fire &amp; Water 💧</h1>
+      <p class="menu-sub">Two players, one puzzle. Play together on two phones, or on one with ⇄.</p>
+      <button type="button" class="menu-primary" data-start="fire-and-water">Campaign</button>
+      <button type="button" class="menu-challenge" data-start="fire-and-water" data-mode="challenge">Challenge run ☠</button>
+      <p class="menu-hint">Challenge: 10 random rooms and 2 bosses. Shared hearts, items and powers.</p>
+      <button type="button" class="menu-back" data-back>← Back</button>
+    </div>
+    <!-- Baggage Battle: co-op or solo -->
+    <div class="menu-card" data-panel="bb" hidden>
+      <h1>🧳 Baggage Battle</h1>
+      <p class="menu-sub">Grab the right bags off the belt and wheel them to the passengers who want them.</p>
+      <button type="button" class="menu-primary" data-start="baggage" data-mode="coop">Co-op (2 players)</button>
+      <button type="button" class="menu-bb" data-start="baggage" data-mode="solo">Solo</button>
+      <button type="button" class="menu-back" data-back>← Back</button>
     </div>
   </main>
-
-  <div id="controls" hidden>
-    <div id="dpad" aria-label="Move">
-      <span class="ctl" data-dir="-1">◀</span>
-      <span class="ctl" data-dir="1">▶</span>
-    </div>
-    <div class="right-ctl">
-      <button id="use2" class="ctl" type="button" aria-label="Use item (slot 2)" hidden></button>
-      <button id="use" class="ctl" type="button" aria-label="Use item" hidden></button>
-      <button id="jump" class="ctl" type="button" aria-label="Jump">▲</button>
-    </div>
-  </div>
-
-  <script src="/socket.io/socket.io.js"></script>
-  <script src="/shared/physics.js"></script>
-  <script src="/shared/bonuses.js"></script>
-  <script src="/shared/enemies.js"></script>
-  <script src="client.js"></script>
+  <script src="splash.js"></script>
 </body>
 </html>

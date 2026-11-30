@@ -110,12 +110,13 @@ human() {
   else echo "$(( t / 86400 ))d $(( t % 86400 / 3600 ))h"; fi
 }
 
-# Server-side files changed after epoch second $1. Files in public/ are served fresh on
-# every load, but these only take effect after a restart.
+# Server-side files changed after epoch second $1. Files in any public/ folder are served
+# fresh on every load, but everything else only takes effect after a restart.
 changed_since() {
   # (a pipe, not < <(…): there's no /dev/fd under Termux/PRoot)
   # (|| true: a missing .env makes find fail, which pipefail would turn into an exit)
-  { find "$DIR/server.js" "$DIR/src" "$DIR/shared" "$DIR/levels" "$DIR/.env" -type f -print0 2>/dev/null || true; } |
+  { find "$DIR/server.js" "$DIR/lib" "$DIR/games" "$DIR/.env" -type f \
+      -not -path '*/public/*' -not -path '*/test/*' -not -name '*.md' -print0 2>/dev/null || true; } |
     while IFS= read -r -d '' f; do
       if (( $(stat -c %Y "$f") > $1 + 1 )); then echo "${f#"$DIR"/}"; fi
     done

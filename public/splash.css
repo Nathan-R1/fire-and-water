@@ -1,0 +1,19 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #14121f; color: #eee; font-family: system-ui, sans-serif; }
+#menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.menu-card { width: 100%; max-width: 360px; text-align: center; }
+.menu-card[hidden] { display: none; }
+.menu-card h1 { font-size: 28px; margin: 0 0 8px; }
+.menu-sub { opacity: 0.7; margin: 0 0 24px; line-height: 1.4; }
+#menu button, #menu input { font: inherit; font-size: 18px; border: 0; border-radius: 10px; padding: 14px 16px; min-height: 48px; }
+#menu button { background: #2a2640; color: #eee; cursor: pointer; }
+#menu button:disabled { opacity: 0.5; cursor: default; }
+.menu-primary { width: 100%; background: #5a4fd0 !important; margin-bottom: 16px; }
+.menu-challenge { width: 100%; background: #7a2d4f !important; }
+.menu-bb { width: 100%; background: #2d6a7a !important; margin-bottom: 16px; }
+.menu-hint { opacity: 0.6; font-size: 13px; margin: 6px 0 16px; }
+#menu .menu-back { background: none; opacity: 0.7; margin-top: 4px; }
+#joinform { display: flex; gap: 8px; }
+#joincode { flex: 1; min-width: 0; background: #1e1b2e; color: #eee; text-transform: uppercase; letter-spacing: 0.15em; text-align: center; }
+.menu-error { color: #ff8a7a; margin: 12px 0 0; }
+.menu-error[hidden] { display: none; }

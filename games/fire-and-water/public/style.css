@@ -195,6 +195,10 @@ body {
   user-select: text;
   -webkit-user-select: text;
 }
+.menu-wide { width: 100%; margin-bottom: 16px; }
+#menu button:disabled { opacity: 0.45; cursor: default; }
+#menu .menu-back { background: none; opacity: 0.7; margin-top: 4px; }
+.menu-card[hidden] { display: none; }
 .menu-error { color: #ff8a7a; margin: 12px 0 0; }
 .menu-error[hidden] { display: none; }
 /* the menu needs normal touch behaviour (typing, tapping) */
