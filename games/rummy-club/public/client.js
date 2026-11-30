@@ -34,7 +34,7 @@
   try { sortBy = localStorage.getItem('rc-sort') || 'colour'; } catch {}
   const showSort = () => { $('sortbtn').textContent = `Sort hand: by ${sortBy}`; };
   showSort();
-  $('sortbtn').addEventListener('click', () => { sortBy = sortBy === 'colour' ? 'number' : 'colour'; try { localStorage.setItem('rc-sort', sortBy); } catch {} showSort(); render(); });
+  $('sortbtn').addEventListener('click', () => setSort(sortBy === 'colour' ? 'number' : 'colour'));
 
   // A list picker (debug power chips).
   function pickFrom(title, items, onPick) {
@@ -161,6 +161,27 @@
   });
   $('show').addEventListener('click', () => socket.emit('show'));
   $('hand').addEventListener('click', (e) => { if (e.target === $('hand')) moveSelected('hand'); });
+
+  // Swipe along your hand: left sorts by colour, right by number.
+  const setSort = (by) => {
+    sortBy = by;
+    try { localStorage.setItem('rc-sort', sortBy); } catch {}
+    showSort(); render();
+    flash(`Sorted by ${by}`, 700);
+  };
+  let swipe = null, swallowClick = 0;
+  $('hand').addEventListener('pointerdown', (e) => { swipe = { x: e.clientX, y: e.clientY }; });
+  $('hand').addEventListener('pointerup', (e) => {
+    if (!swipe) return;
+    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    swallowClick = Date.now();
+    setSort(dx < 0 ? 'colour' : 'number');
+  });
+  $('hand').addEventListener('pointercancel', () => { swipe = null; });
+  // the tap that ends a swipe isn't a tap on a chip
+  $('hand').addEventListener('click', (e) => { if (Date.now() - swallowClick < 400) e.stopPropagation(); }, true);
 
   // ---- Drawing ----
   function chipEl(ch, opts = {}) {

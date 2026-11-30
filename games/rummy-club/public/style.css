@@ -35,7 +35,7 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 #newmeld { border: 2px dashed rgba(255, 255, 255, 0.35); border-radius: 10px; padding: 10px 14px; opacity: 0.8; align-self: center; }
 #msg { background: rgba(120, 20, 10, 0.8); padding: 6px 10px; border-radius: 8px; align-self: flex-start; }
 #tray { background: rgba(0, 0, 0, 0.35); padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
-#hand { display: flex; flex-wrap: wrap; gap: 4px; min-height: 60px; padding: 4px; border-radius: 10px; }
+#hand { touch-action: pan-y; display: flex; flex-wrap: wrap; gap: 4px; min-height: 60px; padding: 4px; border-radius: 10px; }
 #hand.target { outline: 2px dashed rgba(255, 255, 255, 0.4); }
 #peek { font-size: 13px; display: flex; gap: 4px; align-items: center; }
 #actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
