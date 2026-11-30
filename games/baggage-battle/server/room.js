@@ -7,6 +7,7 @@ const path = require('path');
 const Belt = require('../shared/belt');
 const Sim = require('../shared/sim');
 const Looks = require('../shared/looks');
+const Actions = require('../shared/actions');
 const { rng } = require('./rng');
 const Run = require('./run');
 
@@ -20,7 +21,7 @@ const TICKS = { clearedPause: 180, failedPause: 150 };
 const MAX_WAIT = 30;
 const CATCH_UP_AT = 3;
 const MAX_QUEUE = 120;
-const QUEUE_LEN = 3;        // passengers waiting behind each front passenger
+const QUEUE_LEN = 1;        // passengers waiting behind each front passenger (one shows behind them)
 const EMPTY_TROLLEY_S = 15; // an empty trolley left alone is wheeled away after this
 const LOST_LAPS = 3;        // a bag that goes round this many times is lost
 const CHUTE_GAP_S = 0.6;    // at least this long between bags out of the chute
@@ -186,90 +187,25 @@ function bagsNow(room) {
 }
 const fronts = (room) => room.shift.lanes.filter((l) => l.front).map((l) => ({ lane: l.lane, tx: l.tx, ty: l.ty }));
 
+// Interact: the rules are in shared/actions.js (the client predicts with the same code);
+// here the world is the room's own state, so they change it for real.
 function interact(room, role) {
   const s = room.shift;
-  const p = room.porters[role];
-  const w = world(room);
-  const t = Sim.interactTarget(w, p, { solo: room.mode === 'solo', bags: bagsNow(room), fronts: fronts(room) });
-  if (!t) return;
-  const ev = (type, extra = {}) => room.events.push({ type, role, ...extra });
-  const takeFrom = (from) => {
-    if (from.kind === 'bay') {
-      const b = s.bays[from.bay];
-      b.has = false; b.refillAt = s.wt + s.dials.delay;
-      return { trolley: { id: room.nextId++, bags: [] }, undo: () => { b.has = true; b.refillAt = null; } };
-    }
-    const i = s.parked.findIndex((x) => x.id === from.id);
-    const [x] = s.parked.splice(i, 1);
-    return { trolley: { id: x.id, bags: x.bags }, undo: () => s.parked.splice(i, 0, x) };
+  const w = {
+    lvl: s.lvl, parked: s.parked, bays: s.bays, bags: s.bags, lanes: s.lanes,
+    speed: s.dials.speed, delay: s.dials.delay, wt: s.wt, started: s.started, solo: room.mode === 'solo',
+    others: room.roles.filter((r) => r !== role).map((r) => Sim.rectFor(room.porters[r])),
+    newId: () => room.nextId++,
   };
-  const [fx, fy] = Sim.DIRS[p.face];
-  switch (t.kind) {
-    case 'take': {
-      const { trolley, undo } = takeFrom(t.from);
-      const spots = [[p.x + fx * 0.15 * T, p.y + fy * 0.15 * T], [p.x, p.y]];
-      const ok = spots.find(([x, y]) => !Sim.blocked(w, Sim.rectFor(p, p.face, 1, x, y)));
-      if (!ok) { undo(); return; }
-      p.trolleys = [trolley]; p.x = ok[0]; p.y = ok[1]; p.vx = p.vy = 0;
-      return ev('take');
-    }
-    case 'hook': {
-      const { trolley, undo } = takeFrom(t.from);
-      const px = fy !== 0 ? 0.45 * T : 0, py = fx !== 0 ? 0.45 * T : 0;
-      const spots = [[p.x, p.y], [p.x - px, p.y - py], [p.x + px, p.y + py]];
-      const ok = spots.find(([x, y]) => !Sim.blocked(w, Sim.rectFor(p, p.face, 2, x, y)));
-      if (!ok) { undo(); return; }
-      p.trolleys.push(trolley); p.x = ok[0]; p.y = ok[1]; p.vx = p.vy = 0;
-      return ev('hook');
-    }
-    case 'handover': {
-      const lane = s.lanes[t.lane];
-      const wants = lane.front.wants;
-      const all = p.trolleys.flatMap((x) => x.bags);
-      let give = null;
-      if (Looks.matches(p.trolleys[0].bags, wants)) give = [0];
-      else if (p.trolleys[1] && Looks.matches(p.trolleys[1].bags, wants)) give = [1];
-      else if (p.trolleys.length === 2 && Looks.matches(all, wants)) give = [0, 1];
-      if (!give) return ev('refused', { lane: t.lane });
-      p.trolleys = p.trolleys.filter((_, i) => !give.includes(i));
-      p.vx = p.vy = 0;
-      s.served++;
-      ev('served', { lane: t.lane, served: s.served, quota: s.dials.quota });
-      nextFront(room, lane);
-      return;
-    }
-    case 'load': {
-      const i = s.bags.findIndex((b) => b.id === t.bag);
-      if (i < 0) return;
-      const tr = p.trolleys.find((x) => x.bags.length < p.cap);
-      if (!tr) return;
-      tr.bags.push(s.bags[i].key);
-      s.bags.splice(i, 1);
-      return ev('load');
-    }
-    case 'putback': {
-      if (!Belt.clearAt(s.lvl, s.bags, t.d, s.wt, s.dials.speed, 0.8 * T)) return;
-      const tr = [...p.trolleys].reverse().find((x) => x.bags.length);
-      s.bags.push({ id: room.nextId++, key: tr.bags.pop(), d0: t.d, t0: s.wt });
-      return ev('putback');
-    }
-    case 'leave': {
-      const spots = Sim.leaveSpots(p);
-      const others = room.roles.filter((r) => r !== role).map((r) => Sim.rectFor(room.porters[r]));
-      const placed = [];
-      for (const sp of spots) {
-        const r = Sim.parkedRect(sp);
-        if (Sim.blocked({ ...w, parked: s.parked.concat(placed) }, r) || others.some((o) => Sim.overlaps(o, r))) return ev('cant-leave');
-        placed.push({ ...sp });
-      }
-      const foot = Sim.afterLeave(p);
-      const footRect = Sim.rectFor(p, p.face, 0, foot.x, foot.y);
-      if (Sim.blocked({ ...w, parked: s.parked.concat(placed) }, footRect)) return ev('cant-leave');
-      p.trolleys.forEach((tr, i) => s.parked.push({ id: tr.id, x: placed[i].x, y: placed[i].y, bags: tr.bags, emptySince: tr.bags.length ? null : s.wt }));
-      p.trolleys = []; p.x = foot.x; p.y = foot.y; p.vx = p.vy = 0;
-      return ev('leave');
-    }
+  const ev = Actions.interact(w, room.porters[role]);
+  if (!ev) return;
+  if (ev.type === 'served') {
+    s.served++;
+    room.events.push({ type: 'served', role, lane: ev.lane, served: s.served, quota: s.dials.quota });
+    nextFront(room, s.lanes[ev.lane]);
+    return;
   }
+  room.events.push({ role, ...ev });
 }
 
 // Porters overlapping each other are eased apart (never a hard collision: see the spec).

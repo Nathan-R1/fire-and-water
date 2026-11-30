@@ -48,7 +48,7 @@ test('belt: bags move along the loop at belt speed and come back round', () => {
   assert.ok(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - T) < 0.01, 'one tile in a second at 1 tile/s');
   const lap = Belt.bagAt(lvl, bag, lvl.len / T, 1);
   assert.ok(Math.hypot(lap.x - a.x, lap.y - a.y) < 0.01, 'back where it started after a lap');
-  assert.throws(() => Belt.parse({ id: 'x', rows: ['#'.repeat(32)] }), /32×18/);
+  assert.throws(() => Belt.parse({ id: 'x', rows: ['#'.repeat(32)] }), /32×15/);
 });
 
 test('looks: an order matches exactly those bags, nothing extra or missing', () => {

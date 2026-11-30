@@ -1,6 +1,6 @@
 // Hall layouts and the conveyor belt. Shared by server and client.
 //
-// A layout is 32 × 18 tiles of 40 px. Characters:
+// A layout is 32 × 15 tiles of 40 px. Characters:
 //   '#' wall     '.' floor     '_' the queue area behind the passengers (solid)
 //   '> < ^ v'    belt, the arrow is the way it runs
 //   '='          a walkway over the belt: bags run underneath, porters walk across
@@ -17,7 +17,7 @@
   else root.BBBelt = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   const TILE = 40;
-  const W = 32, H = 18;
+  const W = 32, H = 15;
   const ARROW = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], 'v': [0, 1] };
   const SOLID = new Set(['#', '_', 'C', 'P', '>', '<', '^', 'v']);
 

@@ -5,8 +5,8 @@ html, body { margin: 0; height: 100%; background: #1b2430; color: #eee; font-fam
 #hud button.on { background: #3e7bfa; }
 .hud-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 #ping { opacity: 0.6; font-size: 13px; }
-#stage { position: fixed; top: 40px; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
-#game { display: block; background: #2b3542; }
+#stage { position: fixed; top: 40px; left: 0; right: 0; bottom: 0; }
+#game { display: block; background: #3a4656; }
 #banner { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); background: rgba(10, 14, 20, 0.85); padding: 14px 22px; border-radius: 12px; font-size: 20px; text-align: center; pointer-events: none; max-width: 90%; }
 #banner[hidden], #over[hidden] { display: none; }
 #over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(10, 14, 20, 0.8); }

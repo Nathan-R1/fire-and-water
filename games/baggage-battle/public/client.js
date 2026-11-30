@@ -1,7 +1,10 @@
-// Baggage Battle client: input, prediction of your own porter, interpolation of your
-// partner, and drawing the hall. The netcode follows Fire & Water's (see spec.md §7):
-// one input per 60 Hz tick, replayed on top of each snapshot until the server acks it;
-// snapshots placed on the server's step clock; small corrections eased out.
+// Baggage Battle client: input, prediction, interpolation of your partner, and drawing
+// the hall. The netcode follows Fire & Water's (see spec.md §7): one input per 60 Hz
+// tick, replayed on top of each snapshot until the server acks it; snapshots placed on
+// the server's step clock; small corrections eased out. Interacts are predicted too:
+// each replay runs them through shared/actions.js against a copy of the world (bays,
+// parked trolleys, belt bags, passengers), so taking, loading, leaving and handing over
+// show the moment you press, and correct themselves if the server disagrees.
 (() => {
   const $ = (id) => document.getElementById(id);
   const { TILE: T } = BBBelt;
@@ -26,7 +29,8 @@
   setLetters(letters);
   $('letters').addEventListener('click', () => setLetters(!letters));
 
-  // ---- Canvas: a fixed 32 × 18-tile hall, scaled to fit ----
+  // ---- Canvas: fills the screen; the 32 × 15-tile hall is scaled to fit and centred,
+  // with the wall colour round any spare edge ----
   const canvas = $('game');
   const ctx = canvas.getContext('2d');
   const VW = BBBelt.W * T, VH = BBBelt.H * T;
@@ -35,9 +39,10 @@
     const st = $('stage').getBoundingClientRect();
     view = Math.min(st.width / VW, st.height / VH);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.style.width = `${VW * view}px`; canvas.style.height = `${VH * view}px`;
-    canvas.width = Math.round(VW * view * dpr); canvas.height = Math.round(VH * view * dpr);
-    ctx.setTransform(view * dpr, 0, 0, view * dpr, 0, 0);
+    canvas.style.width = `${st.width}px`; canvas.style.height = `${st.height}px`;
+    canvas.width = Math.round(st.width * dpr); canvas.height = Math.round(st.height * dpr);
+    const ox = (st.width - VW * view) / 2, oy = (st.height - VH * view) / 2;
+    ctx.setTransform(view * dpr, 0, 0, view * dpr, ox * dpr, oy * dpr);
     staticLayer = null;
   }
   addEventListener('resize', fit);
@@ -82,13 +87,10 @@
 
   socket.on('event', (e) => {
     if (e.type === 'shift') { addLayout(e.def); me = null; pending = []; flash(`<b>${e.label}</b>`, 2200); }
-    else if (e.type === 'served') { if (e.role === myRole) navigator.vibrate?.(20); flash(`✔ Served! ${e.served}/${e.quota}`, 900); }
-    else if (e.type === 'refused') { if (e.role === myRole) flash('✖ Not what they want', 1100); }
+    else if (e.type === 'served') { if (e.role !== myRole) flash(`✔ Served! ${e.served}/${e.quota}`, 900); }
     else if (e.type === 'stormoff') flash('😠 A passenger stormed off: −1 ❤', 1800);
     else if (e.type === 'timeup') flash('⏰ Time up: −1 ❤', 2200);
     else if (e.type === 'cleared') flash('<b>Shift cleared!</b>', 2800);
-    else if (e.type === 'cant-leave' && e.role === myRole) flash('No room to leave the trolley here', 1000);
-    else if (e.type === 'load' && e.role === myRole) navigator.vibrate?.(10);
   });
 
   socket.on('state', (s) => {
@@ -177,22 +179,15 @@
   // ---- Prediction ----
   let seq = 0, pending = [], me = null;
   let errX = 0, errY = 0;
-  const copy = (x) => JSON.parse(JSON.stringify(x)); // a JSON round trip: works on older Safari
   const playing = () => target && target.phase === 'playing';
   let localWorld = null;
 
-  function porterFrom(srv) {
-    const p = BBSim.createPorter(srv.x, srv.y, srv.face);
-    Object.assign(p, { vx: srv.vx, vy: srv.vy, trolleys: copy(srv.trolleys) });
-    return p;
-  }
   function reconcile(s) {
     if (!lvl) return;
     const before = me && { x: me.x, y: me.y };
-    me = porterFrom(s.porters[myRole]);
-    localWorld = { lvl, parked: copy(s.parked), bays: copy(s.bays) };
+    ({ world: localWorld, me } = BBActions.fromSnapshot(s, lvl, myRole));
     pending = pending.filter((p) => p.s > s.porters[myRole].ack);
-    for (const p of pending) BBSim.step(localWorld, me, p);
+    for (const p of pending) BBActions.apply(localWorld, me, p);
     if (before) {
       const dx = before.x - me.x + errX, dy = before.y - me.y + errY;
       if (Math.hypot(dx, dy) < 2 * T) { errX = dx; errY = dy; } else { errX = errY = 0; }
@@ -201,14 +196,23 @@
 
   setInterval(() => {
     if (!myRole) return;
-    const inp = { s: ++seq, d: currentDir(), a: actQueued };
+    const inp = { s: ++seq, d: currentDir(), a: actQueued, wt: worldTime(performance.now()) };
     actQueued = false;
-    socket.emit('i', inp);
+    socket.emit('i', { s: inp.s, d: inp.d, a: inp.a });
     if (!playing()) return;
     pending.push(inp);
     if (pending.length > 120) pending.shift();
-    if (me && localWorld) BBSim.step(localWorld, me, inp);
+    if (me && localWorld) feedback(BBActions.apply(localWorld, me, inp));
   }, 1000 / 60);
+
+  // Your own interacts get their buzz and message straight away, from the prediction.
+  function feedback(ev) {
+    if (!ev) return;
+    if (ev.type === 'served') { navigator.vibrate?.(20); flash(`✔ Served! ${localWorld.served}/${target.quota}`, 900); }
+    else if (ev.type === 'refused') flash('✖ Not what they want', 1100);
+    else if (ev.type === 'cant-leave') flash('No room to leave the trolley here', 1000);
+    else navigator.vibrate?.(10);
+  }
 
   // ---- HUD ----
   function updateHud(s) {
@@ -228,16 +232,18 @@
 
   // ---- Drawing ----
   const PORTER_COLORS = { p1: '#ff8a3d', p2: '#33c3b0' };
+  const WALL = '#3a4656';
   let staticLayer = null, staticFor = null;
 
   function renderStatic() {
     const c = document.createElement('canvas');
     c.width = canvas.width; c.height = canvas.height;
     const g = c.getContext('2d');
+    g.fillStyle = WALL; g.fillRect(0, 0, c.width, c.height); // round the hall
     g.setTransform(ctx.getTransform());
     for (let ty = 0; ty < BBBelt.H; ty++) for (let tx = 0; tx < BBBelt.W; tx++) {
       const ch = lvl.at(tx, ty), x = tx * T, y = ty * T;
-      if (ch === '#') { g.fillStyle = '#3a4656'; g.fillRect(x, y, T, T); continue; }
+      if (ch === '#') { g.fillStyle = WALL; g.fillRect(x, y, T, T); continue; }
       if (ch === '_') { g.fillStyle = '#4b3b55'; g.fillRect(x, y, T, T); continue; }
       g.fillStyle = (tx + ty) % 2 ? '#c9c4b8' : '#d3cec2'; // floor tiles
       g.fillRect(x, y, T, T);
@@ -405,16 +411,16 @@
     const s = target;
     const wt = worldTime(now);
     drawBeltMotion(wt, s.speed);
-    const bagsNow = s.bags.map((b) => ({ id: b.id, key: b.key, ...BBBelt.bagAt(lvl, b, wt, s.speed) }));
+    const world = predicting() ? localWorld : s; // what you predict, or the server's when watching
+    const bagsNow = world.bags.map((b) => ({ id: b.id, key: b.key, ...BBBelt.bagAt(lvl, b, wt, s.speed) }));
     for (const b of bagsNow) drawBag(b.key, b.x, b.y, 0.6 * T);
     drawBridges();
     for (const b of bagsNow) if (b.bridge) { ctx.globalAlpha = 0.35; drawBag(b.key, b.x, b.y, 0.6 * T); ctx.globalAlpha = 1; }
-    const world = predicting() ? localWorld : s;
     drawBays(world.bays, wt, s.delay);
     for (const t of world.parked) drawTrolley(t.x, t.y, t.bags);
     // my bags, for the bubbles' ticks
     const mine = predicting() ? me.trolleys.flatMap((t) => t.bags) : (s.porters[myRole] ? s.porters[myRole].trolleys.flatMap((t) => t.bags) : []);
-    for (const l of s.lanes) drawLane(l, wt, mine);
+    for (const l of world.lanes) drawLane(l, wt, mine);
     // porters: you where you predict, others ~100 ms back
     errX *= 0.85; errY *= 0.85;
     const { a, b, k } = snapPair(now);
@@ -427,7 +433,7 @@
     // HUD clock, interact hint, waiting messages
     $('clock').textContent = `⏱ ${fmt(s.clock - wt)}`;
     if (predicting()) {
-      const t = BBSim.interactTarget(localWorld, me, { solo: mode === 'solo', bags: bagsNow, fronts: s.lanes.filter((l) => l.front).map((l) => ({ lane: l.lane, tx: l.tx, ty: l.ty })) });
+      const t = BBSim.interactTarget(localWorld, me, { solo: mode === 'solo', bags: bagsNow, fronts: BBActions.fronts(localWorld) });
       $('actlabel').textContent = t ? ACT_LABEL[t.kind] : '✋';
       $('act').classList.toggle('idle', !t);
     }

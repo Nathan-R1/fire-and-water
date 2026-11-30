@@ -30,8 +30,10 @@ than the last.
 
 ## 2. Screen layout
 
-One fixed landscape screen, top-down view, on a tile grid of **32 × 18 tiles** (40 px per
-tile, so 1280 × 720 logical px, scaled to fit like Fire & Water).
+One fixed landscape screen, top-down view, on a tile grid of **32 × 15 tiles** (40 px per
+tile, so 1280 × 600 logical px, about a landscape phone's shape). The canvas fills the
+screen below the HUD; the hall is scaled to fit and centred, with the wall colour round
+any spare edge. Each lane shows its front passenger and one person behind them.
 
 ```
  ┌────────────────────────────────────────────────────────────┐
@@ -351,15 +353,15 @@ below are what this design takes from it.
    partner and the push eases in as a small correction. Nothing important (fragile
    breaks, stuns) hangs on contact with your partner. Parked trolleys are different:
    they don't move on their own, so they're solid and predicted exactly.
-7. **Contested actions are confirmed, not assumed.** Both players can reach for the same
-   bag, the same bay or the same parked trolley. The client shows the grab immediately (the bag
-   lifts towards you, the trolley comes away from the bay) but marks it *pending*. The
-   server decides who got it; if it was your partner, it eases over to them on the next
-   snapshot. Hand-overs work the same way: you see the trolley leave with the passenger
-   at once, but the cheer and quota tick wait for the server. The heavy-bag lift (both
-   pressing within ½ s) is decided only by the server, since neither client knows exactly
-   when the other pressed. A wrong prediction costs a short visible correction, never a
-   lost bag or trolley. Leaving a trolley is never contested, so it's simply predicted.
+7. **Interacts are predicted; contested ones correct themselves.** The interact rules
+   live in `shared/actions.js`. The client rebuilds its world (bays, parked trolleys, belt
+   bags, passengers) from every snapshot and replays its un-acked inputs through the same
+   function, interacts included, so taking, loading, leaving and handing over show the
+   moment you press. If the server decided differently (both reached for the last trolley
+   in a bay and your partner's press arrived first), the next replay comes out different
+   and the picture corrects. The one thing the client can't know is the next passenger's
+   order (it's random), so after a handover that bubble stays empty until the server
+   says. The heavy-bag lift (both pressing within ½ s) will be decided by the server alone.
 8. **Stamp snapshots with the server's step count.** Each snapshot carries `st`, the
    server step number. The client places snapshots on a server clock (the least-delayed
    arrival over the last 3 s, eased) rather than by arrival time, so the other trolley
@@ -448,7 +450,7 @@ below are what this design takes from it.
 - **Belt**: `> < ^ v` are belt tiles (the arrow is the direction of travel) and `C` is the
   chute where bags enter.
 - **Hall**: `=` is a walkway across the belt, `#` is a wall or pillar, `B` is a trolley bay
-  (one trolley each), and `P` is a passenger lane's front spot (a queue extends below it).
+  (one trolley each), and `P` is a passenger lane's front spot (the person behind stands on the `_` row below).
 
 `beltcheck.js` verifies that the arrows form one closed loop from the chute, that every
 bay can reach every lane, and that every belt tile can be reached by a trolley from some
