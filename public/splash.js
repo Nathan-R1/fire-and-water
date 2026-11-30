@@ -4,8 +4,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const CODE_RE = /^[A-Z0-9]{4,8}$/;
-  const PANELS = { '#host': 'host', '#fw': 'fw', '#bb': 'bb' };
-  const PARENT = { host: '', fw: '#host', bb: '#host' };
+  const PANELS = { '#host': 'host', '#fw': 'fw', '#bb': 'bb', '#rc': 'rc' };
+  const PARENT = { host: '', fw: '#host', bb: '#host', rc: '#host' };
 
   const showPanel = () => {
     const want = PANELS[location.hash] || 'home';

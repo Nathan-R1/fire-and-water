@@ -25,7 +25,7 @@
       <h1>Pick a game</h1>
       <button type="button" class="menu-primary" data-go="fw">🔥 Fire &amp; Water 💧</button>
       <button type="button" class="menu-bb" data-go="bb">🧳 Baggage Battle</button>
-      <button type="button" class="menu-bb" disabled>🀄 Rummy Club <small>(coming soon)</small></button>
+      <button type="button" class="menu-rc" data-go="rc">🀄 Rummy Club</button>
       <button type="button" class="menu-back" data-back>← Back</button>
     </div>
     <!-- Fire & Water: campaign or challenge -->
@@ -43,6 +43,14 @@
       <p class="menu-sub">Grab the right bags off the belt and wheel them to the passengers who want them.</p>
       <button type="button" class="menu-primary" data-start="baggage" data-mode="coop">Co-op (2 players)</button>
       <button type="button" class="menu-bb" data-start="baggage" data-mode="solo">Solo</button>
+      <button type="button" class="menu-back" data-back>← Back</button>
+    </div>
+    <!-- Rummy Club: co-op or solo -->
+    <div class="menu-card" data-panel="rc" hidden>
+      <h1>🀄 Rummy Club</h1>
+      <p class="menu-sub">Lay sets and runs on a shared board to beat each target before your draws run out.</p>
+      <button type="button" class="menu-primary" data-start="rummy" data-mode="coop">Co-op (2 players)</button>
+      <button type="button" class="menu-rc" data-start="rummy" data-mode="solo">Solo</button>
       <button type="button" class="menu-back" data-back>← Back</button>
     </div>
   </main>

@@ -1,6 +1,7 @@
 # Rummy Club: design spec (draft)
 
-Status: **draft for review**. Nothing is built yet. Section 10 lists what's still open.
+Status: playable. Milestones 1–5 are built, and 6 except tags and two bosses (§9). Section 10
+lists what's still open.
 
 Decided so far:
 - **Turns** alternate between the two players.
@@ -235,15 +236,16 @@ lessons apply.
 
 ## 9. Milestones
 
-1. **Rules core**: chips, melds, scoring and turn validation with tests (wilds,
+1. ✅ **Rules core**: chips, melds, scoring and turn validation with tests (wilds,
    rearranging, undo-on-draw, score going up and down with edits).
-2. **One combat, playable**: deal, alternate turns, draws, the score top left (updated at
+2. ✅ **One combat, playable**: deal, alternate turns, draws, the score top left (updated at
    End turn), target win, out-of-draws loss, co-op and solo, plus the splash entry and
    join routing.
-3. **The run**: antes, Small, Big and Boss combats with their targets, coins.
-4. **The shop**: services, chip packs and enhancements, all at price 0.
-5. **Power chips**: the rack and the first 10, then the rest.
-6. **Bosses and tags.**
+3. ✅ **The run**: antes, Small, Big and Boss combats with their targets, coins.
+4. ✅ **The shop**: services, chip packs and enhancements, all at price 0.
+5. ✅ **Power chips** (all 20): the rack and the first 10, then the rest.
+6. **Bosses and tags**: 6 bosses built (The Miser, Purist, Long Way, Splitter, Tax,
+   Leveller); The Fog, The Mirror and skip-for-a-tag still to do.
 7. **Polish**: animations, sounds, dev tools (give coins, give a power chip, skip a
    combat), and real prices.
 

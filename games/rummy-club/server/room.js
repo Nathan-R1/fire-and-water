@@ -1,0 +1,359 @@
+// A Rummy Club room: the run (antes, combats, coins, the shop), the combat being played
+// (the shared bag, hands, the board, draws, whose turn), and what each player may see.
+// No I/O, so it's unit testable. Things the clients react to once go in room.events.
+
+const Chips = require('../shared/chips');
+const Turn = require('../shared/turn');
+const Cat = require('../shared/catalogue');
+const { rng } = require('./rng');
+
+const PROTOCOL = 1;
+const ROLES = ['p1', 'p2'];
+const HAND = 14;
+const PASSES = 2;
+const MIN_BAG = 40; // Remove can't thin the bag below this (two hands and some draws)
+
+function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 0 } = {}) {
+  const roles = mode === 'solo' ? ['p1'] : ROLES.slice();
+  const room = {
+    code, mode, roles, seed, rand: rng(seed), nextId: 1, events: [],
+    players: Object.fromEntries(roles.map((r) => [r, { socketId: null }])),
+    chips: {}, bag: [], rack: [], coins: 0, ante: 0, blind: 0, bosses: [],
+    phase: 'combat', result: null, combat: null, shop: null,
+  };
+  for (const ch of Chips.startingBag(() => room.nextId++)) { room.chips[ch.id] = ch; room.bag.push(ch.id); }
+  room.bosses = Array.from({ length: Cat.TARGETS.length }, () => Cat.BOSSES[Math.floor(room.rand() * Cat.BOSSES.length)].id);
+  startCombat(room);
+  return room;
+}
+
+const shuffle = (room, list) => {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(room.rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+const has = (room, id) => room.rack.includes(id);
+const bossNow = (room) => (room.blind === 2 ? room.bosses[room.ante] : null);
+const rules = (room) => Chips.rulesFor(room.rack, bossNow(room));
+const bossActive = (room) => (has(room, 'dealerserror') ? null : bossNow(room));
+const present = (room) => room.roles.filter((r) => room.players[r].socketId);
+const ev = (room, type, extra = {}) => room.events.push({ type, ...extra });
+
+function startCombat(room) {
+  const pile = shuffle(room, room.bag);
+  const hands = {};
+  for (const r of room.roles) hands[r] = pile.splice(0, HAND);
+  let draws = Cat.DRAWS[room.ante];
+  if (bossActive(room) === 'miser') draws = Math.ceil(draws / 2);
+  room.combat = {
+    target: Cat.TARGETS[room.ante][room.blind], drawsLeft: draws, drawsMax: draws,
+    pile, hands, board: [], score: 0, turn: room.roles[0], turnNo: 0,
+    passesLeft: PASSES, shown: {}, freeDraw: has(room, 'hothand'), recycled: false,
+    secondWind: has(room, 'secondwind'), played: new Set(),
+  };
+  room.phase = 'combat';
+  room.shop = null;
+  ev(room, 'combat', { ante: room.ante, blind: room.blind, target: room.combat.target, boss: bossActive(room) });
+}
+
+const myTurn = (room, role) => room.phase === 'combat' && room.combat.turn === role;
+
+// The next player's turn (your partner, if they're here). The Tax: every 3rd turn costs a draw.
+function nextTurn(room) {
+  const c = room.combat;
+  c.turnNo++;
+  if (bossActive(room) === 'tax' && c.turnNo % 3 === 0) {
+    if (!spendDraw(room)) return;
+    ev(room, 'tax');
+  }
+  const others = room.roles.filter((r) => r !== c.turn && room.players[r].socketId);
+  if (others.length) c.turn = others[0];
+}
+
+// Spend one of the team's draws. Out of draws (and no Second Wind): the run is over.
+function spendDraw(room) {
+  const c = room.combat;
+  if (c.drawsLeft <= 0 && c.secondWind) { c.secondWind = false; c.drawsLeft += 2; ev(room, 'secondwind'); }
+  if (c.drawsLeft <= 0) { lose(room, 'Out of draws'); return false; }
+  c.drawsLeft--;
+  return true;
+}
+
+function lose(room, why) {
+  room.phase = 'over'; room.result = 'defeat';
+  ev(room, 'run-over', { result: 'defeat', why });
+}
+
+// End turn with the board arranged like this (melds as arrays of chip ids).
+function endTurn(room, role, after) {
+  if (!myTurn(room, role)) return false;
+  const c = room.combat;
+  const res = Turn.validate({ before: c.board, hand: c.hands[role], after, chips: room.chips, rules: rules(room) });
+  if (!res.ok) { ev(room, 'rejected', { role, reason: res.reason }); return false; }
+  c.board = after.map((m) => m.slice());
+  c.hands[role] = res.hand;
+  for (const id of res.played) {
+    c.played.add(id);
+    if (room.chips[id].enh === 'lucky' && room.rand() < 1 / 3) { c.drawsLeft++; ev(room, 'lucky', { role }); }
+  }
+  // the board is scored when a turn ends
+  const before = c.score;
+  c.score = Chips.scoreBoard(c.board.map((m) => m.map((id) => room.chips[id])), rules(room));
+  ev(room, 'scored', { role, score: c.score, gained: c.score - before, played: res.played.length });
+  if (c.score >= c.target) return winCombat(room), true;
+  nextTurn(room);
+  return true;
+}
+
+function draw(room, role) {
+  if (!myTurn(room, role)) return false;
+  const c = room.combat;
+  if (!c.pile.length) { lose(room, 'The bag is empty'); return true; }
+  if (c.freeDraw) c.freeDraw = false; // Hot Hand
+  else if (!spendDraw(room)) return true;
+  c.hands[role].push(c.pile.shift());
+  ev(room, 'drew', { role });
+  nextTurn(room);
+  return true;
+}
+
+// Hand your partner a chip (co-op; 2 per combat, unlimited with Generous).
+function pass(room, role, id) {
+  const c = room.combat;
+  if (!myTurn(room, role) || room.mode === 'solo') return false;
+  const to = room.roles.find((r) => r !== role);
+  const i = c.hands[role].indexOf(id);
+  if (i < 0 || (!has(room, 'generous') && c.passesLeft <= 0)) return false;
+  c.hands[role].splice(i, 1);
+  c.hands[to].push(id);
+  if (!has(room, 'generous')) c.passesLeft--;
+  ev(room, 'passed', { role, to });
+  return true;
+}
+
+// Recycler: once per combat, swap a chip in your hand for the top of the bag.
+function recycle(room, role, id) {
+  const c = room.combat;
+  if (!myTurn(room, role) || !has(room, 'recycler') || c.recycled || !c.pile.length) return false;
+  const i = c.hands[role].indexOf(id);
+  if (i < 0) return false;
+  c.hands[role][i] = c.pile.shift();
+  c.pile.push(id);
+  c.recycled = true;
+  ev(room, 'recycled', { role });
+  return true;
+}
+
+function showHand(room, role) {
+  if (room.phase !== 'combat' || !room.roles.includes(role)) return false;
+  room.combat.shown[role] = !room.combat.shown[role];
+  return true;
+}
+
+function winCombat(room) {
+  const c = room.combat;
+  const gold = c.board.flat().filter((id) => room.chips[id].enh === 'gold').length;
+  const income = {
+    base: Cat.REWARD[room.blind],
+    draws: c.drawsLeft * (has(room, 'banker') ? 2 : 1),
+    interest: Math.min(5, Math.floor(room.coins / 5)),
+    gold: gold * 2,
+  };
+  room.coins += income.base + income.draws + income.interest + income.gold;
+  // glass chips played this combat may shatter
+  const shattered = [...c.played].filter((id) => room.chips[id].enh === 'glass' && room.rand() < 0.25);
+  if (shattered.length) room.bag = room.bag.filter((id) => !shattered.includes(id));
+  ev(room, 'won', { score: c.score, target: c.target, income, shattered: shattered.length });
+  if (room.ante === Cat.TARGETS.length - 1 && room.blind === 2) {
+    room.phase = 'over'; room.result = 'victory';
+    ev(room, 'run-over', { result: 'victory' });
+    return;
+  }
+  openShop(room);
+}
+
+// ── The shop ──
+
+function offerPower(room, n) {
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const roll = room.rand();
+    const tier = roll < 0.6 ? 'common' : roll < 0.9 ? 'uncommon' : 'rare';
+    let pool = Cat.POWER.filter((p) => !room.rack.includes(p.id) && !out.includes(p.id) && p.rarity === tier);
+    if (!pool.length) pool = Cat.POWER.filter((p) => !room.rack.includes(p.id) && !out.includes(p.id));
+    if (pool.length) out.push(pool[Math.floor(room.rand() * pool.length)].id);
+  }
+  return out;
+}
+const offerEnh = (room) => shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id)).slice(0, 2);
+
+function openShop(room) {
+  room.shop = { power: offerPower(room, 2), packs: [{ options: null, taken: false }, { options: null, taken: false }], enh: offerEnh(room), rerolls: 0, ready: {} };
+  room.phase = 'shop';
+  room.combat = null;
+}
+
+const canPay = (room, cost) => room.coins >= Cat.price(cost);
+const pay = (room, cost) => { room.coins -= Cat.price(cost); };
+
+function buyPower(room, role, i) {
+  const s = room.shop;
+  if (room.phase !== 'shop' || !s.power[i] || room.rack.length >= Cat.RACK_SLOTS) return false;
+  const p = Cat.POWER_BY_ID[s.power[i]];
+  if (!canPay(room, p.cost)) return false;
+  pay(room, p.cost);
+  room.rack.push(p.id);
+  s.power[i] = null;
+  ev(room, 'bought', { role, id: p.id });
+  return true;
+}
+
+function sell(room, role, id) {
+  if (room.phase !== 'shop' || !room.rack.includes(id)) return false;
+  room.rack = room.rack.filter((x) => x !== id);
+  room.coins += Math.floor(Cat.price(Cat.POWER_BY_ID[id].cost) / 2);
+  ev(room, 'sold', { role, id });
+  return true;
+}
+
+function newChip(room, props) {
+  const ch = { id: room.nextId++, n: null, c: null, wild: false, enh: null, ...props };
+  room.chips[ch.id] = ch;
+  return ch;
+}
+
+function openPack(room, role, i) {
+  const pk = room.shop && room.shop.packs[i];
+  if (room.phase !== 'shop' || !pk || pk.options || !canPay(room, Cat.PACK.cost)) return false;
+  pay(room, Cat.PACK.cost);
+  const enh = shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id));
+  const plain = () => ({ n: 1 + Math.floor(room.rand() * 13), c: Chips.COLORS[Math.floor(room.rand() * 4)], wild: false });
+  pk.options = [{ ...plain(), enh: enh[0] }, { ...plain(), enh: enh[1] }, { n: null, c: null, wild: true, enh: null }];
+  return true;
+}
+
+function pickPack(room, role, i, k) {
+  const pk = room.shop && room.shop.packs[i];
+  if (room.phase !== 'shop' || !pk || !pk.options || pk.taken || !pk.options[k]) return false;
+  const ch = newChip(room, pk.options[k]);
+  room.bag.push(ch.id);
+  pk.taken = true;
+  ev(room, 'added', { role, chip: ch });
+  return true;
+}
+
+// A service on a chip in the bag: { kind, id, arg }.
+function service(room, role, msg) {
+  if (room.phase !== 'shop' || !msg) return false;
+  const sv = Cat.SERVICE_BY_ID[msg.kind];
+  const ch = room.chips[msg.id];
+  if (!sv || !ch || !room.bag.includes(ch.id) || !canPay(room, sv.cost)) return false;
+  switch (sv.id) {
+    case 'remove':
+      if (room.bag.length <= MIN_BAG) return false;
+      room.bag = room.bag.filter((x) => x !== ch.id);
+      break;
+    case 'recolour':
+      if (ch.wild || !Chips.COLORS.includes(msg.arg) || msg.arg === ch.c) return false;
+      ch.c = msg.arg;
+      break;
+    case 'nudge': {
+      const n = ch.n + (msg.arg === 1 ? 1 : msg.arg === -1 ? -1 : 0);
+      if (ch.wild || n === ch.n || n < 1 || n > 13) return false;
+      ch.n = n;
+      break;
+    }
+    case 'duplicate': room.bag.push(newChip(room, { n: ch.n, c: ch.c, wild: ch.wild, enh: ch.enh }).id); break;
+    case 'enhance':
+      if (!room.shop.enh.includes(msg.arg)) return false;
+      ch.enh = msg.arg;
+      break;
+    default: return false;
+  }
+  pay(room, sv.cost);
+  ev(room, 'service', { role, kind: sv.id });
+  return true;
+}
+
+function reroll(room, role) {
+  if (room.phase !== 'shop') return false;
+  const cost = Cat.REROLL.cost + room.shop.rerolls;
+  if (!canPay(room, cost)) return false;
+  pay(room, cost);
+  room.shop.rerolls++;
+  room.shop.power = offerPower(room, 2);
+  room.shop.enh = offerEnh(room);
+  return true;
+}
+
+// Ready for the next combat; it starts when everyone here is ready.
+function next(room, role) {
+  if (room.phase !== 'shop' || !room.roles.includes(role)) return false;
+  room.shop.ready[role] = true;
+  if (present(room).every((r) => room.shop.ready[r])) {
+    room.blind++;
+    if (room.blind > 2) { room.blind = 0; room.ante++; }
+    startCombat(room);
+  }
+  return true;
+}
+
+// ── Players ──
+
+function join(room, socketId) {
+  for (const r of room.roles) if (room.players[r].socketId === socketId) return r;
+  const free = room.roles.find((r) => !room.players[r].socketId);
+  if (!free) return null;
+  room.players[free].socketId = socketId;
+  return free;
+}
+function leave(room, socketId) {
+  for (const r of room.roles) if (room.players[r].socketId === socketId) room.players[r].socketId = null;
+  // it was their turn and their partner is still here: hand it over
+  if (room.phase === 'combat' && !room.players[room.combat.turn].socketId) {
+    const here = present(room);
+    if (here.length) room.combat.turn = here[0];
+  }
+}
+const isEmpty = (room) => room.roles.every((r) => !room.players[r].socketId);
+
+function takeEvents(room) {
+  const e = room.events;
+  room.events = [];
+  return e;
+}
+
+// What one player sees: their own hand, their partner's only when shown (or with Mirror
+// Hands), never the order of the bag (except the top 3 with Peek).
+function snapshot(room, role) {
+  const chip = (id) => ({ ...room.chips[id] });
+  const c = room.combat;
+  const out = {
+    v: PROTOCOL, mode: room.mode, roles: room.roles, me: role, present: present(room),
+    phase: room.phase, result: room.result, ante: room.ante, blind: room.blind, antes: Cat.TARGETS.length,
+    bosses: room.bosses, boss: bossActive(room), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length,
+  };
+  if (c) {
+    const partner = room.roles.find((r) => r !== role);
+    const seePartner = partner && (c.shown[partner] || has(room, 'mirrorhands'));
+    out.combat = {
+      target: c.target, score: c.score, drawsLeft: c.drawsLeft, drawsMax: c.drawsMax, turn: c.turn, turnNo: c.turnNo,
+      passesLeft: has(room, 'generous') ? null : c.passesLeft, pileCount: c.pile.length,
+      board: c.board.map((m) => m.map(chip)),
+      hand: role && c.hands[role] ? c.hands[role].map(chip) : [],
+      shown: !!(role && c.shown[role]),
+      partner: partner ? { role: partner, count: c.hands[partner].length, hand: seePartner ? c.hands[partner].map(chip) : null } : null,
+      peek: has(room, 'peek') ? c.pile.slice(0, 3).map(chip) : null,
+      freeDraw: c.freeDraw, canRecycle: has(room, 'recycler') && !c.recycled,
+    };
+  }
+  if (room.shop) {
+    out.shop = { ...JSON.parse(JSON.stringify(room.shop)), bag: room.bag.map(chip), rerollCost: Cat.price(Cat.REROLL.cost + room.shop.rerolls) };
+  }
+  return out;
+}
+
+module.exports = {
+  PROTOCOL, ROLES, HAND, MIN_BAG, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
+  endTurn, draw, pass, recycle, showHand, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
+};

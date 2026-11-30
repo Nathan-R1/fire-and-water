@@ -1,0 +1,238 @@
+// Rummy Club: melds, scoring, turns, and the run (combats, draws, the shop).
+
+const test = require('node:test');
+const assert = require('node:assert');
+const Chips = require('../shared/chips');
+const Turn = require('../shared/turn');
+const Cat = require('../shared/catalogue');
+const g = require('../server/room');
+
+let id = 1000;
+const ch = (n, c, extra = {}) => ({ id: id++, n, c, wild: false, enh: null, ...extra });
+const W = (extra = {}) => ({ id: id++, n: null, c: null, wild: true, enh: null, ...extra });
+const R0 = Chips.rulesFor([], null);
+const val = (chips, rules = R0) => Chips.analyse(chips, rules);
+
+test('sets: 3 or 4 of a number in different colours, worth the sum × 4 (or × 6 for 4)', () => {
+  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')]).value, 84);
+  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')]).value, 312);
+  assert.equal(val([ch(7, 'r'), ch(7, 'r'), ch(7, 'y')]).ok, false, 'repeated colour');
+  assert.equal(val([ch(7, 'r'), ch(8, 'b'), ch(7, 'y')]).ok, false, 'mixed numbers');
+  assert.equal(val([ch(7, 'r'), W(), ch(7, 'y')]).value, 60, 'a wild is worth 1: 15 × 4');
+  assert.equal(val([ch(7, 'r'), ch(7, 'b')]).ok, false, 'too few');
+});
+
+test('runs: 3+ in a row in one colour, worth the sum × length', () => {
+  assert.equal(val([ch(10, 'r'), ch(11, 'r'), ch(12, 'r')]).value, 99);
+  assert.equal(val([ch(9, 'b'), ch(10, 'b'), ch(11, 'b'), ch(12, 'b')]).value, 168);
+  assert.equal(val([ch(2, 'y'), ch(3, 'y'), ch(4, 'y'), ch(5, 'y')]).value, 56);
+  assert.equal(val([ch(4, 'r'), ch(5, 'b'), ch(6, 'r')]).ok, false, 'one colour');
+  assert.equal(val([ch(4, 'r'), ch(6, 'r'), ch(7, 'r')]).ok, false, 'a gap');
+  const w = val([ch(4, 'r'), W(), ch(6, 'r')]);
+  assert.ok(w.ok && w.kind === 'run');
+  assert.deepEqual(w.display.map((d) => d.n), [4, 5, 6], 'the wild fills the gap');
+  assert.equal(w.value, 33, '(4 + 1 + 6) × 3');
+  assert.equal(val([ch(12, 'k'), ch(13, 'k'), ch(1, 'k')]).ok, false, 'no wrapping');
+  // splitting a long run loses points; extending gains
+  const long = [5, 6, 7, 8, 9, 10].map((n) => ch(n, 'r'));
+  assert.equal(val(long).value, 270);
+  assert.equal(val(long.slice(0, 3)).value + val(long.slice(3)).value, 135);
+});
+
+test('power chips and bosses bend the rules', () => {
+  const R = (rack, boss) => Chips.rulesFor(rack, boss);
+  assert.ok(val([ch(12, 'k'), ch(13, 'k'), ch(1, 'k')], R(['wraparound'])).ok, 'Wraparound');
+  assert.ok(val([ch(5, 'r'), ch(5, 'r'), ch(5, 'b')], R(['colorblind'])).ok, 'Colour Blind');
+  assert.ok(val([ch(5, 'r'), ch(7, 'b'), ch(5, 'k')], R(['lucky7'])).ok, 'Lucky Seven: a 7 stands in');
+  assert.equal(val([ch(10, 'r'), ch(11, 'r'), ch(12, 'r')], R(['redhot'])).value, 198, 'Red Hot');
+  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], R(['bighands'])).value, 416, 'Big Hands × 8');
+  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], R(['rainbow'])).value, 624, 'Rainbow');
+  assert.equal(val([1, 2, 3, 4, 5].map((n) => ch(n, 'y')), R(['longarm'])).value, 105, 'Long Arm: 15 × 7');
+  assert.equal(val([ch(4, 'r'), ch(5, 'r'), ch(6, 'r')], R([], 'longway')).ok, false, 'The Long Way');
+  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R([], 'splitter')).ok, false, 'The Splitter');
+  assert.equal(val([ch(7, 'r'), W(), ch(7, 'y')], R([], 'purist')).ok, false, 'The Purist');
+  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], R([], 'leveller')).value, 100, 'The Leveller');
+  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R(['dealerserror'], 'splitter')).ok, true, 'Dealer\'s Error');
+  assert.equal(val([ch(5, 'r', { enh: 'glass' }), ch(5, 'r'), ch(5, 'b')]).ok, true, 'Glass counts as any colour');
+  assert.equal(val([ch(7, 'r', { enh: 'bonus' }), ch(7, 'b'), ch(7, 'y')]).value, 94, 'Bonus +10');
+  assert.equal(val([ch(7, 'r', { enh: 'mult' }), ch(7, 'b'), ch(7, 'y')]).value, 126, 'Mult × 1.5');
+  assert.equal(Chips.scoreBoard([[ch(7, 'r'), ch(7, 'b'), ch(7, 'y')]], R(['multiplier'])), 105, 'Multiplier × 1.25');
+});
+
+test('a turn: play from your hand, never take chips back, every meld valid', () => {
+  const a = ch(7, 'r'), b = ch(7, 'b'), c = ch(7, 'y'), d = ch(7, 'k'), x = ch(3, 'r');
+  const chips = Object.fromEntries([a, b, c, d, x].map((k) => [k.id, k]));
+  const ok = Turn.validate({ before: [], hand: [a.id, b.id, c.id, x.id], after: [[a.id, b.id, c.id]], chips, rules: R0 });
+  assert.ok(ok.ok);
+  assert.deepEqual(ok.hand, [x.id]);
+  assert.equal(Turn.validate({ before: [], hand: [a.id], after: [], chips, rules: R0 }).ok, false, 'must play something');
+  assert.equal(Turn.validate({ before: [[a.id, b.id, c.id]], hand: [d.id], after: [[a.id, b.id]], chips, rules: R0 }).ok, false, 'can\'t take back');
+  assert.equal(Turn.validate({ before: [], hand: [a.id, b.id], after: [[a.id, b.id]], chips, rules: R0 }).ok, false, 'invalid meld');
+  assert.equal(Turn.validate({ before: [], hand: [a.id, b.id], after: [[a.id, b.id, c.id]], chips, rules: R0 }).ok, false, 'not your chip');
+  assert.ok(Turn.validate({ before: [[a.id, b.id, c.id]], hand: [d.id], after: [[a.id, b.id, c.id, d.id]], chips, rules: R0 }).ok, 'add to a meld');
+});
+
+// ── The room ──
+
+function room(mode = 'coop', seed = 1) {
+  const r = g.createRoom('RUMMY', { mode, seed });
+  for (const role of r.roles) g.join(r, `s-${role}`);
+  g.takeEvents(r);
+  return r;
+}
+// Give a player exactly these chips (taken out of the pile and the other hand).
+function giveHand(r, role, chips) {
+  const c = r.combat;
+  for (const k of chips) { r.chips[k.id] = k; r.bag.push(k.id); }
+  c.hands[role] = chips.map((k) => k.id);
+}
+
+test('a combat: 14 chips each from one shared bag; you see your hand, not your partner\'s or the bag', () => {
+  const r = room();
+  const s1 = g.snapshot(r, 'p1');
+  assert.equal(s1.combat.hand.length, g.HAND);
+  assert.equal(s1.combat.partner.count, g.HAND);
+  assert.equal(s1.combat.partner.hand, null, 'hidden');
+  assert.equal(s1.combat.pileCount, 106 - 28);
+  assert.ok(!JSON.stringify(s1).includes('"pile"'), 'the bag\'s order is never sent');
+  assert.equal(s1.combat.target, 200);
+  g.showHand(r, 'p2');
+  assert.equal(g.snapshot(r, 'p1').combat.partner.hand.length, g.HAND, 'shown');
+});
+
+test('End turn scores the board and passes the turn', () => {
+  const r = room();
+  const set = [ch(7, 'r'), ch(7, 'b'), ch(7, 'y')];
+  giveHand(r, 'p1', [...set, ch(2, 'b')]);
+  assert.equal(g.endTurn(r, 'p2', [[r.combat.hands.p2[0]]]), false, 'not p2\'s turn');
+  assert.ok(g.endTurn(r, 'p1', [set.map((k) => k.id)]));
+  assert.equal(r.combat.score, 84);
+  assert.equal(r.combat.turn, 'p2');
+  assert.equal(r.phase, 'combat', '84 < 200');
+  assert.ok(g.takeEvents(r).some((e) => e.type === 'scored' && e.gained === 84));
+});
+
+test('reaching the target at End turn wins, pays coins and opens the shop', () => {
+  const r = room();
+  const run = [ch(10, 'r'), ch(11, 'r'), ch(12, 'r')];
+  const set = [ch(9, 'r'), ch(9, 'b'), ch(9, 'y')];
+  giveHand(r, 'p1', [...run, ch(2, 'b')]);
+  giveHand(r, 'p2', [...set, ch(3, 'y')]);
+  g.endTurn(r, 'p1', [run.map((k) => k.id)]);
+  assert.equal(r.combat.score, 99);
+  assert.equal(r.phase, 'combat', '99 < 200');
+  g.endTurn(r, 'p2', [run.map((k) => k.id), set.map((k) => k.id)]);
+  assert.equal(r.phase, 'shop', '99 + 108 = 207 ≥ 200');
+  assert.equal(r.coins, Cat.REWARD[0] + Cat.DRAWS[0], 'base + unused draws');
+});
+
+test('a rejected turn changes nothing; drawing spends a draw and passes the turn', () => {
+  const r = room();
+  giveHand(r, 'p1', [ch(7, 'r'), ch(8, 'b'), ch(9, 'y')]);
+  const ids = r.combat.hands.p1.slice();
+  assert.equal(g.endTurn(r, 'p1', [ids]), false);
+  assert.ok(g.takeEvents(r).some((e) => e.type === 'rejected'));
+  assert.deepEqual(r.combat.hands.p1, ids);
+  const left = r.combat.drawsLeft;
+  g.draw(r, 'p1');
+  assert.equal(r.combat.drawsLeft, left - 1);
+  assert.equal(r.combat.hands.p1.length, 4);
+  assert.equal(r.combat.turn, 'p2');
+});
+
+test('out of draws ends the run (unless Second Wind); Hot Hand\'s first draw is free', () => {
+  const r = room('solo');
+  r.combat.drawsLeft = 0;
+  g.draw(r, 'p1');
+  assert.equal(r.phase, 'over');
+  assert.equal(r.result, 'defeat');
+  const r2 = room('solo', 2);
+  r2.rack = ['secondwind', 'hothand'];
+  g.startCombat(r2);
+  const d = r2.combat.drawsLeft;
+  g.draw(r2, 'p1');
+  assert.equal(r2.combat.drawsLeft, d, 'free');
+  r2.combat.drawsLeft = 0;
+  g.draw(r2, 'p1');
+  assert.equal(r2.phase, 'combat', 'Second Wind');
+  assert.equal(r2.combat.drawsLeft, 1);
+});
+
+test('passing chips (2 per combat, unlimited with Generous) and Recycler', () => {
+  const r = room();
+  for (let k = 0; k < 2; k++) assert.ok(g.pass(r, 'p1', r.combat.hands.p1[0]));
+  assert.equal(r.combat.hands.p2.length, g.HAND + 2);
+  assert.equal(g.pass(r, 'p1', r.combat.hands.p1[0]), false, 'out of passes');
+  r.rack.push('generous');
+  assert.ok(g.pass(r, 'p1', r.combat.hands.p1[0]));
+  r.rack.push('recycler');
+  const before = r.combat.hands.p1[0];
+  assert.ok(g.recycle(r, 'p1', before));
+  assert.notEqual(r.combat.hands.p1[0], before);
+  assert.equal(g.recycle(r, 'p1', r.combat.hands.p1[0]), false, 'once per combat');
+});
+
+test('the shop: buy power chips (5 slots), open a pack, services on the bag, everything free for now', () => {
+  const r = room('solo');
+  g.winCombat(r);
+  assert.equal(r.phase, 'shop');
+  const coins = r.coins;
+  assert.ok(g.buyPower(r, 'p1', 0));
+  assert.equal(r.rack.length, 1);
+  assert.equal(r.coins, coins, 'free');
+  r.rack.push('peek', 'banker', 'generous', 'rainbow');
+  assert.equal(g.buyPower(r, 'p1', 1), false, 'rack full');
+  assert.ok(g.sell(r, 'p1', 'peek'));
+  const bag = r.bag.length;
+  assert.ok(g.openPack(r, 'p1', 0));
+  assert.equal(r.shop.packs[0].options.length, 3);
+  assert.ok(g.pickPack(r, 'p1', 0, 2));
+  assert.equal(r.bag.length, bag + 1);
+  assert.equal(g.pickPack(r, 'p1', 0, 1), false, 'one per pack');
+  const target = r.chips[r.bag.find((i) => r.chips[i].n === 5)];
+  assert.ok(g.service(r, 'p1', { kind: 'nudge', id: target.id, arg: 1 }));
+  assert.equal(target.n, 6);
+  assert.ok(g.service(r, 'p1', { kind: 'recolour', id: target.id, arg: target.c === 'r' ? 'b' : 'r' }));
+  assert.ok(g.service(r, 'p1', { kind: 'enhance', id: target.id, arg: r.shop.enh[0] }));
+  assert.equal(target.enh, r.shop.enh[0]);
+  assert.equal(g.service(r, 'p1', { kind: 'enhance', id: target.id, arg: 'nonsense' }), false);
+  assert.ok(g.service(r, 'p1', { kind: 'duplicate', id: target.id }));
+  assert.ok(g.service(r, 'p1', { kind: 'remove', id: target.id }));
+  assert.ok(!r.bag.includes(target.id));
+  assert.ok(g.reroll(r, 'p1'));
+});
+
+test('the next combat starts when everyone is ready; 12 combats in all, then victory', () => {
+  const r = room('coop', 3);
+  for (let k = 0; k < 11; k++) {
+    g.winCombat(r);
+    assert.equal(r.phase, 'shop');
+    g.next(r, 'p1');
+    assert.equal(r.phase, 'shop', 'waiting for p2');
+    g.next(r, 'p2');
+    assert.equal(r.phase, 'combat');
+  }
+  assert.deepEqual([r.ante, r.blind], [3, 2]);
+  assert.equal(r.combat.target, 3000);
+  g.winCombat(r);
+  assert.equal(r.phase, 'over');
+  assert.equal(r.result, 'victory');
+});
+
+test('bosses: The Miser halves draws; The Tax takes every 3rd turn\'s draw', () => {
+  const r = room('solo', 4);
+  r.ante = 0; r.blind = 2; r.bosses[0] = 'miser';
+  g.startCombat(r);
+  assert.equal(r.combat.drawsLeft, Math.ceil(Cat.DRAWS[0] / 2));
+  r.bosses[0] = 'tax';
+  g.startCombat(r);
+  const d = r.combat.drawsLeft;
+  for (let k = 0; k < 3; k++) g.draw(r, 'p1');
+  assert.equal(r.combat.drawsLeft, d - 4, '3 draws + the tax');
+});
+
+test('leaving on your turn hands it to your partner', () => {
+  const r = room();
+  g.leave(r, 's-p1');
+  assert.equal(r.combat.turn, 'p2');
+});

@@ -1,0 +1,130 @@
+// Rummy Club: mounted by the app's server.js at /rummy/, with its own socket.io namespace
+// (/rummy). Turn-based, so there's no game loop: after every action each player is sent
+// their own view (their hand only). Nothing here is shared with other games.
+
+const path = require('path');
+const express = require('express');
+const game = require('./server/room');
+const Cat = require('./shared/catalogue');
+
+const GAME = 'rummy';
+const MAX_ROOMS = 200;
+const MAX_MSGS_PER_S = 30;
+const ROOM_CODE_RE = /^[A-Z0-9]{4,8}$/;
+
+function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
+  app.use(`/${GAME}`, express.static(path.join(__dirname, 'public')));
+  app.use(`/${GAME}/shared`, express.static(path.join(__dirname, 'shared')));
+  const nsp = io.of(`/${GAME}`);
+  const rooms = new Map(); // code -> { state, sockets: Map(socketId -> role), emptyTimer }
+
+  // Everyone in the room gets the events and their own view.
+  function sync(entry) {
+    const s = entry.state;
+    const events = game.takeEvents(s);
+    for (const [sid, role] of entry.sockets) {
+      const sock = nsp.sockets.get(sid);
+      if (!sock) continue;
+      for (const e of events) sock.emit('event', e);
+      sock.emit('state', game.snapshot(s, role));
+    }
+  }
+
+  nsp.on('connection', (socket) => {
+    let entry = null, role = null;
+    let msgs = 0, windowStart = Date.now();
+    const allow = () => {
+      const now = Date.now();
+      if (now - windowStart > 1000) { windowStart = now; msgs = 0; }
+      return ++msgs <= MAX_MSGS_PER_S;
+    };
+    // An action from a player: run it, then send everyone their view. Never throws out.
+    const on = (name, fn) => socket.on(name, (...args) => {
+      if (!entry || !allow()) return;
+      try { fn(...args); sync(entry); } catch (e) { console.error(`[${GAME}] ${name}:`, e); }
+    });
+
+    socket.on('join', (msg) => {
+      try {
+        if (entry) return;
+        if (!msg || msg.v !== game.PROTOCOL) return socket.emit('reload', 'A new version is out');
+        const code = String(msg.code || '').toUpperCase();
+        if (!ROOM_CODE_RE.test(code)) return socket.emit('error-msg', 'Invalid room code');
+        let e = rooms.get(code);
+        if (!e) {
+          if (codes.gameOf(code) !== GAME) return socket.emit('error-msg', 'No game with that code');
+          if (rooms.size >= MAX_ROOMS) return socket.emit('error-msg', 'The server is busy. Try again soon');
+          codes.claim(code, GAME);
+          e = { state: game.createRoom(code, { mode: msg.mode === 'solo' ? 'solo' : 'coop' }), sockets: new Map() };
+          rooms.set(code, e);
+        }
+        entry = e;
+        clearTimeout(entry.emptyTimer);
+        role = game.join(entry.state, socket.id);
+        entry.sockets.set(socket.id, role);
+        socket.join(code);
+        socket.emit('joined', { code, role, mode: entry.state.mode, dev, protocol: game.PROTOCOL });
+        game.takeEvents(entry.state).length; // the opening events are covered by the state
+        sync(entry);
+      } catch (e) { console.error(`[${GAME}] join:`, e); }
+    });
+
+    const mine = (fn) => (...args) => { if (role) fn(...args); };
+    on('end-turn', mine((board) => game.endTurn(entry.state, role, board)));
+    on('draw', mine(() => game.draw(entry.state, role)));
+    on('pass', mine((id) => game.pass(entry.state, role, id)));
+    on('recycle', mine((id) => game.recycle(entry.state, role, id)));
+    on('show', mine(() => game.showHand(entry.state, role)));
+    on('buy', mine((i) => game.buyPower(entry.state, role, i)));
+    on('sell', mine((id) => game.sell(entry.state, role, id)));
+    on('open-pack', mine((i) => game.openPack(entry.state, role, i)));
+    on('pick-pack', mine((m) => m && game.pickPack(entry.state, role, m.i, m.k)));
+    on('service', mine((m) => game.service(entry.state, role, m)));
+    on('reroll', mine(() => game.reroll(entry.state, role)));
+    on('next', mine(() => game.next(entry.state, role)));
+    on('newrun', mine(() => {
+      if (entry.state.phase !== 'over') return;
+      const old = entry.state;
+      entry.state = game.createRoom(old.code, { mode: old.mode });
+      for (const r of entry.state.roles) if (old.players[r]) entry.state.players[r].socketId = old.players[r].socketId;
+    }));
+    // Your arrangement as you work on your turn, for your partner to watch (view only).
+    socket.on('preview', (board) => {
+      if (!entry || !role || !allow() || !Array.isArray(board)) return;
+      const s = entry.state;
+      if (s.phase !== 'combat' || s.combat.turn !== role) return;
+      const ok = new Set([...s.combat.board.flat(), ...s.combat.hands[role]]);
+      const melds = board.filter(Array.isArray).map((m) => m.filter((id) => ok.has(id)).map((id) => ({ ...s.chips[id] })));
+      socket.to(s.code).emit('preview', { role, board: melds });
+    });
+    // Dev only: win the combat, coins, any power chip.
+    on('dev-win', mine(() => { if (dev && entry.state.phase === 'combat') game.winCombat(entry.state); }));
+    on('dev-coins', mine(() => { if (dev) entry.state.coins += 50; }));
+    on('dev-power', mine((id) => {
+      const s = entry.state;
+      if (dev && Cat.POWER_BY_ID[id] && !s.rack.includes(id)) { s.rack.push(id); s.events.push({ type: 'bought', role, id }); }
+    }));
+
+    socket.on('disconnect', () => {
+      try {
+        if (!entry) return;
+        game.leave(entry.state, socket.id);
+        entry.sockets.delete(socket.id);
+        sync(entry);
+        if (game.isEmpty(entry.state)) {
+          const e = entry, code = entry.state.code;
+          clearTimeout(e.emptyTimer);
+          e.emptyTimer = setTimeout(() => {
+            if (rooms.get(code) !== e || e.sockets.size) return;
+            rooms.delete(code);
+            codes.release(code, GAME);
+          }, emptyRoomMs);
+        }
+      } catch (e) { console.error(`[${GAME}] disconnect:`, e); }
+    });
+  });
+
+  return { name: GAME, rooms, stop: () => {} };
+}
+
+module.exports = { mount, GAME };
