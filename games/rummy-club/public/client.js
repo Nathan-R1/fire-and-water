@@ -451,17 +451,21 @@
       const r = row(key, label, RCChips.baseMult(a.kind, len, R), { set3: 20, set4: 21, flush: 22, bigflush: 23 }[key] || len);
       const chipsTotal = RCChips.chipSum(m);
       r.melds++; r.chips += chipsTotal; r.base += chipsTotal * r.mult; r.value += a.value;
+      // what moved it off chips × mult: enhanced chips (*), and/or power chips or the boss (**)
+      if (m.some((ch) => ch.enh === 'bonus' || ch.enh === 'mult')) r.byChips = true;
+      const plain = RCChips.analyse(m.map((ch) => ({ ...ch, enh: ch.enh === 'bonus' || ch.enh === 'mult' ? null : ch.enh })), R);
+      if (plain.ok && plain.value !== chipsTotal * r.mult) r.byPowers = true;
     }
     const t = $('bdtable'); t.innerHTML = '';
     const tr = (cells, cls) => { const x = document.createElement('tr'); if (cls) x.className = cls; for (const [v, k] of cells) { const td = document.createElement(cls === 'head' ? 'th' : 'td'); td.textContent = v; if (k) td.className = k; x.append(td); } t.append(x); };
     tr([['Meld'], ['Melds'], ['Chips'], ['Mult'], ['Points']], 'head');
     // Points are what the melds are really worth; * marks a row where that isn't just
     // chips × mult (an enhanced chip, a power chip or the boss changed it)
-    let value = 0, starred = false;
+    let value = 0, anyChips = false, anyPowers = false;
     for (const r of [...rows.values()].sort((a, b) => a.order - b.order)) {
-      const star = r.value !== r.base;
-      starred = starred || star;
-      tr([[r.label], [r.melds], [r.chips, 'chips'], [`×${r.mult}`, 'mult'], [`${r.value}${star ? ' *' : ''}`]], r.melds ? null : 'none');
+      const marks = [r.byChips ? '*' : '', r.byPowers ? '**' : ''].filter(Boolean).join(' ');
+      anyChips = anyChips || !!r.byChips; anyPowers = anyPowers || !!r.byPowers;
+      tr([[r.label], [r.melds], [r.chips, 'chips'], [`×${r.mult}`, 'mult'], [`${r.value}${marks ? ` ${marks}` : ''}`]], r.melds ? null : 'none');
       value += r.value;
     }
     tr([['Board'], [''], [''], [''], [value]], 'sum');
@@ -471,7 +475,8 @@
     tr([['Score'], [''], [''], [''], [c.score]], 'total');
     if (Math.round(board * c.momentum) !== c.score) tr([['(a draw reset Momentum: the score updates at the next End turn)'], [''], [''], [''], ['']], 'none');
     tr([['Target'], [''], [''], [''], [c.target]]);
-    if (starred) tr([['* special chips (enhancements), power chips or the boss change these points from chips × mult'], [''], [''], [''], ['']], 'note');
+    if (anyChips) tr([['* special chips are modifying the score'], [''], [''], [''], ['']], 'note');
+    if (anyPowers) tr([['** special powers are modifying the score'], [''], [''], [''], ['']], 'note');
     $('breakdown').hidden = false;
   }
   $('scorebox').addEventListener('click', showBreakdown);
