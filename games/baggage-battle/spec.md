@@ -210,23 +210,44 @@ Shift 1  Shift 2  Shift 3  Shift 4  BOSS 1  Shift 6  Shift 7  Shift 8  Shift 9  
   and sometimes rides the belt. Ram it with a trolley 3 times (it's stunned between rams)
   while keeping passengers happy.
 
-### Drops (first draft)
+### Drops
 
-| Drop | Scope | Kind | Effect |
-|---|---|---|---|
-| Bigger Trolley | personal | passive | your trolleys get +1 slot, stacks |
-| Turbo Wheels | personal | passive | +15% speed pushing a trolley, stacks |
-| Running Shoes | personal | passive | +20% speed on foot, stacks |
-| Grabber Arm | personal | passive | load from 2 tiles away |
-| Shock Absorbers | personal | passive | fragile bags don't break |
-| Boost | personal | active | a burst of speed, cooldown |
-| Belt Brake | team | active | the belt stops for 5 s, once per shift |
-| Coffee Round | team | active | all front passengers' patience refilled, once per shift |
-| Free Wi-Fi | team | passive | +20% patience for everyone |
-| Extra Staff | team | instant | +1 heart |
-| Trolley Wrangler | team | passive | bays refill twice as fast |
-| Express Return | team | active | a trolley appears where your partner (or you, solo) stands, once per shift |
-| Sharp Eyes | team | passive | bags on the belt that match a front passenger's bubble glow |
+Modelled on Fire & Water's Challenge bonuses. After every cleared shift each porter picks
+1 of 2 **personal** drops: common, or uncommon with a chance equal to the share of the
+clock left when you cleared it. After a boss they're **rare**, and the team also votes
+on 1 of 2 **team** drops (a split vote is a coin toss). Repeatable drops stay on offer and
+stack; others are offered once.
+
+**Actives** fire on interact when you're on foot with nothing else to interact with (a
+bay, a parked trolley, a passenger…), so normal interacts always come first. The equipped
+active shows on the interact button; tap another in the items bar (keys Z / C) to equip
+it. Team actives can be equipped by either of you and are used up for both. Actives
+recharge every shift. In dev mode, ⚙ → "Debug: give a drop" gives any of them.
+
+| Drop | Scope | Rarity | Kind | Effect |
+|---|---|---|---|---|
+| 🛞 Turbo Wheels | personal | common | passive | You push trolleys 15% faster. Stacks. |
+| 👟 Running Shoes | personal | common | passive | You walk 20% faster. Stacks. |
+| 🦾 Grabber Arm | personal | common | passive | You can load bags from half a tile further away. Stacks. |
+| 🛒 Bigger Trolley | personal | common | passive | Trolleys you push hold one more bag. Stacks. |
+| ↩ Recall | personal | common | active (once per shift) | Back to your starting spot by the bays. Once per shift. |
+| 💨 Dash | personal | common | active (every 1.5 s) | A burst forward, about 3 tiles. Every 1.5 seconds. |
+| ⚡ Sprint | personal | uncommon | active (every 8 s) | 60% faster for 3 seconds, walking or pushing. Every 8 seconds. |
+| 📣 Trolley Call | personal | uncommon | active (once per shift) | An empty trolley rolls up right in front of you. Once per shift. |
+| 📍 Beacon | personal | uncommon | active (once per shift) | Teleport to your partner. Once per shift. Co-op only. |
+| 😊 Charm | personal | uncommon | passive | Front passengers within 2 tiles of you lose patience half as fast. |
+| 🦅 Eagle Eye | personal | uncommon | passive | Bags on the belt that a front passenger is waiting for glow (for you). |
+| 🎯 Steady Wheels | personal | uncommon | passive | Trolleys start, stop and turn 50% quicker for you. |
+| 🔗 Twin Hitch | personal | rare | passive | Hook a second trolley on and push two at once, like in solo. Co-op only. |
+| 🙌 Long Arms | personal | rare | passive | Load bags and hand trolleys over from twice as far away. |
+| 🔥 Afterburner | personal | rare | passive | Your actives with a cooldown recharge twice as fast. |
+| ⏸ Belt Brake | team | rare | active (once per shift) | The belt stops for 5 seconds. Once per shift, for the team. |
+| ☕ Coffee Round | team | rare | active (once per shift) | Every front passenger's patience is refilled. Once per shift, for the team. |
+| 📶 Free Wi-Fi | team | rare | passive | Passengers are 25% more patient. |
+| 🧑‍✈️ Extra Staff | team | rare | instant | One more heart, and hearts refilled. |
+| 🤠 Trolley Wrangler | team | rare | passive | Bays refill twice as fast. |
+| 🐢 Slow Belt | team | rare | passive | The belt runs 15% slower. Stacks. |
+| 😮‍💨 Catch Your Breath | team | rare | passive | One heart back after every shift. |
 
 ## 6. Code layout and separation between the games
 
@@ -491,7 +512,7 @@ side.
    passengers with thought bubbles, loading and hand-over, leaving trolleys, patience,
    quota and clock, in co-op and solo.
 4. **The run**: 10 stages, hearts, difficulty dials (✅ built, bosses play as hard
-   shifts for now), 6–8 belt layouts (3 so far), drop screen with the first drops.
+   shifts for now), 6–8 belt layouts (3 so far), drop screen with the first drops (✅ built: 22 drops).
 5. **Variety**: bag types, hazards, more drops.
 6. **Bosses**: Rush Hour, then The Baggage Gremlin.
 7. **Polish**: sounds, sprites, phone controls tuning, dev tools (go to stage, reroll,

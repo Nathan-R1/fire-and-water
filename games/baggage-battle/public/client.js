@@ -8,7 +8,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { TILE: T } = BBBelt;
-  const PROTOCOL = 1;
+  const PROTOCOL = 2;
   const DT = BBSim.DT;
   const STEP_MS = DT * 1000;
 
@@ -41,6 +41,20 @@
   settings.addEventListener('click', () => setSettings(false));
   $('camera').addEventListener('click', () => setCam(camMode === 'follow' ? 'fit' : 'follow'));
   $('debughp').addEventListener('click', () => socket.emit('dev-hp'));
+  // Debug: a list of every drop; tap one to get it (team drops go to the team).
+  $('debuggive').addEventListener('click', () => {
+    const list = $('givelist');
+    list.innerHTML = '';
+    for (const d of BBDrops.LIST) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = `${d.icon} ${d.name} · ${d.scope === 'team' ? 'team' : BBDrops.RARITY_NAME[d.rarity].toLowerCase()} ${d.kind}`;
+      b.addEventListener('click', () => socket.emit('dev-give', d.id));
+      list.append(b);
+    }
+    $('give').hidden = false;
+  });
+  $('giveclose').addEventListener('click', () => { $('give').hidden = true; });
 
   // ---- Canvas: fills the screen; the 32 × 15-tile hall is scaled to fit and centred,
   // with the wall colour round any spare edge ----
@@ -103,6 +117,7 @@
   socket.on('joined', (m) => {
     myRole = m.role; mode = m.mode;
     $('debughp').hidden = !m.dev;
+    $('debuggive').hidden = !m.dev;
     addLayout(m.layout);
     if (!myRole) flash('This room is full: watching', 3000);
   });
@@ -123,6 +138,9 @@
     else if (e.type === 'timeup') flash('⏰ Time up: −1 ❤', 2200);
     else if (e.type === 'cleared') flash('<b>Shift cleared!</b>', 2800);
     else if (e.type === 'debug') flash(e.text, 1500);
+    else if (e.type === 'drop') { const d = BBDrops.BY_ID[e.id]; if (d && (!e.role || e.role === myRole)) flash(`${d.icon} ${d.name}`, 1200); }
+    else if (e.type === 'vote-split') { const d = BBDrops.BY_ID[e.id]; flash(`You voted differently: the coin says ${d ? d.name : 'that one'}`, 2200); }
+    else if (e.type === 'active' && e.role !== myRole) { const d = BBDrops.BY_ID[e.id]; if (d && d.scope === 'team') flash(`${d.icon} ${d.name}!`, 1200); }
   });
 
   socket.on('state', (s) => {
@@ -243,6 +261,7 @@
     if (ev.type === 'served') { navigator.vibrate?.(20); flash(`✔ Served! ${localWorld.served}/${target.quota}`, 900); }
     else if (ev.type === 'refused') flash('✖ Not what they want', 1100);
     else if (ev.type === 'cant-leave') flash('No room to leave the trolley here', 1000);
+    else if (ev.type === 'active') { const d = BBDrops.BY_ID[ev.id]; flash(`${d.icon} ${d.name}`, 700); navigator.vibrate?.(15); }
     else navigator.vibrate?.(10);
   }
 
@@ -251,6 +270,8 @@
     $('label').textContent = `${s.label} · ${s.stage + 1}/${s.stages}`;
     $('hearts').textContent = s.maxHearts > 10 ? `❤ ${s.hearts}` : '❤'.repeat(Math.max(0, s.hearts)) + '♡'.repeat(Math.max(0, s.maxHearts - s.hearts));
     $('served').textContent = `🧳 ${s.served}/${s.quota}`;
+    renderDrops(s);
+    renderItems(s);
     const over = s.phase === 'over';
     $('over').hidden = !over;
     if (over) {
@@ -260,6 +281,92 @@
       $('newrun').onclick = () => socket.emit('newrun');
     }
   }
+  // ---- Drop screen ----
+  let dropsKey = null;
+  function card(id, opts) {
+    const d = BBDrops.BY_ID[id];
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'card';
+    b.innerHTML = `<div class="top"><span class="icon"></span><span class="nm"></span></div><div class="rar ${d.rarity}"></div><div class="desc"></div>`;
+    b.querySelector('.icon').textContent = d.icon;
+    b.querySelector('.nm').textContent = d.name;
+    b.querySelector('.rar').textContent = `${d.scope === 'team' ? 'Team · ' : ''}${BBDrops.RARITY_NAME[d.rarity]} · ${d.kind}${d.repeat ? ' · stacks' : ''}`;
+    b.querySelector('.desc').textContent = d.desc;
+    if (opts.cls) b.classList.add(opts.cls);
+    b.disabled = !!opts.disabled;
+    b.addEventListener('click', opts.onClick);
+    return b;
+  }
+  function renderDrops(s) {
+    const dr = s.phase === 'drops' && s.drops;
+    $('drops').hidden = !dr;
+    if (!dr || !myRole) { dropsKey = null; return; }
+    const key = JSON.stringify(dr);
+    if (key === dropsKey) return;
+    dropsKey = key;
+    $('dropstitle').textContent = dr.boss ? 'Boss beaten! Pick your rewards' : 'Shift cleared! Pick a drop';
+    $('dropshint').textContent = dr.boss ? 'Rare drops for everyone, and one for the team.'
+      : `You finished with ${Math.round(dr.chance * 100)}% of the clock left: that's the chance of an uncommon offer.`;
+    const mine = dr.picked[myRole];
+    const pl = $('dropspersonal'); pl.innerHTML = '';
+    for (const id of dr.personal[myRole] || []) {
+      pl.append(card(id, { cls: mine === id ? 'picked' : null, disabled: !!mine, onClick: () => socket.emit('pick', { kind: 'personal', id }) }));
+    }
+    const tl = $('dropsteam'); tl.innerHTML = '';
+    $('dropsteamtitle').hidden = !dr.team;
+    $('dropsteamtitle').textContent = s.mode === 'solo' ? 'Team drop' : 'Team drop (you both vote; a split vote is a coin toss)';
+    for (const id of dr.team || []) {
+      const mineVote = dr.votes[myRole] === id;
+      tl.append(card(id, { cls: dr.teamPick === id ? 'picked' : mineVote ? 'voted' : null, disabled: !!dr.votes[myRole] || !!dr.teamPick, onClick: () => socket.emit('pick', { kind: 'team', id }) }));
+    }
+    const waiting = (mine && (!dr.team || dr.votes[myRole])) ? 'Waiting for your partner…' : '';
+    $('dropswait').textContent = waiting;
+  }
+
+  // ---- Items bar: your drops (and the team's); tap an active to equip it ----
+  let itemsKey = null;
+  const myActives = (s) => {
+    const it = s.items; if (!it || !myRole) return [];
+    return [...(it.personal[myRole] || []), ...it.team].filter((i) => BBDrops.BY_ID[i.id].kind === 'active');
+  };
+  function renderItems(s) {
+    const it = s.items;
+    if (!it || !myRole) return;
+    const wt = Math.floor(worldTime(performance.now()));
+    const key = JSON.stringify([it, wt]);
+    if (key === itemsKey) return;
+    itemsKey = key;
+    const bar = $('items'); bar.innerHTML = '';
+    const counts = new Map();
+    const list = [...(it.personal[myRole] || []), ...it.team];
+    for (const i of list) {
+      const d = BBDrops.BY_ID[i.id];
+      if (d.kind !== 'active' && d.repeat) { if (counts.has(i.id)) { counts.get(i.id).n++; counts.get(i.id).el.lastChild.textContent = `×${counts.get(i.id).n}`; continue; } }
+      const c = document.createElement('span');
+      c.className = 'chip';
+      c.title = `${d.name}: ${d.desc}`;
+      c.textContent = d.icon;
+      const sub = document.createElement('small'); c.append(sub);
+      if (d.kind === 'active') {
+        c.classList.add('active');
+        if (it.equip[myRole] === i.uid) c.classList.add('on');
+        const left = i.coolUntil - worldTime(performance.now());
+        if (!i.ready) { c.classList.add('spent'); sub.textContent = '✓'; } else if (left > 0) { c.classList.add('spent'); sub.textContent = Math.ceil(left); }
+        c.addEventListener('pointerdown', (e) => { e.stopPropagation(); socket.emit('equip', i.uid); });
+      }
+      if (d.repeat && d.kind !== 'active') counts.set(i.id, { n: 1, el: c });
+      bar.append(c);
+    }
+  }
+  // Z / C: equip the previous / next active.
+  addEventListener('keydown', (e) => {
+    if (e.repeat || !target || (e.code !== 'KeyZ' && e.code !== 'KeyC')) return;
+    const list = myActives(target);
+    if (!list.length) return;
+    const i = Math.max(0, list.findIndex((x) => x.uid === target.items.equip[myRole]));
+    socket.emit('equip', list[(i + (e.code === 'KeyC' ? 1 : list.length - 1)) % list.length].uid);
+  });
+
   const fmt = (sec) => { sec = Math.max(0, Math.ceil(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
 
   // ---- Drawing ----
@@ -456,10 +563,16 @@
     ctx.setTransform(camT.z * scr.dpr, 0, 0, camT.z * scr.dpr, camT.tx * scr.dpr, camT.ty * scr.dpr);
     ctx.drawImage(staticLayer, 0, 0, VW, VH);
     const wt = worldTime(now);
-    drawBeltMotion(wt, s.speed);
+    drawBeltMotion(wt - (s.pauses || []).reduce((a, [x, y]) => a + Math.max(0, Math.min(y, wt) - x), 0), s.speed);
     const world = predicting() ? localWorld : s; // what you predict, or the server's when watching
-    const bagsNow = world.bags.map((b) => ({ id: b.id, key: b.key, ...BBBelt.bagAt(lvl, b, wt, s.speed) }));
-    for (const b of bagsNow) drawBag(b.key, b.x, b.y, 0.6 * T);
+    const bagsNow = world.bags.map((b) => ({ id: b.id, key: b.key, ...BBBelt.bagAt(lvl, b, wt, s.speed, s.pauses) }));
+    // Eagle Eye: bags a front passenger is waiting for glow
+    const eagle = s.items && myRole && (s.items.personal[myRole] || []).some((i) => i.id === 'eagle');
+    const wanted = eagle ? new Set(world.lanes.flatMap((l) => (l.front ? l.front.wants.map((w) => w.key) : []))) : null;
+    for (const b of bagsNow) {
+      if (wanted && wanted.has(b.key)) { ctx.fillStyle = `rgba(255, 230, 90, ${0.35 + 0.2 * Math.sin(now / 150)})`; ctx.beginPath(); ctx.arc(b.x, b.y, 0.5 * T, 0, 7); ctx.fill(); }
+      drawBag(b.key, b.x, b.y, 0.6 * T);
+    }
     drawBridges();
     for (const b of bagsNow) if (b.bridge) { ctx.globalAlpha = 0.35; drawBag(b.key, b.x, b.y, 0.6 * T); ctx.globalAlpha = 1; }
     drawBays(world.bays, wt, s.delay);
@@ -472,8 +585,10 @@
     $('clock').textContent = `⏱ ${fmt(s.clock - wt)}`;
     if (predicting()) {
       const t = BBSim.interactTarget(localWorld, me, { solo: mode === 'solo', bags: bagsNow, fronts: BBActions.fronts(localWorld) });
-      $('actlabel').textContent = t ? ACT_LABEL[t.kind] : '✋';
-      $('act').classList.toggle('idle', !t);
+      const act = !t && !me.trolleys.length && localWorld.active;
+      const ready = act && BBActions.ready({ wt }, localWorld.active);
+      $('actlabel').textContent = t ? ACT_LABEL[t.kind] : act ? `${BBDrops.BY_ID[act.id].icon} ${BBDrops.BY_ID[act.id].name}` : '✋';
+      $('act').classList.toggle('idle', !t && !ready);
     }
     let msg = null;
     if (s.mode === 'coop' && s.present && s.present.length < 2 && s.phase === 'playing') msg = `Waiting for your partner: share code <b>${code}</b>`;

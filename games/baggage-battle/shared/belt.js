@@ -73,15 +73,21 @@
     const a = lvl.path[i], b = lvl.path[(i + 1) % lvl.path.length];
     return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, bridge: k < 0.5 ? a.bridge : b.bridge };
   }
-  // speed: tiles per second; t: world seconds.
-  const bagD = (bag, t, speed) => bag.d0 + speed * TILE * (t - bag.t0);
-  const bagAt = (lvl, bag, t, speed) => pointAt(lvl, bagD(bag, t, speed));
+  // speed: tiles per second; t: world seconds; pauses: [[from, to]] world times when the
+  // belt was stopped (Belt Brake), so a bag's position is still exact.
+  function running(t0, t, pauses) {
+    let run = t - t0;
+    for (const [a, b] of pauses || []) run -= Math.max(0, Math.min(b, t) - Math.max(a, t0));
+    return run;
+  }
+  const bagD = (bag, t, speed, pauses) => bag.d0 + speed * TILE * running(bag.t0, t, pauses);
+  const bagAt = (lvl, bag, t, speed, pauses) => pointAt(lvl, bagD(bag, t, speed, pauses));
   // How far (px) a bag has travelled since it went on the belt.
-  const travelled = (bag, t, speed) => speed * TILE * (t - bag.t0);
+  const travelled = (bag, t, speed, pauses) => speed * TILE * running(bag.t0, t, pauses);
   // Is anything within `gap` px of distance d along the loop?
-  function clearAt(lvl, bags, d, t, speed, gap = TILE) {
+  function clearAt(lvl, bags, d, t, speed, gap = TILE, pauses) {
     return !bags.some((b) => {
-      const dd = Math.abs(mod(bagD(b, t, speed) - d + lvl.len / 2, lvl.len) - lvl.len / 2);
+      const dd = Math.abs(mod(bagD(b, t, speed, pauses) - d + lvl.len / 2, lvl.len) - lvl.len / 2);
       return dd < gap;
     });
   }
@@ -95,5 +101,5 @@
     return best;
   }
 
-  return { TILE, W, H, ARROW, parse, solidTile, pointAt, bagD, bagAt, travelled, clearAt, nearestD, mod };
+  return { TILE, W, H, ARROW, running, parse, solidTile, pointAt, bagD, bagAt, travelled, clearAt, nearestD, mod };
 });

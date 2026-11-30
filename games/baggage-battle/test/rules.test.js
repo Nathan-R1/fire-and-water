@@ -212,6 +212,8 @@ test('patience: a passenger who waits too long storms off and costs a heart; the
   tick(r, 1);
   assert.equal(r.phase, 'cleared');
   tick(r, g.TICKS.clearedPause + 1);
+  assert.equal(r.phase, 'drops', 'the drop screen');
+  g.pick(r, 'p1', { kind: 'personal', id: r.drops.personal.p1[0] });
   assert.equal(r.stage, 1);
   assert.equal(r.phase, 'playing');
 });

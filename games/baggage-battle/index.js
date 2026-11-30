@@ -62,6 +62,16 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
 
     socket.on('p', (cb) => { if (typeof cb === 'function') cb(); });
 
+    // Drop screen picks, and which active item to have equipped.
+    socket.on('pick', safe((msg) => { if (room && role) game.pick(room.state, role, msg); }));
+    socket.on('equip', safe((uid) => { if (room && role) game.equip(room.state, role, uid); }));
+
+    // Dev only: give yourself (or the team) any drop.
+    socket.on('dev-give', safe((id) => {
+      if (!dev || !room || !role) return;
+      game.grant(room.state, String(id), role);
+    }));
+
     // Dev only: debug mode, 100 extra hearts for the team.
     socket.on('dev-hp', safe(() => {
       if (!dev || !room || !role) return;

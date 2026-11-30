@@ -3,7 +3,9 @@
 // exactly these functions with the same inputs.
 //
 // A porter: { x, y (centre, px), vx, vy, face (1 up, 2 down, 3 left, 4 right),
-//             trolleys: [{ id, bags: [look keys] }], speedMul, footMul, cap, reach }
+//             trolleys: [{ id, bags: [look keys] }],
+//             speedMul, footMul, cap, reach, handReach, accelMul, twin (from drops),
+//             dashT, sprintT (seconds left of a Dash or Sprint) }
 // 0 trolleys: on foot. 1: pushing one. 2: pushing a pair side by side (solo only).
 //
 // A world: { lvl (BBBelt.parse), parked: [{ id, x, y, bags }], bays: [{ tx, ty, has }] }.
@@ -26,9 +28,11 @@
   };
   const CAPACITY = 3; // slots per trolley
   const REACH = 0.9 * T; // how far from the front of your trolley you can load a bag
+  const DASH = { speed: 15 * T, time: 0.2 };
+  const SPRINT = { mul: 1.6, time: 3 };
 
   function createPorter(x, y, face = 2) {
-    return { x, y, vx: 0, vy: 0, face, trolleys: [], speedMul: 1, footMul: 1, cap: CAPACITY, reach: REACH };
+    return { x, y, vx: 0, vy: 0, face, trolleys: [], speedMul: 1, footMul: 1, cap: CAPACITY, reach: REACH, handReach: REACH, accelMul: 1, twin: false, dashT: 0, sprintT: 0 };
   }
 
   // The porter's rect (centre-based) for a facing and trolley count.
@@ -81,15 +85,27 @@
   // One 1/60 s step. input: { d: 0 none | 1 up | 2 down | 3 left | 4 right }.
   function step(world, p, input) {
     const d = input && DIRS[input.d] ? input.d : 0;
+    // a Dash: straight ahead, fast, whatever you press (walls still stop it)
+    if (p.dashT > 0) {
+      p.dashT = Math.max(0, p.dashT - DT);
+      const [fx, fy] = DIRS[p.face];
+      p.vx = fx * DASH.speed; p.vy = fy * DASH.speed;
+      moveAxis(world, p, 'x', p.vx * DT);
+      moveAxis(world, p, 'y', p.vy * DT);
+      if (p.dashT === 0) { p.vx *= 0.2; p.vy *= 0.2; }
+      return;
+    }
     const n = p.trolleys.length;
     const m = n === 0 ? MOVE.foot : n === 1 ? MOVE.one : MOVE.pair;
     // turning: a pair only turns if it fits the new way round
     if (d && d !== p.face && (n < 2 || !blocked(world, rectFor(p, d)))) p.face = d;
     const bags = p.trolleys.reduce((a, t) => a + t.bags.length, 0);
-    const speed = n === 0 ? m.speed * (p.footMul || 1) : Math.max(T, (m.speed - m.perBag * bags) * (p.speedMul || 1));
+    let speed = n === 0 ? m.speed * (p.footMul || 1) : Math.max(T, (m.speed - m.perBag * bags) * (p.speedMul || 1));
+    if (p.sprintT > 0) { speed *= SPRINT.mul; p.sprintT = Math.max(0, p.sprintT - DT); }
+    const accel = m.accel * (n ? p.accelMul || 1 : 1) * (p.sprintT > 0 ? SPRINT.mul : 1);
     const [dx, dy] = d ? DIRS[d] : [0, 0];
-    p.vx = approach(p.vx, dx * speed, m.accel * DT);
-    p.vy = approach(p.vy, dy * speed, m.accel * DT);
+    p.vx = approach(p.vx, dx * speed, accel * DT);
+    p.vy = approach(p.vy, dy * speed, accel * DT);
     moveAxis(world, p, 'x', p.vx * DT);
     moveAxis(world, p, 'y', p.vy * DT);
   }
@@ -125,9 +141,9 @@
       return t ? { kind: 'take', from: t } : null;
     }
     for (const f of opts.fronts || []) {
-      if (dist({ x: (f.tx + 0.5) * T, y: (f.ty + 0.5) * T }) <= 0.9 * T) return { kind: 'handover', lane: f.lane };
+      if (dist({ x: (f.tx + 0.5) * T, y: (f.ty + 0.5) * T }) <= (p.handReach || REACH)) return { kind: 'handover', lane: f.lane };
     }
-    if (opts.solo && n === 1) {
+    if ((opts.solo || p.twin) && n === 1) {
       const t = trolleyInReach();
       if (t) return { kind: 'hook', from: t };
     }
@@ -158,5 +174,5 @@
     return { x: p.x - fx * 0.15 * T, y: p.y - fy * 0.15 * T };
   }
 
-  return { T, DT, DIRS, SIZE, MOVE, CAPACITY, REACH, createPorter, rectFor, parkedRect, bayCentre, overlaps, solidsIn, blocked, step, frontPoint, interactTarget, leaveSpots, afterLeave };
+  return { T, DT, DIRS, SIZE, MOVE, CAPACITY, REACH, DASH, SPRINT, createPorter, rectFor, parkedRect, bayCentre, overlaps, solidsIn, blocked, step, frontPoint, interactTarget, leaveSpots, afterLeave };
 });

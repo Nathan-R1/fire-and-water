@@ -8,14 +8,15 @@ const Belt = require('../shared/belt');
 const Sim = require('../shared/sim');
 const Looks = require('../shared/looks');
 const Actions = require('../shared/actions');
+const Drops = require('../shared/drops');
 const { rng } = require('./rng');
 const Run = require('./run');
 
 const T = Belt.TILE;
 const DT = Sim.DT;
-const PROTOCOL = 1; // bump when the client/server messages change: old clients are told to reload
+const PROTOCOL = 2; // bump when the client/server messages change: old clients are told to reload
 const ROLES = ['p1', 'p2'];
-const TICKS = { clearedPause: 180, failedPause: 150 };
+const TICKS = { clearedPause: 150, failedPause: 150 };
 // Input buffer, as in Fire & Water: one input per client tick, one step per input, in
 // order. A late input makes the porter wait (up to MAX_WAIT ticks), never guess.
 const MAX_WAIT = 30;
@@ -42,6 +43,9 @@ function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 
     players: Object.fromEntries(roles.map((r) => [r, newPlayer()])),
     hearts: Run.HEARTS, maxHearts: Run.HEARTS, stage: 0, result: null,
     simTick: 0, phase: 'playing', phaseTicks: 0, events: [], nextId: 1,
+    // drops: team items, each porter's own, and which active each has equipped
+    items: { team: [], personal: Object.fromEntries(roles.map((r) => [r, []])), equip: Object.fromEntries(roles.map((r) => [r, null])) },
+    drops: null, // the drop screen between shifts (see openDrops)
   };
   loadShift(room);
   return room;
@@ -61,6 +65,11 @@ function loadShift(room) {
     label: Run.LABELS[kind] || `Shift ${room.stage + 1 - (room.stage > 4 ? 1 : 0)}`,
     palette: Looks.palette(dl.looks, room.rand),
     wt: 0, started: false, served: 0,
+    // team passives: Slow Belt, Trolley Wrangler, Free Wi-Fi
+    speed: dl.speed * Math.pow(0.85, teamCount(room, 'slowbelt')),
+    delay: dl.delay * (teamCount(room, 'wrangler') ? 0.5 : 1),
+    patience: dl.patience * (teamCount(room, 'wifi') ? 1.25 : 1),
+    pauses: [], // when Belt Brake stopped the belt: [[from, to]]
     bags: [], chute: [], lastChute: -Infinity, parked: [],
     bays: spread(lvl.bays, dl.bays).map((b) => ({ tx: b.tx, ty: b.ty, has: true, refillAt: null })),
     lanes: spread(lvl.lanes, dl.lanes).map((l, i) => ({ lane: i, tx: l.tx, ty: l.ty, front: null, queue: [] })),
@@ -70,7 +79,11 @@ function loadShift(room) {
   room.roles.forEach((r, i) => {
     const st = lvl.starts[i % lvl.starts.length];
     room.porters[r] = Sim.createPorter((st.tx + 0.5) * T, (st.ty + 0.5) * T, 2);
+    room.porters[r].home = { x: room.porters[r].x, y: room.porters[r].y };
+    applyMods(room, r);
   });
+  // once-per-shift actives recharge with every shift (and every retry)
+  for (const it of allItems(room)) { it.ready = true; it.coolUntil = 0; }
   for (const l of s.lanes) {
     for (let k = 0; k < QUEUE_LEN; k++) l.queue.push(newPassenger(room));
     nextFront(room, l);
@@ -80,6 +93,104 @@ function loadShift(room) {
   const n = Math.min(s.chute.length, Math.floor(lvl.path.length / 3));
   for (let k = 0; k < n; k++) s.bags.push({ id: room.nextId++, key: s.chute.shift(), d0: s.lvl.entry - k * 3 * T, t0: 0 });
   room.events.push({ type: 'shift', stage: room.stage, label: s.label, def });
+}
+
+// ── Drops ──
+
+const allItems = (room) => room.items.team.concat(...Object.values(room.items.personal));
+const teamCount = (room, id) => room.items.team.filter((i) => i.id === id).length;
+const ownedIds = (room, role) => (room.items.personal[role] || []).map((i) => i.id);
+function applyMods(room, role) {
+  const p = room.porters && room.porters[role];
+  if (p) Object.assign(p, Drops.mods(ownedIds(room, role)));
+}
+// The actives a porter can equip: their own, and the team's.
+const activesFor = (room, role) => [...(room.items.personal[role] || []), ...room.items.team].filter((i) => Drops.BY_ID[i.id].kind === 'active');
+const equipped = (room, role) => activesFor(room, role).find((i) => i.uid === room.items.equip[role]) || null;
+
+function grant(room, id, role) {
+  const d = Drops.BY_ID[id];
+  if (!d) return false;
+  if (d.kind === 'instant') {
+    if (id === 'staff') { room.maxHearts++; room.hearts = room.maxHearts; }
+  } else {
+    const it = { uid: room.nextId++, id, ready: true, coolUntil: 0 };
+    if (d.scope === 'team') room.items.team.push(it); else room.items.personal[role].push(it);
+    if (d.kind === 'active') {
+      const who = d.scope === 'team' ? room.roles : [role];
+      for (const r of who) if (!room.items.equip[r]) room.items.equip[r] = it.uid; // nothing equipped: this
+    }
+    for (const r of room.roles) applyMods(room, r);
+  }
+  room.events.push({ type: 'drop', id, role: d.scope === 'team' ? null : role });
+  return true;
+}
+
+function equip(room, role, uid) {
+  if (!activesFor(room, role).some((i) => i.uid === uid)) return false;
+  room.items.equip[role] = uid;
+  return true;
+}
+
+// Draw n different drops of a scope, trying each rarity tier in turn.
+function offer(room, role, scope, n, tiers) {
+  const owned = new Set(scope === 'team' ? room.items.team.map((i) => i.id) : ownedIds(room, role));
+  const ok = (d) => d.scope === scope && (d.repeat || !owned.has(d.id)) && !(d.coop && room.mode === 'solo');
+  const out = [];
+  for (const tier of tiers) {
+    const pool = Drops.LIST.filter((d) => ok(d) && d.rarity === tier && !out.includes(d.id));
+    while (out.length < n && pool.length) out.push(pool.splice(Math.floor(room.rand() * pool.length), 1)[0].id);
+    if (out.length >= n) break;
+  }
+  return out;
+}
+
+// After a cleared shift: each porter picks 1 of 2 personal drops (uncommon ones more
+// likely the more of the clock was left); after a boss they're rare, and the team also
+// picks 1 of 2 team drops (both vote; a split vote is settled at random).
+function openDrops(room) {
+  const s = room.shift;
+  const boss = s.kind !== 'shift';
+  const chance = boss ? 0 : Math.max(0, Math.min(1, (s.dials.clock - s.wt) / s.dials.clock));
+  const personal = {};
+  for (const r of room.roles) personal[r] = offer(room, r, 'personal', 2, boss ? ['rare', 'uncommon', 'common'] : room.rand() < chance ? ['uncommon', 'common'] : ['common', 'uncommon']);
+  room.drops = {
+    boss, chance, personal,
+    picked: Object.fromEntries(room.roles.map((r) => [r, personal[r].length ? null : 'none'])),
+    team: boss ? offer(room, null, 'team', 2, ['rare']) : null,
+    votes: {}, teamPick: null,
+  };
+  if (room.drops.team && !room.drops.team.length) room.drops.team = null;
+  room.phase = 'drops';
+  room.events.push({ type: 'drops' });
+}
+
+// A pick on the drop screen: { kind: 'personal' | 'team', id }.
+function pick(room, role, msg) {
+  const dr = room.drops;
+  if (room.phase !== 'drops' || !dr || !room.roles.includes(role) || !msg) return false;
+  if (msg.kind === 'personal') {
+    if (dr.picked[role] || !dr.personal[role].includes(msg.id)) return false;
+    dr.picked[role] = msg.id;
+    grant(room, msg.id, role);
+  } else if (msg.kind === 'team') {
+    if (!dr.team || dr.teamPick || !dr.team.includes(msg.id)) return false;
+    dr.votes[role] = msg.id;
+    const votes = room.roles.map((r) => dr.votes[r]);
+    if (votes.every(Boolean)) {
+      const split = new Set(votes).size > 1;
+      dr.teamPick = split ? votes[Math.floor(room.rand() * votes.length)] : votes[0];
+      if (split) room.events.push({ type: 'vote-split', id: dr.teamPick });
+      grant(room, dr.teamPick, null);
+    }
+  } else return false;
+  if (room.roles.every((r) => dr.picked[r]) && (!dr.team || dr.teamPick)) {
+    room.drops = null;
+    room.stage++;
+    room.phase = 'playing';
+    loadShift(room);
+  }
+  return true;
 }
 
 function newPassenger(room) {
@@ -97,7 +208,7 @@ function nextFront(room, lane) {
     const key = s.palette[Math.floor(room.rand() * s.palette.length)];
     counts.set(key, (counts.get(key) || 0) + 1);
   }
-  lane.front = { ...p, wants: [...counts].map(([key, n]) => ({ key, n })), patience: s.dials.patience, deadline: s.wt + s.dials.patience };
+  lane.front = { ...p, wants: [...counts].map(([key, n]) => ({ key, n })), patience: s.patience, deadline: s.wt + s.patience };
 }
 
 // Every bag a front passenger is waiting for is on the belt, in the chute, or on a
@@ -183,7 +294,7 @@ const world = (room) => ({ lvl: room.shift.lvl, parked: room.shift.parked, bays:
 const wtSec = (room) => room.shift.wt;
 function bagsNow(room) {
   const s = room.shift;
-  return s.bags.map((b) => ({ id: b.id, ...Belt.bagAt(s.lvl, b, s.wt, s.dials.speed) }));
+  return s.bags.map((b) => ({ id: b.id, ...Belt.bagAt(s.lvl, b, s.wt, s.speed, s.pauses) }));
 }
 const fronts = (room) => room.shift.lanes.filter((l) => l.front).map((l) => ({ lane: l.lane, tx: l.tx, ty: l.ty }));
 
@@ -193,8 +304,11 @@ function interact(room, role) {
   const s = room.shift;
   const w = {
     lvl: s.lvl, parked: s.parked, bays: s.bays, bags: s.bags, lanes: s.lanes,
-    speed: s.dials.speed, delay: s.dials.delay, wt: s.wt, started: s.started, solo: room.mode === 'solo',
+    speed: s.speed, pauses: s.pauses, delay: s.delay, wt: s.wt, started: s.started, solo: room.mode === 'solo',
     others: room.roles.filter((r) => r !== role).map((r) => Sim.rectFor(room.porters[r])),
+    partner: room.roles.filter((r) => r !== role).map((r) => ({ x: room.porters[r].x, y: room.porters[r].y }))[0] || null,
+    home: room.porters[role].home, coolMul: room.porters[role].coolMul,
+    active: equipped(room, role),
     newId: () => room.nextId++,
   };
   const ev = Actions.interact(w, room.porters[role]);
@@ -229,16 +343,16 @@ function separate(room) {
 function stepShift(room) {
   const s = room.shift;
   s.wt += DT;
-  const speed = s.dials.speed;
+  const speed = s.speed;
   // lost bags
-  const lost = s.bags.filter((b) => Belt.travelled(b, s.wt, speed) >= LOST_LAPS * s.lvl.len);
+  const lost = s.bags.filter((b) => Belt.travelled(b, s.wt, speed, s.pauses) >= LOST_LAPS * s.lvl.len);
   if (lost.length) {
     s.bags = s.bags.filter((b) => !lost.includes(b));
     room.events.push({ type: 'lost', n: lost.length });
   }
   topUp(room);
   // the chute
-  if (s.chute.length && s.wt - s.lastChute >= CHUTE_GAP_S && Belt.clearAt(s.lvl, s.bags, s.lvl.entry, s.wt, speed, 1.1 * T)) {
+  if (s.chute.length && s.wt - s.lastChute >= CHUTE_GAP_S && Belt.clearAt(s.lvl, s.bags, s.lvl.entry, s.wt, speed, 1.1 * T, s.pauses)) {
     s.bags.push({ id: room.nextId++, key: s.chute.shift(), d0: s.lvl.entry, t0: s.wt });
     s.lastChute = s.wt;
   }
@@ -251,7 +365,11 @@ function stepShift(room) {
   }
   // empty trolleys left alone are wheeled away
   s.parked = s.parked.filter((t) => t.bags.length || t.emptySince === null || s.wt - t.emptySince < EMPTY_TROLLEY_S);
-  // patience
+  // patience (Charm: a front passenger near a charming porter loses it half as fast)
+  const charmers = room.roles.filter((r) => ownedIds(room, r).includes('charm')).map((r) => room.porters[r]);
+  for (const l of s.lanes) {
+    if (l.front && charmers.some((p) => Math.hypot(p.x - (l.tx + 0.5) * T, p.y - (l.ty + 0.5) * T) <= 2 * T)) l.front.deadline += DT / 2;
+  }
   for (const l of s.lanes) {
     if (l.front && s.wt >= l.front.deadline) {
       room.events.push({ type: 'stormoff', lane: l.lane });
@@ -262,6 +380,7 @@ function stepShift(room) {
   if (s.served >= s.dials.quota) {
     room.phase = 'cleared'; room.phaseTicks = 0;
     room.events.push({ type: 'cleared', stage: room.stage });
+    if (teamCount(room, 'breath') && room.hearts < room.maxHearts) { room.hearts++; room.events.push({ type: 'heart', hearts: room.hearts }); }
     return;
   }
   if (s.wt >= s.dials.clock) {
@@ -286,15 +405,22 @@ function step(room) {
   if (room.phase !== 'playing') {
     discardInputs(room);
     if (room.phase === 'over') return;
+    if (room.phase === 'drops') {
+      // someone who's left can't hold the others up: they get their first option
+      for (const r of room.roles) {
+        if (room.players[r].socketId || !room.drops) continue;
+        if (!room.drops.picked[r]) pick(room, r, { kind: 'personal', id: room.drops.personal[r][0] });
+        if (room.drops && room.drops.team && !room.drops.teamPick && !room.drops.votes[r]) pick(room, r, { kind: 'team', id: room.drops.team[0] });
+      }
+      return;
+    }
     if (room.phase === 'cleared' && ++room.phaseTicks >= TICKS.clearedPause) {
-      room.stage++;
-      if (room.stage >= Run.STAGES.length) {
+      if (room.stage >= Run.STAGES.length - 1) {
         room.phase = 'over'; room.result = 'victory';
         room.events.push({ type: 'run-over', result: 'victory' });
         return;
       }
-      room.phase = 'playing';
-      loadShift(room);
+      openDrops(room);
     } else if (room.phase === 'failed' && ++room.phaseTicks >= TICKS.failedPause) {
       room.phase = 'playing';
       loadShift(room); // try the shift again (a new layout roll)
@@ -326,13 +452,21 @@ function snapshot(room) {
   const s = room.shift;
   const porter = (r) => {
     const p = room.porters[r];
-    return { x: p.x, y: p.y, vx: p.vx, vy: p.vy, face: p.face, trolleys: p.trolleys.map((t) => ({ id: t.id, bags: t.bags.slice() })), ack: room.players[r].ack };
+    const out = { x: p.x, y: p.y, face: p.face, trolleys: p.trolleys.map((t) => ({ id: t.id, bags: t.bags.slice() })), ack: room.players[r].ack, home: p.home, coolMul: p.coolMul };
+    for (const k of Actions.PORTER_FIELDS) out[k] = p[k];
+    return out;
   };
   return {
     st: room.simTick, wt: s.wt, started: s.started, present: room.roles.filter((r) => room.players[r].socketId), phase: room.phase, result: room.result, mode: room.mode,
     stage: room.stage, stages: Run.STAGES.length, kind: s.kind, label: s.label, layout: s.def.id,
     hearts: room.hearts, maxHearts: room.maxHearts, served: s.served, quota: s.dials.quota, clock: s.dials.clock,
-    speed: s.dials.speed, delay: s.dials.delay,
+    speed: s.speed, delay: s.delay, pauses: s.pauses.map((x) => x.slice()),
+    items: {
+      team: room.items.team.map((i) => ({ ...i })),
+      personal: Object.fromEntries(room.roles.map((r) => [r, room.items.personal[r].map((i) => ({ ...i }))])),
+      equip: { ...room.items.equip },
+    },
+    drops: room.drops && JSON.parse(JSON.stringify(room.drops)),
     porters: Object.fromEntries(room.roles.map((r) => [r, porter(r)])),
     parked: s.parked.map((t) => ({ id: t.id, x: t.x, y: t.y, bags: t.bags.slice() })),
     bays: s.bays.map((b) => ({ tx: b.tx, ty: b.ty, has: b.has, refillAt: b.refillAt })),
@@ -343,5 +477,5 @@ function snapshot(room) {
 
 module.exports = {
   PROTOCOL, ROLES, TICKS, MAX_WAIT, LAYOUTS, createRoom, loadShift, join, leave, isEmpty, queueInput, step, snapshot, takeEvents,
-  interact, topUp, world, bagsNow, fronts,
+  interact, topUp, world, bagsNow, fronts, grant, equip, pick, openDrops, offer, applyMods,
 };

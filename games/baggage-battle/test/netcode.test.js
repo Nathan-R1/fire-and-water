@@ -80,7 +80,7 @@ for (const seed of [6, 7, 8]) {
   test(`interacts are predicted exactly: take, leave, retake (seed ${seed})`, () => {
     const Actions = require('../shared/actions');
     const r = setup(seed);
-    r.shift.dials.delay = 1e6; // no refills mid-test: the client couldn't know when they land
+    r.shift.delay = 1e6; // no refills mid-test: the client couldn't know when they land
     const lvl = r.shift.lvl;
     const rand = rng(seed * 31);
     const state = (p, w) => JSON.stringify({ x: p.x, y: p.y, t: p.trolleys.map((t) => t.bags.length), parked: w.parked.map((t) => [t.x, t.y]), bays: w.bays.map((b) => b.has) });

@@ -4,25 +4,68 @@
 // press it. If the server decides differently (your partner took that trolley first),
 // the next snapshot's replay simply comes out different and the picture corrects.
 //
-// A world here: { lvl, parked, bays, bags, lanes, speed, delay, wt, started, solo,
-//                 others: [rects of other porters], newId() }
+// A world here: { lvl, parked, bays, bags, lanes, speed, pauses, delay, wt, started, solo,
+//                 others: [rects of other porters], partner: {x, y} | null,
+//                 home: {x, y} (where this porter starts), coolMul,
+//                 active: the porter's equipped active item { uid, id, ready, coolUntil } | null,
+//                 newId() }
 // interact() mutates it and the porter, and returns what happened (or null):
 //   { type: 'take' | 'hook' | 'load' | 'putback' | 'leave' | 'cant-leave' | 'refused' }
+//   { type: 'active', id }          an active drop fired: you were on foot with nothing to
+//                                    interact with
 //   { type: 'served', lane, give }   the caller moves the queue on (the next passenger's
 //                                    order is random, so only the server knows it)
 
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./belt'), require('./sim'), require('./looks'));
-  else root.BBActions = factory(root.BBBelt, root.BBSim, root.BBLooks);
-})(typeof self !== 'undefined' ? self : this, function (Belt, Sim, Looks) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./belt'), require('./sim'), require('./looks'), require('./drops'));
+  else root.BBActions = factory(root.BBBelt, root.BBSim, root.BBLooks, root.BBDrops);
+})(typeof self !== 'undefined' ? self : this, function (Belt, Sim, Looks, Drops) {
   const T = Belt.TILE;
 
-  const bagsAt = (w) => w.bags.map((b) => ({ id: b.id, ...Belt.bagAt(w.lvl, b, w.wt, w.speed) }));
+  const bagsAt = (w) => w.bags.map((b) => ({ id: b.id, ...Belt.bagAt(w.lvl, b, w.wt, w.speed, w.pauses) }));
+
+  const ready = (w, it) => it && it.ready && !(it.coolUntil > w.wt);
+  // Fire the porter's equipped active, if it's ready. Returns what happened, or null.
+  function useActive(w, p) {
+    const it = w.active;
+    const d = it && Drops.BY_ID[it.id];
+    if (!d || !ready(w, it)) return null;
+    const [fx, fy] = Sim.DIRS[p.face];
+    const free = (x, y) => !Sim.blocked(w, Sim.rectFor(p, p.face, p.trolleys.length, x, y));
+    switch (it.id) {
+      case 'recall':
+        if (!w.home || !free(w.home.x, w.home.y)) return null;
+        p.x = w.home.x; p.y = w.home.y; p.vx = p.vy = 0;
+        break;
+      case 'beacon': {
+        if (!w.partner) return null;
+        const spot = [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].map(([ox, oy]) => [w.partner.x + ox * T, w.partner.y + oy * T]).find(([x, y]) => free(x, y));
+        if (!spot) return null;
+        p.x = spot[0]; p.y = spot[1]; p.vx = p.vy = 0;
+        break;
+      }
+      case 'dash': p.dashT = Sim.DASH.time; break;
+      case 'sprint': p.sprintT = Sim.SPRINT.time; break;
+      case 'call': {
+        const spot = { x: p.x + fx * 0.75 * T, y: p.y + fy * 0.75 * T };
+        const r = Sim.parkedRect(spot);
+        if (Sim.blocked(w, r) || Sim.overlaps(r, Sim.rectFor(p)) || (w.others || []).some((o) => Sim.overlaps(o, r))) return null;
+        w.parked.push({ id: w.newId(), x: spot.x, y: spot.y, bags: [], emptySince: w.wt });
+        break;
+      }
+      case 'brake': w.pauses.push([w.wt, w.wt + 5]); break;
+      case 'coffee': for (const l of w.lanes) if (l.front) l.front.deadline = w.wt + l.front.patience; break;
+      default: return null;
+    }
+    if (d.uses === 'shift') it.ready = false;
+    else it.coolUntil = w.wt + d.cooldown * (w.coolMul || 1);
+    return { type: 'active', id: it.id };
+  }
   const fronts = (w) => w.lanes.filter((l) => l.front).map((l) => ({ lane: l.lane, tx: l.tx, ty: l.ty }));
 
   function interact(w, p) {
     const t = Sim.interactTarget(w, p, { solo: w.solo, bags: bagsAt(w), fronts: fronts(w) });
-    if (!t) return null;
+    if (!t) return p.trolleys.length ? null : useActive(w, p); // nothing else to do: your active
     const takeFrom = (from) => {
       if (from.kind === 'bay') {
         const b = w.bays[from.bay];
@@ -73,7 +116,7 @@
         return { type: 'load' };
       }
       case 'putback': {
-        if (!Belt.clearAt(w.lvl, w.bags, t.d, w.wt, w.speed, 0.8 * T)) return null;
+        if (!Belt.clearAt(w.lvl, w.bags, t.d, w.wt, w.speed, 0.8 * T, w.pauses)) return null;
         const tr = [...p.trolleys].reverse().find((x) => x.bags.length);
         w.bags.push({ id: w.newId(), key: tr.bags.pop(), d0: t.d, t0: w.wt });
         return { type: 'putback' };
@@ -105,13 +148,20 @@
   function fromSnapshot(snap, lvl, role) {
     const srv = snap.porters[role];
     const me = Sim.createPorter(srv.x, srv.y, srv.face);
-    Object.assign(me, { vx: srv.vx, vy: srv.vy, trolleys: copy(srv.trolleys) });
+    for (const k of PORTER_FIELDS) if (srv[k] !== undefined) me[k] = srv[k];
+    me.trolleys = copy(srv.trolleys);
     let tmp = 0;
+    const others = Object.keys(snap.porters).filter((r) => r !== role);
+    const items = snap.items || { team: [], personal: {}, equip: {} };
+    const equipped = [...(items.personal[role] || []), ...items.team].find((i) => i.uid === items.equip[role]);
     const world = {
       lvl, parked: copy(snap.parked), bays: copy(snap.bays), bags: copy(snap.bags), lanes: copy(snap.lanes),
-      speed: snap.speed, delay: snap.delay, wt: snap.wt, started: snap.started, solo: snap.mode === 'solo',
-      served: snap.served,
-      others: Object.keys(snap.porters).filter((r) => r !== role).map((r) => Sim.rectFor({ ...snap.porters[r], trolleys: snap.porters[r].trolleys })),
+      speed: snap.speed, pauses: copy(snap.pauses || []), delay: snap.delay, wt: snap.wt, started: snap.started,
+      solo: snap.mode === 'solo', served: snap.served,
+      others: others.map((r) => Sim.rectFor({ ...snap.porters[r], trolleys: snap.porters[r].trolleys })),
+      partner: others.length ? { x: snap.porters[others[0]].x, y: snap.porters[others[0]].y } : null,
+      home: srv.home || null, coolMul: srv.coolMul || 1,
+      active: equipped ? copy(equipped) : null,
       newId: () => --tmp,
     };
     return { world, me };
@@ -132,5 +182,8 @@
     return ev;
   }
 
-  return { interact, fromSnapshot, apply, bagsAt, fronts };
+  // Porter fields a snapshot carries for prediction (movement, reach, drops' effects).
+  const PORTER_FIELDS = ['vx', 'vy', 'speedMul', 'footMul', 'cap', 'reach', 'handReach', 'accelMul', 'twin', 'dashT', 'sprintT'];
+
+  return { interact, useActive, ready, fromSnapshot, apply, bagsAt, fronts, PORTER_FIELDS };
 });

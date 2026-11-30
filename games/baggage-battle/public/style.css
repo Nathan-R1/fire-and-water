@@ -33,3 +33,31 @@ html, body { margin: 0; height: 100%; background: #1b2430; color: #eee; font-fam
   #pad { opacity: 0.5; width: 120px; height: 120px; }
   #act { width: 92px; height: 92px; font-size: 14px; opacity: 0.8; }
 }
+
+/* drop screen */
+#drops { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: rgba(10, 14, 20, 0.88); padding: 12px; overflow-y: auto; z-index: 3; }
+#drops[hidden], #give[hidden] { display: none; }
+#drops h2 { margin: 0; } #drops h3 { margin: 6px 0 0; font-size: 16px; opacity: 0.85; } #drops h3[hidden] { display: none; }
+.hint { margin: 0; opacity: 0.7; font-size: 14px; text-align: center; }
+.cards { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.card { width: 210px; background: #222c3a; border: 2px solid #3a4656; border-radius: 12px; padding: 10px 12px; text-align: left; color: #eee; font: inherit; cursor: pointer; }
+.card:hover { border-color: #6b7a90; }
+.card.picked { border-color: #30a46c; background: #1f3a2d; }
+.card.voted { border-color: #3e7bfa; }
+.card:disabled { cursor: default; opacity: 0.55; } .card.picked:disabled { opacity: 1; }
+.card .top { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.card .icon { font-size: 26px; }
+.card .rar { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; margin: 4px 0; }
+.rar.common { color: #aab4c0; } .rar.uncommon { color: #4cc38a; } .rar.rare { color: #b48cff; }
+.card .desc { font-size: 13px; opacity: 0.85; line-height: 1.35; }
+/* items bar, above the interact button */
+#items { position: fixed; right: 18px; bottom: 156px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 50vw; z-index: 4; }
+#items .chip { min-width: 38px; height: 38px; padding: 0 6px; border-radius: 10px; border: 2px solid transparent; background: rgba(18, 25, 34, 0.85); color: #eee; font: 600 13px system-ui; display: flex; align-items: center; justify-content: center; gap: 3px; }
+#items .chip.active { cursor: pointer; } #items .chip.on { border-color: #f5c518; }
+#items .chip.spent { opacity: 0.45; }
+@media (hover: hover) and (pointer: fine) { #items { bottom: 128px; } }
+/* debug give */
+#give { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 14, 20, 0.7); z-index: 6; }
+.givebox { background: #121922; border-radius: 12px; padding: 12px; max-height: 85%; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-width: 260px; }
+#givelist { display: flex; flex-direction: column; gap: 4px; }
+.givebox button { background: #2a3442; color: #eee; border: 0; border-radius: 8px; padding: 8px 10px; font: inherit; text-align: left; cursor: pointer; }
