@@ -108,10 +108,10 @@ A meld's value is the **sum of its chips**, multiplied:
 
 | Ante | Small | Big | Boss |
 |---|---|---|---|
-| 1 | **200** | 300 | 400 |
-| 2 | 500 | 700 | 900 |
-| 3 | 1100 | 1400 | 1700 |
-| 4 | 2000 | 2500 | 3000 (final boss) |
+| 1 | **300** | 450 | 600 |
+| 2 | 750 | 1050 | 1350 |
+| 3 | 1650 | 2100 | 2550 |
+| 4 | 3000 | 3750 | 4500 (final boss) |
 
 These are placeholders to tune by playing. The draw budget also tightens with the antes
 (12 → 8).
@@ -279,5 +279,5 @@ lessons apply.
 
 ## 10. Open questions
 
-1. **Targets**: the targets in §4 (200 for the first combat, doubling the first draft) are
+1. **Targets**: the targets in §4 (300 for the first combat: the 200 draft scaled ×1.5) are
    placeholders to tune once it's playable.

@@ -73,7 +73,7 @@
 
   // 4 antes × (Small, Big, Boss): target scores and draws per combat.
   const BLINDS = ['Small', 'Big', 'Boss'];
-  const TARGETS = [[200, 300, 400], [500, 700, 900], [1100, 1400, 1700], [2000, 2500, 3000]];
+  const TARGETS = [[300, 450, 600], [750, 1050, 1350], [1650, 2100, 2550], [3000, 3750, 4500]];
   const DRAWS = [12, 11, 10, 8];
   const REWARD = [3, 4, 5];
 

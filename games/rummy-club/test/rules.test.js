@@ -95,7 +95,7 @@ test('a combat: 14 chips each from one shared bag; you see your hand, not your p
   assert.equal(s1.combat.partner.hand, null, 'hidden');
   assert.equal(s1.combat.pileCount, 106 - 28);
   assert.ok(!JSON.stringify(s1).includes('"pile"'), 'the bag\'s order is never sent');
-  assert.equal(s1.combat.target, 200);
+  assert.equal(s1.combat.target, 300);
   g.showHand(r, 'p2');
   assert.equal(g.snapshot(r, 'p1').combat.partner.hand.length, g.HAND, 'shown');
 });
@@ -108,21 +108,21 @@ test('End turn scores the board and passes the turn', () => {
   assert.ok(g.endTurn(r, 'p1', [set.map((k) => k.id)]));
   assert.equal(r.combat.score, 92, '84 × 1.1 momentum');
   assert.equal(r.combat.turn, 'p2');
-  assert.equal(r.phase, 'combat', '92 < 200');
+  assert.equal(r.phase, 'combat', '92 < 300');
   assert.ok(g.takeEvents(r).some((e) => e.type === 'scored' && e.gained === 92 && e.momentum === 1.1));
 });
 
 test('reaching the target at End turn wins, pays coins and opens the shop', () => {
   const r = room();
   const run = [ch(10, 'r'), ch(11, 'r'), ch(12, 'r')];
-  const set = [ch(9, 'r'), ch(9, 'b'), ch(9, 'y')];
+  const set = [ch(9, 'r'), ch(9, 'b'), ch(9, 'y'), ch(9, 'k')];
   giveHand(r, 'p1', [...run, ch(2, 'b')]);
   giveHand(r, 'p2', [...set, ch(3, 'y')]);
   g.endTurn(r, 'p1', [run.map((k) => k.id)]);
   assert.equal(r.combat.score, 109, '99 × 1.1');
-  assert.equal(r.phase, 'combat', '109 < 200');
+  assert.equal(r.phase, 'combat', '109 < 300');
   g.endTurn(r, 'p2', [run.map((k) => k.id), set.map((k) => k.id)]);
-  assert.equal(r.phase, 'shop', '(99 + 108) × 1.2 = 248 ≥ 200');
+  assert.equal(r.phase, 'shop', '(99 + 216) × 1.2 = 378 ≥ 300');
   assert.equal(r.coins, Cat.REWARD[0] + Cat.DRAWS[0], 'base + unused draws');
 });
 
@@ -213,7 +213,7 @@ test('the next combat starts when everyone is ready; 12 combats in all, then vic
     assert.equal(r.phase, 'combat');
   }
   assert.deepEqual([r.ante, r.blind], [3, 2]);
-  assert.equal(r.combat.target, 3000);
+  assert.equal(r.combat.target, 4500);
   g.winCombat(r);
   assert.equal(r.phase, 'over');
   assert.equal(r.result, 'victory');
