@@ -70,3 +70,12 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
   #score { font-size: 24px; }
   #hud { gap: 8px; }
 }
+
+/* holding a meld to pick it up: a bar fills over 2 s; then it follows your finger */
+.meld { position: relative; }
+.meld.holding::after { content: ''; position: absolute; left: 6px; bottom: 2px; height: 4px; width: 0; border-radius: 2px; background: #ffd27a; animation: holdfill 2s linear forwards; }
+@keyframes holdfill { to { width: calc(100% - 12px); } }
+.meld.lifted { opacity: 0.3; }
+.meld.ghost { position: fixed; z-index: 40; pointer-events: none; opacity: 0.9; box-shadow: 0 10px 24px rgba(0,0,0,0.5); transform: rotate(-2deg); background: #1d5a43; }
+.meld.drop-before { box-shadow: -6px 0 0 #ffd27a; }
+.meld.drop-after { box-shadow: 6px 0 0 #ffd27a; }

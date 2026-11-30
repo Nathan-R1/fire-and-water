@@ -183,6 +183,75 @@
   // the tap that ends a swipe isn't a tap on a chip
   $('hand').addEventListener('click', (e) => { if (Date.now() - swallowClick < 400) e.stopPropagation(); }, true);
 
+  // ---- Moving a whole meld: hold it 2 s, then drag it to a new place on the board ----
+  // (your turn only; the order goes with your End turn, and your partner sees it in the preview)
+  const HOLD_MS = 2000;
+  let hold = null, drag = null, renderPending = false, dragEndedAt = 0;
+  function startHold(el, index, e) {
+    if (!myTurn() || e.button > 0) return;
+    cancelHold();
+    el.classList.add('holding');
+    hold = { el, index, x: e.clientX, y: e.clientY, timer: setTimeout(() => lift(e.pointerId), HOLD_MS) };
+  }
+  function cancelHold() {
+    if (!hold) return;
+    clearTimeout(hold.timer);
+    hold.el.classList.remove('holding');
+    hold = null;
+  }
+  function lift() {
+    const { el, index, x, y } = hold;
+    hold = null;
+    el.classList.remove('holding');
+    const r = el.getBoundingClientRect();
+    const ghost = el.cloneNode(true);
+    ghost.classList.add('ghost');
+    Object.assign(ghost.style, { width: `${r.width}px`, left: `${r.left}px`, top: `${r.top}px` });
+    document.body.append(ghost);
+    el.classList.add('lifted');
+    drag = { el, index, ghost, dx: x - r.left, dy: y - r.top, to: null };
+    navigator.vibrate?.(30);
+  }
+  // Where would the meld land if dropped at (x, y)? Before or after the meld under the pointer.
+  function dropTarget(x, y) {
+    for (const m of $('board').querySelectorAll('.meld')) {
+      m.classList.remove('drop-before', 'drop-after');
+      const r = m.getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && m !== drag.el) {
+        const after = x > r.left + r.width / 2;
+        m.classList.add(after ? 'drop-after' : 'drop-before');
+        return Number(m.dataset.index) + (after ? 1 : 0);
+      }
+    }
+    return null;
+  }
+  addEventListener('pointermove', (e) => {
+    if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) cancelHold(); // moving: it's a scroll or a tap
+    if (!drag) return;
+    drag.ghost.style.left = `${e.clientX - drag.dx}px`;
+    drag.ghost.style.top = `${e.clientY - drag.dy}px`;
+    drag.to = dropTarget(e.clientX, e.clientY);
+  });
+  const endDrag = (drop) => {
+    cancelHold();
+    if (!drag) return;
+    const { index, ghost, to } = drag;
+    ghost.remove();
+    drag = null;
+    dragEndedAt = Date.now();
+    if (drop && to !== null && to !== index && to !== index + 1) {
+      const [m] = work.board.splice(index, 1);
+      work.board.splice(to > index ? to - 1 : to, 0, m);
+      sendPreview();
+    }
+    renderPending = false;
+    render();
+  };
+  addEventListener('pointerup', () => endDrag(true));
+  addEventListener('pointercancel', () => endDrag(false));
+  // while a meld is lifted, a finger moving mustn't scroll the page
+  document.addEventListener('touchmove', (e) => { if (drag) e.preventDefault(); }, { passive: false });
+
   // ---- Drawing ----
   function chipEl(ch, opts = {}) {
     const d = document.createElement('div');
@@ -204,6 +273,7 @@
 
   function render() {
     if (!S) return;
+    if (drag) { renderPending = true; return; } // don't rebuild the board under a meld being dragged
     // HUD
     const c = S.combat;
     $('blindname').textContent = `Ante ${S.ante + 1}/${S.antes} · ${BLINDS[S.blind]}`;
@@ -249,9 +319,11 @@
       const shown = a.ok ? a.display : list.map((ch) => ({ chip: ch, n: ch.n }));
       for (const d of shown) {
         const id = d.chip.id;
-        m.append(chipEl(d.chip, { as: d.n, sel: selected.has(id), isNew: mine && work.fromHand.has(id), onClick: () => (selected.size && !selected.has(id) ? moveSelected(i) : toggle(id)) }));
+        m.append(chipEl(d.chip, { as: d.n, sel: selected.has(id), isNew: mine && work.fromHand.has(id), onClick: () => { if (Date.now() - dragEndedAt < 300) return; if (selected.size && !selected.has(id)) moveSelected(i); else toggle(id); } }));
       }
-      m.addEventListener('click', () => moveSelected(i));
+      m.addEventListener('click', () => { if (Date.now() - dragEndedAt > 300) moveSelected(i); });
+      m.dataset.index = i;
+      if (mine && a.ok) m.addEventListener('pointerdown', (e) => startHold(m, i, e));
       b.append(m);
     });
     if (mine) {
@@ -270,7 +342,7 @@
     if (c.peek) { const pk = $('peek'); pk.innerHTML = '👀 Next in the bag: '; for (const ch of c.peek) pk.append(chipEl(ch, { small: true })); }
     // actions
     const changed = mine && work && (work.hand.length !== c.hand.length || JSON.stringify(work.board) !== JSON.stringify(c.board.map((m) => m.map((x) => x.id))));
-    $('end').disabled = !mine || !changed;
+    $('end').disabled = !mine || !work || work.hand.length === c.hand.length; // a turn plays at least one chip
     $('draw').disabled = !mine;
     $('draw').textContent = c.freeDraw ? 'Draw (free)' : `Draw (${c.drawsLeft} left)`;
     $('undo').disabled = !changed;
