@@ -137,3 +137,5 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 #infotop { font-size: 20px; font-weight: 800; }
 #infotier { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
 #infodesc { font-size: 15px; line-height: 1.4; }
+/* a sideways swipe sorts (left: colour, right: number); without this the browser takes it as a pan and cancels it */
+#bagchips, #pickerlist { touch-action: pan-y; }
