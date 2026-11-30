@@ -7,8 +7,8 @@ Decided so far:
 - **One shared bag** for the team.
 - **Draws** reset each combat. Running out of draws **loses the run**.
 - **Score** is the total value of everything on the board, shown top left, Balatro-style.
-  A meld's value is the **sum of its chips** × 4 for a set, or × its length for a run. A
-  **wild is worth 1**.
+  A meld's value is the **sum of its chips** × 4 for a set of 3, × 6 for a set of 4, or
+  × its length for a run. A **wild is worth 1**.
 - **Scoring happens at End turn**: points are only counted when a turn is ended, and a
   combat is won when, at the end of a turn, the board's score reaches the target.
 - **Run length**: 12 combats (4 antes).
@@ -65,7 +65,8 @@ A meld's value is the **sum of its chips**, multiplied:
 
 | Meld | Value | Examples |
 |---|---|---|
-| Set | sum of its chips × 4 | three 7s → 21 × 4 = 84 · four 13s → 52 × 4 = 208 |
+| Set of 3 | sum of its chips × 4 | three 7s → 21 × 4 = 84 |
+| Set of 4 | sum of its chips × 6 | four 7s → 28 × 6 = 168 · four 13s → 52 × 6 = 312 |
 | Run | sum of its chips × its length | 10-11-12 → 33 × 3 = 99 · 9-10-11-12 → 42 × 4 = 168 · 2-3-4-5 → 14 × 4 = 56 |
 
 - A **wild is worth 1**, whatever it stands in for: 7-wild-7 as a set is 15 × 4 = 60.
@@ -97,10 +98,10 @@ A meld's value is the **sum of its chips**, multiplied:
 
 | Ante | Small | Big | Boss |
 |---|---|---|---|
-| 1 | **100** | 150 | 200 |
-| 2 | 250 | 350 | 450 |
-| 3 | 550 | 700 | 850 |
-| 4 | 1000 | 1250 | 1500 (final boss) |
+| 1 | **200** | 300 | 400 |
+| 2 | 500 | 700 | 900 |
+| 3 | 1100 | 1400 | 1700 |
+| 4 | 2000 | 2500 | 3000 (final boss) |
 
 These are placeholders to tune by playing. The draw budget also tightens with the antes
 (12 → 8).
@@ -163,7 +164,7 @@ back. Rarities: common, uncommon, rare.
 | Power chip | Rarity | Ability |
 |---|---|---|
 | Red Hot | common | Red runs are worth ×2 (and the same for each colour: Blue Moon, Yellow Belly, Black Tie) |
-| Big Hands | common | Sets of 4 are worth number × 6 |
+| Big Hands | common | Sets of 4 are worth × 8 instead of × 6 |
 | High Roller | common | Melds of 10 or higher are worth +10 |
 | Hot Hand | common | Your first draw each combat: draw 2, keep 1, put the other back |
 | Banker | common | +1 extra coin per unused draw |
@@ -248,8 +249,5 @@ lessons apply.
 
 ## 10. Open questions
 
-1. **Targets**: with chip sums, a single good run can score ~100, so round 1's 100 may be
-   easy. The targets in §4 are placeholders to tune once it's playable.
-2. **Sets vs runs**: a set's multiplier is fixed at 4, while a run's grows with its length,
-   so long runs will usually win. Fine as a strategy, or should sets get something extra
-   (e.g. × 5 for a full set of 4)?
+1. **Targets**: the targets in §4 (200 for the first combat, doubling the first draft) are
+   placeholders to tune once it's playable.
