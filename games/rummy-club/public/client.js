@@ -66,6 +66,7 @@
 
   // A list picker (debug power strings, a service's options).
   function pickFrom(title, items, onPick) {
+    pickArgs = null;
     $('pickertitle').textContent = title;
     $('pickerclose').hidden = false;
     const list = $('pickerlist'); list.innerHTML = ''; list.classList.remove('chips');
@@ -78,7 +79,10 @@
   }
   $('pickerclose').addEventListener('click', () => { $('picker').hidden = true; $('pickerlist').classList.remove('chips'); });
   // A picker of chips (Tutor, Scout, a chip pack): tap to pick, hold to see what one does.
+  let pickArgs = null; // to re-sort an open chip picker after a swipe
   function pickChip(title, list, onPick, mustPick = false) {
+    pickArgs = [title, list, onPick, mustPick];
+    list = sortObjs(list);
     $('pickerclose').hidden = mustPick;
     $('pickertitle').textContent = title;
     const box = $('pickerlist'); box.innerHTML = ''; box.classList.add('chips');
@@ -145,7 +149,7 @@
     if (c && c.scout && !scouting) { scouting = true; pickChip('🔭 Scout: take one', c.scout, (id) => { scouting = false; socket.emit('scout-pick', id); }); }
     if (c && !c.scout) scouting = false;
     // drew with a full hand: put one back (can't be closed: the turn waits for it)
-    if (c && c.putBack === me && !puttingBack) { puttingBack = true; pickChip(`✋ Hand full (${c.maxHand}): put one chip back in the bag`, c.hand, (id) => { puttingBack = false; socket.emit('put-back', id); }, true); }
+    if (c && c.putBack === me && !puttingBack) { puttingBack = true; pickChip(`✋ Hand full (${c.maxHand}): put one chip back in the bag · swipe to sort`, c.hand, (id) => { puttingBack = false; socket.emit('put-back', id); }, true); }
     if (c && c.putBack !== me) puttingBack = false;
   });
   let workBase = null, scouting = false, puttingBack = false;
@@ -249,21 +253,28 @@
     sortBy = by;
     try { localStorage.setItem('rc-sort', sortBy); } catch {}
     showSort(); render();
+    if (pickArgs && !$('picker').hidden) pickChip(...pickArgs);
     flash(`Sorted by ${by}`, 700);
   };
-  let swipe = null, swallowClick = 0;
-  $('hand').addEventListener('pointerdown', (e) => { swipe = { x: e.clientX, y: e.clientY }; });
-  $('hand').addEventListener('pointerup', (e) => {
-    if (!swipe) return;
-    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
-    swipe = null;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    swallowClick = Date.now();
-    setSort(dx < 0 ? 'colour' : 'number');
-  });
-  $('hand').addEventListener('pointercancel', () => { swipe = null; });
-  // the tap that ends a swipe isn't a tap on a chip
-  $('hand').addEventListener('click', (e) => { if (Date.now() - swallowClick < 400) e.stopPropagation(); }, true);
+  // The same swipe sorts the chip pickers (put one back, Tutor, a pack…) and the bag.
+  function swipeSorts(el) {
+    let swipe = null, swallowClick = 0;
+    el.addEventListener('pointerdown', (e) => { swipe = { x: e.clientX, y: e.clientY }; });
+    el.addEventListener('pointerup', (e) => {
+      if (!swipe) return;
+      const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+      swipe = null;
+      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      swallowClick = Date.now();
+      setSort(dx < 0 ? 'colour' : 'number');
+    });
+    el.addEventListener('pointercancel', () => { swipe = null; });
+    // the tap that ends a swipe isn't a tap on a chip
+    el.addEventListener('click', (e) => { if (Date.now() - swallowClick < 400) e.stopPropagation(); }, true);
+  }
+  swipeSorts($('hand'));
+  swipeSorts($('pickerlist'));
+  swipeSorts($('bagchips'));
 
   // ---- Moving a whole meld: hold it 2 s, then drag it to a new place on the board ----
   // (your turn only; the order goes with your End turn, and your partner sees it in the preview)
@@ -351,6 +362,9 @@
     return d;
   }
   const ORDER = { r: 0, b: 1, y: 2, k: 3 };
+  // chip objects (the bag, pickers) in the hand's order: numbers, then wilds, then action chips
+  const sortObjs = (list) => list.slice().sort((x, y) => (x.action ? 1 : 0) - (y.action ? 1 : 0) || (x.wild - y.wild)
+    || (sortBy === 'colour' ? (ORDER[x.c] - ORDER[y.c]) || (x.n - y.n) : (x.n - y.n) || (ORDER[x.c] - ORDER[y.c])));
   const sortChips = (ids) => ids.slice().sort((a, b) => {
     const x = chips.get(a), y = chips.get(b);
     if (x.wild !== y.wild) return x.wild ? 1 : -1;
@@ -531,7 +545,6 @@
   // In a combat, tap the title to switch between what's left in the bag and the full bag
   // (every chip, in play or not). pick: { title, ok(chip) → reason | null, onPick(id) }.
   let bagFull = false, bagPick = null;
-  const ORDERED = (list) => list.slice().sort((a, b) => (a.action ? 1 : 0) - (b.action ? 1 : 0) || (a.wild - b.wild) || (ORDER[a.c] - ORDER[b.c]) || (a.n - b.n));
   function openBag(pick = null) {
     bagPick = pick;
     bagFull = false;
@@ -561,11 +574,13 @@
     const t = document.createElement('b');
     t.textContent = inCombat ? (bagFull ? `👜 Full bag · ${S.bag.length} chips` : `👜 ${list.length} left in the bag`) : `👜 Your bag · ${S.bag.length} chips`;
     $('bagtitle').append(t);
-    if (inCombat) { const k = document.createElement('small'); k.textContent = bagFull ? 'every chip, in play or not · tap for what\'s left' : 'tap for the full bag'; $('bagtitle').append(k); }
+    const k = document.createElement('small');
+    k.textContent = `${inCombat ? (bagFull ? 'every chip, in play or not · tap for what\'s left · ' : 'tap for the full bag · ') : ''}swipe to sort by ${sortBy === 'colour' ? 'number →' : '← colour'}`;
+    $('bagtitle').append(k);
     $('bagprompt').hidden = !bagPick;
     $('bagprompt').textContent = bagPick ? bagPick.title : '';
     const box = $('bagchips'); box.innerHTML = '';
-    for (const ch of ORDERED(list)) {
+    for (const ch of sortObjs(list)) {
       const why = bagPick && bagPick.ok ? bagPick.ok(ch) : null;
       box.append(chipEl(ch, {
         small: true, off: !!why, onHold: () => chipInfo(ch),
