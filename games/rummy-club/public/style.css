@@ -45,6 +45,10 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 .chip.sm { width: 26px; height: 36px; font-size: 15px; }
 .chip.r { color: #d7372f; } .chip.b { color: #2263c8; } .chip.y { color: #c48a00; } .chip.k { color: #1d1d1d; }
 .chip.wild { color: #8b2fc9; }
+.chip.action { background: #e9ddff; color: #3c2b5c; font-size: 20px; }
+.chip.action.sm { font-size: 14px; }
+#use { background: #8b5cf6; color: #fff; font-weight: 700; }
+#pickerlist.chips { flex-direction: row; flex-wrap: wrap; gap: 4px; max-width: 80vw; }
 .chip .as { position: absolute; bottom: 2px; font-size: 10px; opacity: 0.75; }
 .chip .enh { position: absolute; top: 1px; right: 3px; font-size: 11px; color: #5a3fa0; }
 .chip.enh-gold { background: #ffe08a; } .chip.enh-glass { background: linear-gradient(135deg, #e8f6ff, #cfe8f7); } .chip.enh-mult { background: #ffd6d0; } .chip.enh-bonus { background: #d6f0ff; } .chip.enh-lucky { background: #dff5d6; } .chip.enh-starting { background: #fff3b8; }

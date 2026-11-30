@@ -41,6 +41,17 @@
     { id: 'starting', icon: '⭐', name: 'Starting', desc: 'Always dealt into your or your partner\'s opening hand (a random pick if there are more than fit).' },
   ];
 
+  // Action chips: in the bag like any chip; played on their own from your hand (tap, then
+  // Use) for an effect. Using one doesn't end your turn, spend a draw or count as your
+  // turn's play, and it's used up for this combat only (back in the bag for the next).
+  const ACTIONS = [
+    { id: 'tutor', cost: 5, icon: '🔎', name: 'Tutor', desc: 'Pick any chip left in the bag and take it into your hand.' },
+    { id: 'scout', cost: 4, icon: '🔭', name: 'Scout', desc: 'Look at the top 5 chips of the bag and take 1.' },
+    { id: 'refresh', cost: 3, icon: '🔄', name: 'Refresh', desc: 'Put up to 3 chips from your hand back in the bag and draw that many. Select them with it, then Use.' },
+    { id: 'stoke', cost: 4, icon: '🔥', name: 'Stoke', desc: '+0.3 Momentum.' },
+    { id: 'clone', cost: 5, icon: '🪞', name: 'Clone', desc: 'A copy of a chip in your hand, for this combat only. Select the chip with it, then Use.' },
+  ];
+
   const BOSSES = [
     { id: 'miser', icon: '💰', name: 'The Miser', desc: 'Draws halved.' },
     { id: 'purist', icon: '🚫', name: 'The Purist', desc: 'Wilds can\'t be played.' },
@@ -68,7 +79,7 @@
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
-    PRICES_ON, price, POWER, ENHANCEMENTS, BOSSES, SERVICES, PACK, REROLL, BLINDS, TARGETS, DRAWS, REWARD,
+    PRICES_ON, price, POWER, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, REROLL, BLINDS, TARGETS, DRAWS, REWARD,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,
   };

@@ -7,7 +7,7 @@ const Turn = require('../shared/turn');
 const Cat = require('../shared/catalogue');
 const { rng } = require('./rng');
 
-const PROTOCOL = 1;
+const PROTOCOL = 2;
 const ROLES = ['p1', 'p2'];
 const HAND = 14;
 const PASSES = 2;
@@ -43,6 +43,7 @@ const present = (room) => room.roles.filter((r) => room.players[r].socketId);
 const ev = (room, type, extra = {}) => room.events.push({ type, ...extra });
 
 function startCombat(room) {
+  for (const id of Object.keys(room.chips)) if (room.chips[id].temp) delete room.chips[id]; // last combat's Clones
   const pile = shuffle(room, room.bag);
   const hands = Object.fromEntries(room.roles.map((r) => [r, []]));
   // Starting chips are dealt first, shared out between the hands (more than fit: a
@@ -59,6 +60,8 @@ function startCombat(room) {
     pile, hands, board: [], score: 0, momentum: 1, turn: room.roles[0], turnNo: 0,
     passesLeft: PASSES, shown: {}, freeDraw: has(room, 'hothand'), recycled: false,
     secondWind: has(room, 'secondwind'), played: new Set(),
+    used: [],    // action chips used up this combat (back in the bag next combat)
+    scout: null, // { role, ids }: Scout's top 5, waiting for its player to take one
   };
   room.phase = 'combat';
   room.shop = null;
@@ -95,7 +98,7 @@ function lose(room, why) {
 
 // End turn with the board arranged like this (melds as arrays of chip ids).
 function endTurn(room, role, after) {
-  if (!myTurn(room, role)) return false;
+  if (!myTurn(room, role) || room.combat.scout) return false;
   const c = room.combat;
   const res = Turn.validate({ before: c.board, hand: c.hands[role], after, chips: room.chips, rules: rules(room) });
   if (!res.ok) { ev(room, 'rejected', { role, reason: res.reason }); return false; }
@@ -116,7 +119,7 @@ function endTurn(room, role, after) {
 }
 
 function draw(room, role) {
-  if (!myTurn(room, role)) return false;
+  if (!myTurn(room, role) || room.combat.scout) return false;
   const c = room.combat;
   if (!c.pile.length) { lose(room, 'The bag is empty'); return true; }
   if (c.freeDraw) c.freeDraw = false; // Hot Hand
@@ -153,6 +156,60 @@ function recycle(room, role, id) {
   c.pile.push(id);
   c.recycled = true;
   ev(room, 'recycled', { role });
+  return true;
+}
+
+// Use an action chip from your hand: { id, pick?, chips?, target? }. On your turn; it
+// doesn't end it. Scout shows its player the top 5, and they take one with scoutPick.
+function useAction(room, role, msg) {
+  if (!myTurn(room, role) || !msg) return false;
+  const c = room.combat;
+  if (c.scout) return false; // finish Scouting first
+  const hand = c.hands[role];
+  const ch = room.chips[msg.id];
+  if (!ch || !ch.action || !hand.includes(ch.id)) return false;
+  const others = (ids) => Array.isArray(ids) && ids.every((x) => x !== ch.id && hand.includes(x)) && new Set(ids).size === ids.length;
+  switch (ch.action) {
+    case 'tutor': {
+      const i = c.pile.indexOf(msg.pick);
+      if (i < 0) return false;
+      hand.push(c.pile.splice(i, 1)[0]);
+      break;
+    }
+    case 'scout':
+      if (!c.pile.length) return false;
+      c.scout = { role, ids: c.pile.slice(0, 5) };
+      break;
+    case 'refresh': {
+      const ids = msg.chips;
+      if (!others(ids) || ids.length < 1 || ids.length > 3) return false;
+      for (const x of ids) { hand.splice(hand.indexOf(x), 1); c.pile.splice(Math.floor(room.rand() * (c.pile.length + 1)), 0, x); }
+      for (let k = 0; k < ids.length && c.pile.length; k++) hand.push(c.pile.shift());
+      break;
+    }
+    case 'stoke': c.momentum = Math.round((c.momentum + 0.3) * 10) / 10; break;
+    case 'clone': {
+      const t = room.chips[msg.target];
+      if (!others([msg.target]) || t.action) return false;
+      const copy = newChip(room, { n: t.n, c: t.c, wild: t.wild, enh: t.enh, temp: true });
+      hand.push(copy.id);
+      break;
+    }
+    default: return false;
+  }
+  hand.splice(hand.indexOf(ch.id), 1);
+  c.used.push(ch.id);
+  ev(room, 'action', { role, action: ch.action });
+  return true;
+}
+
+// Scout: take one of the top 5 (the rest stay where they were).
+function scoutPick(room, role, id) {
+  const c = room.combat;
+  if (!myTurn(room, role) || !c.scout || c.scout.role !== role || !c.scout.ids.includes(id)) return false;
+  c.pile.splice(c.pile.indexOf(id), 1);
+  c.hands[role].push(id);
+  c.scout = null;
   return true;
 }
 
@@ -198,9 +255,24 @@ function offerPower(room, n) {
   return out;
 }
 const offerEnh = (room) => shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id)).slice(0, 2);
+const offerActions = (room) => shuffle(room, Cat.ACTIONS.map((a) => a.id)).slice(0, 2);
+
+// Buy an action chip: it goes into the bag.
+function buyAction(room, role, i) {
+  const s = room.shop;
+  if (room.phase !== 'shop' || !s.actions[i]) return false;
+  const a = Cat.ACTION_BY_ID[s.actions[i]];
+  if (!canPay(room, a.cost)) return false;
+  pay(room, a.cost);
+  const ch = newChip(room, { action: a.id });
+  room.bag.push(ch.id);
+  s.actions[i] = null;
+  ev(room, 'added', { role, chip: ch });
+  return true;
+}
 
 function openShop(room) {
-  room.shop = { power: offerPower(room, 2), packs: [{ options: null, taken: false }, { options: null, taken: false }], enh: offerEnh(room), rerolls: 0, ready: {} };
+  room.shop = { power: offerPower(room, 2), actions: offerActions(room), packs: [{ options: null, taken: false }, { options: null, taken: false }], enh: offerEnh(room), rerolls: 0, ready: {} };
   room.phase = 'shop';
   room.combat = null;
 }
@@ -240,7 +312,8 @@ function openPack(room, role, i) {
   pay(room, Cat.PACK.cost);
   const enh = shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id));
   const plain = () => ({ n: 1 + Math.floor(room.rand() * 13), c: Chips.COLORS[Math.floor(room.rand() * 4)], wild: false });
-  pk.options = [{ ...plain(), enh: enh[0] }, { ...plain(), enh: enh[1] }, { n: null, c: null, wild: true, enh: null }];
+  const third = room.rand() < 0.5 ? { n: null, c: null, wild: true, enh: null } : { n: null, c: null, wild: false, enh: null, action: Cat.ACTIONS[Math.floor(room.rand() * Cat.ACTIONS.length)].id };
+  pk.options = [{ ...plain(), enh: enh[0] }, { ...plain(), enh: enh[1] }, third];
   return true;
 }
 
@@ -266,18 +339,19 @@ function service(room, role, msg) {
       room.bag = room.bag.filter((x) => x !== ch.id);
       break;
     case 'recolour':
-      if (ch.wild || !Chips.COLORS.includes(msg.arg) || msg.arg === ch.c) return false;
+      if (ch.action || ch.wild || !Chips.COLORS.includes(msg.arg) || msg.arg === ch.c) return false;
       ch.c = msg.arg;
       break;
     case 'nudge': {
       const n = ch.n + (msg.arg === 1 ? 1 : msg.arg === -1 ? -1 : 0);
-      if (ch.wild || n === ch.n || n < 1 || n > 13) return false;
+      if (ch.action || ch.wild || n === ch.n || n < 1 || n > 13) return false;
       ch.n = n;
       break;
     }
-    case 'duplicate': room.bag.push(newChip(room, { n: ch.n, c: ch.c, wild: ch.wild, enh: ch.enh }).id); break;
+    case 'duplicate': room.bag.push(newChip(room, { n: ch.n, c: ch.c, wild: ch.wild, enh: ch.enh, action: ch.action }).id); break;
     case 'enhance':
       if (!room.shop.enh.includes(msg.arg)) return false;
+      if (ch.action && msg.arg !== 'starting') return false; // an action chip can only be made Starting
       ch.enh = msg.arg;
       break;
     default: return false;
@@ -294,6 +368,7 @@ function reroll(room, role) {
   pay(room, cost);
   room.shop.rerolls++;
   room.shop.power = offerPower(room, 2);
+  room.shop.actions = offerActions(room);
   room.shop.enh = offerEnh(room);
   return true;
 }
@@ -356,6 +431,9 @@ function snapshot(room, role) {
       shown: !!(role && c.shown[role]),
       partner: partner ? { role: partner, count: c.hands[partner].length, hand: seePartner ? c.hands[partner].map(chip) : null } : null,
       peek: has(room, 'peek') ? c.pile.slice(0, 3).map(chip) : null,
+      // what's left in the bag (sorted, never in order): for Tutor, and to plan with
+      left: c.pile.map(chip).sort((a, b) => (a.action ? 1 : 0) - (b.action ? 1 : 0) || (a.wild - b.wild) || String(a.c).localeCompare(String(b.c)) || (a.n - b.n)),
+      scout: c.scout && c.scout.role === role ? c.scout.ids.map(chip) : null,
       freeDraw: c.freeDraw, canRecycle: has(room, 'recycler') && !c.recycled,
     };
   }
@@ -367,5 +445,5 @@ function snapshot(room, role) {
 
 module.exports = {
   PROTOCOL, ROLES, HAND, MIN_BAG, MOMENTUM, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
-  endTurn, draw, pass, recycle, showHand, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
+  endTurn, draw, pass, recycle, showHand, useAction, scoutPick, buyAction, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
 };

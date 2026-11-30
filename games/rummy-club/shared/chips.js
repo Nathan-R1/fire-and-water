@@ -1,7 +1,8 @@
 // Chips and melds: is a group of chips a valid set or run, how the wilds fill in, and
 // what it's worth. Shared by server (authoritative) and client (showing valid melds).
 //
-// A chip: { id, n: 1..13 | null, c: 'r' | 'b' | 'y' | 'k' | null, wild: bool, enh: null | enhancement id }
+// A chip: { id, n: 1..13 | null, c: 'r' | 'b' | 'y' | 'k' | null, wild: bool, enh: null | enhancement id,
+//          action?: action chip id (played on its own, never in a meld), temp?: a Clone's copy }
 // rules (from rulesFor): power chips and the boss bending the rules.
 
 (function (root, factory) {
@@ -87,6 +88,7 @@
 
   // A meld: valid as a set or a run (the better one if both)? { ok, kind, value, display, reason }
   function analyse(chips, rules) {
+    if (chips.some((c) => c.action)) return { ok: false, reason: 'Action chips are used on their own, not in melds' };
     if (rules.purist && chips.some((c) => c.wild)) return { ok: false, reason: 'Wilds can\'t be played against The Purist' };
     const set = asSet(chips, rules), run = asRun(chips, rules);
     const opts = [];

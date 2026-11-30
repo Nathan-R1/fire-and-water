@@ -161,6 +161,25 @@ to set later.
 | Lucky | 1 in 3 chance to refund a draw when played |
 | Starting | Always dealt into your or your partner's opening hand; with more starting chips than fit (14 solo, 28 in co-op) a random pick |
 
+## 5b. Action chips
+
+Chips in the bag like any other, played **on their own** from your hand (tap it, then
+**Use**) for an effect. Using one doesn't end your turn, spend a draw, change Momentum
+(except Stoke) or count as your turn's play. It's **used up for this combat only** and is
+back in the bag for the next. They're sold in the shop's Action chips row, can turn up in
+chip packs, and the only enhancement they take is Starting (so one can be guaranteed in an
+opening hand). They can't go in melds.
+
+| Action chip | Effect |
+|---|---|
+| 🔎 Tutor | Pick any chip left in the bag and take it into your hand |
+| 🔭 Scout | Look at the top 5 chips of the bag and take 1 (the rest stay on top) |
+| 🔄 Refresh | Put 1–3 chips from your hand back in the bag (anywhere) and draw that many |
+| 🔥 Stoke | +0.3 Momentum |
+| 🪞 Clone | A copy of a chip in your hand, for this combat only |
+
+The 👜 Bag button shows what's left in the bag (sorted, never in order), so you can plan.
+
 ## 6. Power chips
 
 They sit in the team's **rack** (5 slots), always on. Selling one gets half its price

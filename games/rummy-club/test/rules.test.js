@@ -279,3 +279,82 @@ test('Momentum: each turn ended by playing adds ×0.1 to the board; a draw reset
   assert.equal(r.combat.score, 89, '81 × 1.1: less than steady play would have scored (81 × 1.3 = 105)');
   assert.equal(g.snapshot(r, 'p1').combat.momentum, 1.1);
 });
+
+// ── Action chips ──
+function withAction(r, role, action) {
+  const a = { id: r.nextId++, n: null, c: null, wild: false, enh: null, action };
+  r.chips[a.id] = a; r.bag.push(a.id);
+  r.combat.hands[role].push(a.id);
+  return a;
+}
+
+test('action chips can\'t go in melds', () => {
+  assert.equal(val([ch(7, 'r'), ch(7, 'b'), { id: id++, n: null, c: null, wild: false, enh: null, action: 'tutor' }]).ok, false);
+});
+
+test('Tutor: take any chip left in the bag; used up for this combat, back in the bag next combat', () => {
+  const r = room('solo', 30);
+  const t = withAction(r, 'p1', 'tutor');
+  const want = r.combat.pile[50];
+  const momentum = r.combat.momentum, draws = r.combat.drawsLeft;
+  assert.ok(g.useAction(r, 'p1', { id: t.id, pick: want }));
+  assert.ok(r.combat.hands.p1.includes(want) && !r.combat.hands.p1.includes(t.id));
+  assert.ok(!r.combat.pile.includes(want));
+  assert.equal(r.combat.turn, 'p1', 'still your turn');
+  assert.equal(r.combat.drawsLeft, draws, 'no draw spent');
+  assert.equal(r.combat.momentum, momentum);
+  assert.ok(r.bag.includes(t.id), 'still in the bag');
+  assert.equal(g.useAction(r, 'p1', { id: t.id, pick: r.combat.pile[0] }), false, 'used up');
+  g.startCombat(r);
+  assert.ok([...r.combat.pile, ...r.combat.hands.p1].includes(t.id), 'back next combat');
+});
+
+test('Scout: see the top 5, take 1; End turn and Draw wait until you have', () => {
+  const r = room('solo', 31);
+  const s = withAction(r, 'p1', 'scout');
+  const top = r.combat.pile.slice(0, 5);
+  assert.ok(g.useAction(r, 'p1', { id: s.id }));
+  assert.deepEqual(g.snapshot(r, 'p1').combat.scout.map((x) => x.id), top);
+  assert.equal(g.draw(r, 'p1'), false, 'pick first');
+  assert.equal(g.scoutPick(r, 'p1', r.combat.pile[7]), false, 'only one of the 5');
+  assert.ok(g.scoutPick(r, 'p1', top[3]));
+  assert.ok(r.combat.hands.p1.includes(top[3]));
+  assert.deepEqual(r.combat.pile.slice(0, 4), [top[0], top[1], top[2], top[4]], 'the rest stay on top');
+  assert.equal(g.snapshot(r, 'p1').combat.scout, null);
+});
+
+test('Refresh swaps up to 3 chips; Stoke adds 0.3 Momentum; Clone copies a chip for this combat only', () => {
+  const r = room('solo', 32);
+  const rf = withAction(r, 'p1', 'refresh');
+  const back = r.combat.hands.p1.filter((x) => x !== rf.id).slice(0, 3);
+  const n = r.combat.hands.p1.length;
+  assert.equal(g.useAction(r, 'p1', { id: rf.id, chips: [...back, r.combat.hands.p1[5]] }), false, 'at most 3');
+  assert.ok(g.useAction(r, 'p1', { id: rf.id, chips: back }));
+  assert.equal(r.combat.hands.p1.length, n - 1, 'same size, less the Refresh chip');
+  const st = withAction(r, 'p1', 'stoke');
+  g.useAction(r, 'p1', { id: st.id });
+  assert.equal(r.combat.momentum, 1.3);
+  const cl = withAction(r, 'p1', 'clone');
+  const src = r.chips[r.combat.hands.p1.find((x) => !r.chips[x].action)];
+  g.useAction(r, 'p1', { id: cl.id, target: src.id });
+  const copy = r.chips[r.combat.hands.p1[r.combat.hands.p1.length - 1]];
+  assert.ok(copy.temp && copy.n === src.n && copy.c === src.c);
+  assert.ok(!r.bag.includes(copy.id), 'not in the bag');
+  g.startCombat(r);
+  assert.equal(r.chips[copy.id], undefined, 'gone after the combat');
+});
+
+test('the shop sells action chips into the bag; they can only be enhanced as Starting', () => {
+  const r = room('solo', 33);
+  g.winCombat(r);
+  assert.equal(r.shop.actions.length, 2);
+  const bag = r.bag.length;
+  assert.ok(g.buyAction(r, 'p1', 0));
+  assert.equal(r.bag.length, bag + 1);
+  const a = r.chips[r.bag[r.bag.length - 1]];
+  assert.ok(a.action);
+  r.shop.enh = ['mult', 'starting'];
+  assert.equal(g.service(r, 'p1', { kind: 'enhance', id: a.id, arg: 'mult' }), false);
+  assert.ok(g.service(r, 'p1', { kind: 'enhance', id: a.id, arg: 'starting' }));
+  assert.equal(g.service(r, 'p1', { kind: 'nudge', id: a.id, arg: 1 }), false);
+});

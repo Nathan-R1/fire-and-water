@@ -75,6 +75,9 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
     on('pass', mine((id) => game.pass(entry.state, role, id)));
     on('recycle', mine((id) => game.recycle(entry.state, role, id)));
     on('show', mine(() => game.showHand(entry.state, role)));
+    on('use', mine((m) => game.useAction(entry.state, role, m)));
+    on('scout-pick', mine((id) => game.scoutPick(entry.state, role, id)));
+    on('buy-action', mine((i) => game.buyAction(entry.state, role, i)));
     on('buy', mine((i) => game.buyPower(entry.state, role, i)));
     on('sell', mine((id) => game.sell(entry.state, role, id)));
     on('open-pack', mine((i) => game.openPack(entry.state, role, i)));

@@ -3,8 +3,8 @@
 // or "+ New meld"), and End turn sends the arrangement for the server to check and score.
 (() => {
   const $ = (id) => document.getElementById(id);
-  const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
-  const PROTOCOL = 1;
+  const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, ACTION_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
+  const PROTOCOL = 2;
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
@@ -47,7 +47,15 @@
     }
     $('picker').hidden = false;
   }
-  $('pickerclose').addEventListener('click', () => { $('picker').hidden = true; });
+  $('pickerclose').addEventListener('click', () => { $('picker').hidden = true; $('pickerlist').classList.remove('chips'); });
+  // A picker of chips (Tutor, Scout); onPick null: just to look (the bag).
+  function pickChip(title, list, onPick) {
+    $('pickertitle').textContent = title;
+    const box = $('pickerlist'); box.innerHTML = ''; box.classList.add('chips');
+    for (const ch of list) box.append(chipEl(ch, { onClick: onPick ? () => { $('picker').hidden = true; box.classList.remove('chips'); onPick(ch.id); } : null }));
+    if (!list.length) box.textContent = 'Empty.';
+    $('picker').hidden = false;
+  }
 
   // ---- Network ----
   const socket = io('/rummy', { transports: ['websocket', 'polling'], tryAllTransports: true });
@@ -76,6 +84,7 @@
     else if (e.type === 'tax') flash('🧾 The Tax takes a draw', 1200);
     else if (e.type === 'secondwind') flash('💨 Second Wind: 2 more draws', 1500);
     else if (e.type === 'passed') flash(e.to === me ? 'Your partner passed you a chip' : 'Chip passed', 1000);
+    else if (e.type === 'action') { const a = ACTION_BY_ID[e.action]; flash(`${e.role === me ? 'You' : 'Partner'} used ${a.icon} ${a.name}`, 1000); }
   });
   function bumpScore() { const s = $('score'); s.classList.add('bump'); setTimeout(() => s.classList.remove('bump'), 250); }
   let msgTimer = null;
@@ -93,14 +102,29 @@
     S = s;
     if (s.combat) for (const ch of [...s.combat.board.flat(), ...s.combat.hand, ...(s.combat.partner && s.combat.partner.hand || [])]) chips.set(ch.id, ch);
     const c = s.combat;
-    const key = c ? JSON.stringify([c.turn, c.turnNo, c.board.map((m) => m.map((x) => x.id)), c.hand.map((x) => x.id)]) : null;
+    const base = c ? JSON.stringify([c.turn, c.turnNo, c.board.map((m) => m.map((x) => x.id))]) : null;
+    const key = c ? JSON.stringify([base, c.hand.map((x) => x.id)]) : null;
     if (key !== workKey) {
-      workKey = key;
-      resetWork();
+      // only your hand changed (an action chip, a pass): keep the arrangement you've started
+      if (work && workBase === base && myTurn()) mergeHand(); else resetWork();
+      workKey = key; workBase = base;
       if (!myTurn()) preview = preview && c && preview.turnNo === c.turnNo ? preview : null;
     }
     render();
+    // Scout: its top 5 are waiting for you to take one
+    if (c && c.scout && !scouting) { scouting = true; pickChip('🔭 Scout: take one', c.scout, (id) => { scouting = false; socket.emit('scout-pick', id); }); }
+    if (c && !c.scout) scouting = false;
   });
+  let workBase = null, scouting = false;
+  function mergeHand() {
+    const c = S.combat;
+    const hand = new Set(c.hand.map((x) => x.id)), board = new Set(c.board.flat().map((x) => x.id));
+    work.board = work.board.map((m) => m.filter((id) => hand.has(id) || board.has(id))).filter((m) => m.length);
+    const placed = new Set(work.board.flat());
+    work.hand = [...hand].filter((id) => !placed.has(id));
+    work.fromHand = hand;
+    for (const id of [...selected]) if (!hand.has(id) && !board.has(id)) selected.delete(id);
+  }
   // Start (or start again) from the server's board and your hand.
   function resetWork() {
     const c = S && S.combat;
@@ -160,6 +184,31 @@
     socket.emit('recycle', ids[0]);
   });
   $('show').addEventListener('click', () => socket.emit('show'));
+  $('bagbtn').addEventListener('click', () => { if (S && S.combat) pickChip(`👜 Left in the bag (${S.combat.left.length})`, S.combat.left, null); });
+  // The selected action chip (exactly one, in your hand), and the other chips selected with it.
+  function selectedAction() {
+    if (!myTurn() || !work) return null;
+    const inHand = [...selected].filter((id) => work.hand.includes(id));
+    const acts = inHand.filter((id) => chips.get(id).action);
+    if (acts.length !== 1 || inHand.length !== selected.size) return null;
+    return { id: acts[0], action: chips.get(acts[0]).action, others: inHand.filter((id) => id !== acts[0]) };
+  }
+  $('use').addEventListener('click', () => {
+    const a = selectedAction();
+    if (!a) return;
+    const name = ACTION_BY_ID[a.action].name;
+    if (a.action === 'tutor') return pickChip(`🔎 Tutor: take any chip from the bag`, S.combat.left, (pick) => socket.emit('use', { id: a.id, pick }));
+    if (a.action === 'refresh') {
+      if (a.others.length < 1 || a.others.length > 3) return showMsg('Refresh: select 1 to 3 chips from your hand with it');
+      return socket.emit('use', { id: a.id, chips: a.others });
+    }
+    if (a.action === 'clone') {
+      if (a.others.length !== 1 || chips.get(a.others[0]).action) return showMsg('Clone: select the chip to copy with it');
+      return socket.emit('use', { id: a.id, target: a.others[0] });
+    }
+    if (a.others.length) return showMsg(`${name}: select just it`);
+    socket.emit('use', { id: a.id });
+  });
   $('hand').addEventListener('click', (e) => { if (e.target === $('hand')) moveSelected('hand'); });
 
   // Swipe along your hand: left sorts by colour, right by number.
@@ -255,8 +304,10 @@
   // ---- Drawing ----
   function chipEl(ch, opts = {}) {
     const d = document.createElement('div');
-    d.className = `chip ${ch.wild ? 'wild' : ch.c}${ch.enh ? ` enh-${ch.enh}` : ''}${opts.small ? ' sm' : ''}`;
-    d.textContent = ch.wild ? '★' : ch.n;
+    const act = ch.action && ACTION_BY_ID[ch.action];
+    d.className = `chip ${act ? 'action' : ch.wild ? 'wild' : ch.c}${ch.enh ? ` enh-${ch.enh}` : ''}${opts.small ? ' sm' : ''}`;
+    d.textContent = act ? act.icon : ch.wild ? '★' : ch.n;
+    if (act) d.title = `${act.name}: ${act.desc}`;
     if (opts.as && ch.wild) { const a = document.createElement('span'); a.className = 'as'; a.textContent = opts.as; d.append(a); }
     if (ch.enh) { const e = document.createElement('span'); e.className = 'enh'; e.textContent = ENH_BY_ID[ch.enh].icon; e.title = `${ENH_BY_ID[ch.enh].name}: ${ENH_BY_ID[ch.enh].desc}`; d.append(e); }
     if (opts.sel) d.classList.add('sel');
@@ -353,6 +404,12 @@
     $('pass').textContent = c.passesLeft === null ? '🤝 Pass' : `🤝 Pass (${c.passesLeft})`;
     $('show').hidden = S.mode === 'solo';
     $('show').textContent = c.shown ? '🙈 Hide hand' : '👁 Show hand';
+    const sa = selectedAction();
+    $('use').hidden = !sa;
+    if (sa) {
+      const extra = sa.action === 'refresh' ? ` (${sa.others.length} chip${sa.others.length === 1 ? '' : 's'})` : '';
+      $('use').textContent = `Use ${ACTION_BY_ID[sa.action].icon} ${ACTION_BY_ID[sa.action].name}${extra}`;
+    }
     $('recycle').hidden = !c.canRecycle;
     $('recycle').disabled = !mine;
   }
@@ -388,6 +445,14 @@
       pr.append(card(p.icon, p.name, p.rarity, p.desc, `Buy · 🪙 ${RCCatalogue.price(p.cost)}`, () => socket.emit('buy', i), S.rack.length >= RCCatalogue.RACK_SLOTS));
     });
     if (!sh.power.some(Boolean)) h('div', 'Sold out.', pr);
+    h('h3', 'Action chips (go in the bag; play one on its own to use it, once per combat)');
+    const ar = h('div', undefined); ar.className = 'row';
+    (sh.actions || []).forEach((id, i) => {
+      if (!id) return;
+      const a = ACTION_BY_ID[id];
+      ar.append(card(a.icon, a.name, null, a.desc, `Buy · 🪙 ${RCCatalogue.price(a.cost)}`, () => socket.emit('buy-action', i)));
+    });
+    if (!(sh.actions || []).some(Boolean)) h('div', 'Sold out.', ar);
     h('h3', 'Chip packs');
     const pk = h('div', undefined); pk.className = 'row';
     sh.packs.forEach((p, i) => {
