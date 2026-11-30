@@ -1,0 +1,255 @@
+# Rummy Club: design spec (draft)
+
+Status: **draft for review**. Nothing is built yet. Section 10 lists what's still open.
+
+Decided so far:
+- **Turns** alternate between the two players.
+- **One shared bag** for the team.
+- **Draws** reset each combat. Running out of draws **loses the run**.
+- **Score** is the total value of everything on the board, shown top left, Balatro-style.
+  A meld's value is the **sum of its chips** × 4 for a set, or × its length for a run. A
+  **wild is worth 1**.
+- **Scoring happens at End turn**: points are only counted when a turn is ended, and a
+  combat is won when, at the end of a turn, the board's score reaches the target.
+- **Run length**: 12 combats (4 antes).
+- **Shop prices** are all 0 for now, until they're set.
+
+A co-op (or solo) roguelike rummy game. You and a partner lay sets and runs of numbered
+chips on a shared board to build its total value up to a target before your draws run out.
+Between combats you visit a shop to reshape the bag and buy **power chips** with abilities
+that bend the rules. The genre is rummy tile games; the run structure, economy and
+rule-bending power-ups take their cue from deck-building roguelikes like Balatro. The
+names, art and specific cards are our own.
+
+## 1. The game in one paragraph
+
+The team shares one **bag** of chips: numbers 1–13 in four colours, two of each, plus 2
+wilds. A **combat** deals each of you 14 chips. Take turns laying **melds** on the shared
+**board**: **sets** (3–4 of a number, all different colours) and **runs** (3+ in a row, one
+colour). You can add to any meld and rearrange the board, as long as everything is valid
+when you end your turn. The board's **score** is the total value of its melds, counted
+when a turn ends. Reach the combat's **target** at the end of a turn and you win. If you can't play, you **draw**, and draws
+are limited. Run out and the run is over. Rearranging can raise the score or lower it, so
+every edit is a choice.
+
+## 2. Chips, melds and the board
+
+- **A chip** has a number (1–13) and a colour (red, blue, yellow, black), or is a **wild**
+  (any number and colour, decided by where it's played). Chips can carry an
+  **enhancement** from the shop (§5).
+- **The bag**: shared by the team, starting with two of each number in each colour
+  (104 chips) and 2 wilds, 106 in all. Both players draw from it, and the shop changes it.
+- **Melds**:
+  - **Set**: 3 or 4 chips of the same number, all different colours.
+  - **Run**: 3 or more consecutive numbers in one colour (no wrapping 13 → 1 unless a power
+    chip says so).
+- **The board** is shared. On your turn you can:
+  - lay new melds from your hand;
+  - add chips from your hand to any meld;
+  - rearrange the board: split, join and move chips between melds, including your
+    partner's.
+
+  When you end your turn, every meld must be valid, and you must have played at least one
+  chip from your hand. If you can't do both, you **draw** instead, and the board goes back
+  to how it was.
+- **No opening threshold**: there's no "first meld must total 30" rule.
+
+## 3. Scoring
+
+The **score** is the total value of every meld on the board, shown **top left**, big,
+Balatro-style, next to the combat's target. It's calculated **when a turn is ended**: while
+you arrange chips nothing is scored, and when you press **End turn** (and the turn is
+valid) the board is scored and the total updates.
+
+A meld's value is the **sum of its chips**, multiplied:
+
+| Meld | Value | Examples |
+|---|---|---|
+| Set | sum of its chips × 4 | three 7s → 21 × 4 = 84 · four 13s → 52 × 4 = 208 |
+| Run | sum of its chips × its length | 10-11-12 → 33 × 3 = 99 · 9-10-11-12 → 42 × 4 = 168 · 2-3-4-5 → 14 × 4 = 56 |
+
+- A **wild is worth 1**, whatever it stands in for: 7-wild-7 as a set is 15 × 4 = 60.
+- Because it's the **board's** value that counts, not points per play, edits matter:
+  - a long run is worth more than the same chips split up, so splitting costs points
+    (5-6-7-8-9-10 is 45 × 6 = 270; 5-6-7 + 8-9-10 is 54 + 81 = 135);
+  - extending a run raises it, more so at the high end;
+  - taking a chip out of a long run to complete a set, or using a wild in place of a
+    high chip, can cost more than it gains, so every rearrangement is a trade-off.
+- **Power chips and enhancements** change values (§6), e.g. "red runs ×2".
+
+## 4. A combat, and a run
+
+| | |
+|---|---|
+| Hands | 14 chips each, from the shared bag |
+| Turns | Alternate: player 1, player 2, player 1… (solo: every turn is yours) |
+| On your turn | Play (see §2), **or** draw 1 chip from the bag (spending one of the team's draws) |
+| Draws | A shared budget per combat (e.g. 10), shown as pips. **It resets every combat.** |
+| Win | At **End turn**, the board is scored; if it reaches the target, you win the combat. |
+| Lose | The team needs to draw with none left, or the bag is empty. **The run is over.** |
+| Pass a chip | Up to 2 times per combat, hand your partner one chip from your hand (not in solo) |
+| Show hand | Either player can show their hand so the other can plan with them; by default you see only the count. |
+| Turn timer | Optional, off by default. |
+
+**Unused draws** when you win become coins, Balatro-style.
+
+**The run**: 4 antes of 3 combats, each with a target score:
+
+| Ante | Small | Big | Boss |
+|---|---|---|---|
+| 1 | **100** | 150 | 200 |
+| 2 | 250 | 350 | 450 |
+| 3 | 550 | 700 | 850 |
+| 4 | 1000 | 1250 | 1500 (final boss) |
+
+These are placeholders to tune by playing. The draw budget also tightens with the antes
+(12 → 8).
+
+- **Skipping**: a Small or Big combat can be **skipped** for a **tag** (a free reward, e.g.
+  "next shop: a free power chip").
+- **Boss combats** bend a rule, one per ante from a pool:
+
+| Boss | Rule |
+|---|---|
+| The Miser | Draws halved |
+| The Purist | Wilds count as nothing |
+| The Long Way | Runs must be 4 or more |
+| The Splitter | No sets: runs only |
+| The Fog | Your partner's melds are face down until you add to them |
+| The Tax | Every 3rd turn costs a draw, even if you play |
+| The Mirror | You can only add to melds your partner laid, and the other way round |
+| The Leveller | Every meld is worth at most 30 |
+
+## 5. The shop
+
+After every won combat. Coins are the team's (one shared purse). Either player can buy,
+and both see the shop live. **Every price is 0 for now**: the costs below are placeholders
+to set later.
+
+- **Income** (kept now so the economy is ready when prices are set):
+  - a base reward per combat (Small 3, Big 4, Boss 5);
+  - +1 per unused draw;
+  - interest of +1 per 5 coins held (up to +5).
+- **For sale**: 2 **power chips** and 2 **chip packs**, plus the services below, with a
+  **Reroll** of the offers.
+- **Chip packs**: open one and pick 1 of 3 special chips to add to the bag: an enhanced
+  chip, a wild, or a "double" (counts as two consecutive numbers in a run).
+- **Services** (on the bag; you pick the chip from a view of the whole bag):
+
+| Service | Placeholder cost | Effect |
+|---|---|---|
+| Remove | 0 (later ~3) | Take a chip out of the bag for good |
+| Recolour | 0 (later ~3) | Change a chip's colour |
+| Nudge | 0 (later ~2) | A chip's number ±1 |
+| Duplicate | 0 (later ~5) | Add a copy of a chip |
+| Enhance | 0 (later ~4) | Give a chip an enhancement (choose 1 of 2 offered) |
+
+- **Enhancements**:
+
+| Enhancement | Effect |
+|---|---|
+| Bonus | +10 to the value of the meld it's in |
+| Mult | The meld it's in is worth ×1.5 |
+| Gold | +2 coins when the combat is won with it on the board |
+| Glass | Counts as any colour; 1 in 4 chance it shatters (leaves the bag) after the combat |
+| Lucky | 1 in 3 chance to refund a draw when played |
+| Sticky | Once on the board, rearranging can't move it: an anchor |
+
+## 6. Power chips
+
+They sit in the team's **rack** (5 slots), always on. Selling one gets half its price
+back. Rarities: common, uncommon, rare.
+
+| Power chip | Rarity | Ability |
+|---|---|---|
+| Red Hot | common | Red runs are worth ×2 (and the same for each colour: Blue Moon, Yellow Belly, Black Tie) |
+| Big Hands | common | Sets of 4 are worth number × 6 |
+| High Roller | common | Melds of 10 or higher are worth +10 |
+| Hot Hand | common | Your first draw each combat: draw 2, keep 1, put the other back |
+| Banker | common | +1 extra coin per unused draw |
+| Peek | common | See the top 3 chips of the bag |
+| Generous | common | Passing a chip is unlimited |
+| Long Arm | uncommon | Runs of 5 or more are worth × (length + 2) instead of × length |
+| Lucky Seven | uncommon | 7s are wild |
+| Wraparound | uncommon | Runs can wrap 13 → 1 |
+| Colour Blind | uncommon | Sets may repeat one colour |
+| Recycler | uncommon | Once per combat, swap a chip in your hand for the top of the bag (no draw spent) |
+| Second Wind | uncommon | The first time you'd run out of draws, get 2 more |
+| Mirror Hands | rare | At the start of each combat you both see each other's hands |
+| Rainbow | rare | A set of all 4 colours is worth ×2 |
+| Multiplier | rare | The whole board is worth ×1.25 |
+| Dealer's Error | rare | Boss rules don't apply |
+
+## 7. Code layout
+
+Like Baggage Battle: its own folder, never importing another game.
+
+```
+games/rummy-club/
+├─ spec.md          this file
+├─ index.js         mount(app, io, opts): /rummy/, the /rummy namespace
+├─ shared/          UMD, used by server and client
+│  ├─ chips.js      chips and melds: is this a valid set or run (with wilds, power chips, bosses)?
+│  ├─ score.js      a meld's value and the board's score (with enhancements and power chips)
+│  ├─ turn.js       validating a turn: the board before and after, what left your hand
+│  └─ catalogue.js  power chips, enhancements, bosses, services, tags (names, icons, rules, prices)
+├─ server/
+│  ├─ room.js       players, turns, the deal, draws, the shared bag
+│  ├─ run.js        antes, targets, bosses, coins, the shop
+│  └─ rng.js        seeded RNG (its own copy)
+├─ public/          index.html, client.js, style.css
+└─ test/
+```
+
+The app's code registry, splash and isolation test cover it like the other games (game id
+`rummy`, served at `/rummy/`). The splash's game picker gets **Rummy Club** with Co-op and
+Solo.
+
+## 8. Technical design
+
+It's turn-based, so the netcode is much simpler than the action games, but the same
+lessons apply.
+
+- **Server-authoritative turns**: the server holds the bag, the hands, the board, the
+  draws and the purse. Each player sees only their own hand (and their partner's when
+  shown).
+- **Shared rules**: `shared/chips.js`, `score.js` and `turn.js` are the one
+  implementation of "is this meld valid", "what's it worth" and "is this turn legal",
+  with every power chip and boss rule. The client uses them to show valid and invalid
+  melds as you arrange; the server uses them to accept or reject your turn, score the
+  board at End turn and decide the win.
+- **Your turn is local until you end it**: you drag chips around a local copy of the board
+  and your hand. **End turn** sends the final arrangement, and the server validates it
+  against the board it holds. A rejected turn snaps back with the reason. Your partner
+  sees a live preview of your arrangement (throttled, view-only), so you can talk it
+  through.
+- **Nothing hidden leaves the server**: the bag's order is never sent (its contents can
+  be, for the shop and Peek). Draws send the drawn chip only to the player who drew it.
+  A seeded RNG per run makes deals reproducible in tests.
+- **Built in from the start** (from Fire & Water's backlog): server-reserved room codes, a
+  room cap, rate limits, a small `maxHttpBufferSize`, try/catch per room and handler, and
+  a protocol version check.
+- **Controls**: drag and drop, with tap-to-select then tap-to-place as an alternative on
+  phones. Sort your rack by colour or number. Undo within your turn.
+
+## 9. Milestones
+
+1. **Rules core**: chips, melds, scoring and turn validation with tests (wilds,
+   rearranging, undo-on-draw, score going up and down with edits).
+2. **One combat, playable**: deal, alternate turns, draws, the score top left (updated at
+   End turn), target win, out-of-draws loss, co-op and solo, plus the splash entry and
+   join routing.
+3. **The run**: antes, Small, Big and Boss combats with their targets, coins.
+4. **The shop**: services, chip packs and enhancements, all at price 0.
+5. **Power chips**: the rack and the first 10, then the rest.
+6. **Bosses and tags.**
+7. **Polish**: animations, sounds, dev tools (give coins, give a power chip, skip a
+   combat), and real prices.
+
+## 10. Open questions
+
+1. **Targets**: with chip sums, a single good run can score ~100, so round 1's 100 may be
+   easy. The targets in §4 are placeholders to tune once it's playable.
+2. **Sets vs runs**: a set's multiplier is fixed at 4, while a run's grows with its length,
+   so long runs will usually win. Fine as a strategy, or should sets get something extra
+   (e.g. × 5 for a full set of 4)?
