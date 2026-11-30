@@ -101,7 +101,7 @@ A meld's value is the **sum of its chips**, multiplied:
 | Win | At **End turn**, the board is scored; if it reaches the target, you win the combat. |
 | Lose | The team needs to draw with none left, or the bag is empty. **The run is over.** |
 | Pass a chip | Up to 2 times per combat, hand your partner one chip from your hand (not in solo) |
-| Show hand | Either player can show their hand so the other can plan with them; by default you see only the count. |
+| Partner's hand | Either player can look at their partner's hand (the 👁 button; tap again to hide it); by default you see only the count. |
 | Turn timer | Optional, off by default. |
 
 **Unused draws** when you win become coins, Balatro-style.

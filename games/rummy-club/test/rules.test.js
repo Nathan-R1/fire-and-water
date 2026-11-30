@@ -96,8 +96,11 @@ test('a combat: 14 chips each from one shared bag; you see your hand, not your p
   assert.equal(s1.combat.pileCount, 106 - 28);
   assert.ok(!JSON.stringify(s1).includes('"pile"'), 'the bag\'s order is never sent');
   assert.equal(s1.combat.target, 300);
-  g.showHand(r, 'p2');
-  assert.equal(g.snapshot(r, 'p1').combat.partner.hand.length, g.HAND, 'shown');
+  g.showHand(r, 'p1');
+  assert.equal(g.snapshot(r, 'p1').combat.partner.hand.length, g.HAND, 'p1 looks at p2\'s hand');
+  assert.equal(g.snapshot(r, 'p2').combat.partner.hand, null, 'p2 hasn\'t looked');
+  g.showHand(r, 'p1');
+  assert.equal(g.snapshot(r, 'p1').combat.partner.hand, null, 'and hides it again');
 });
 
 test('End turn scores the board and passes the turn', () => {

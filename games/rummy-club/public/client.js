@@ -282,6 +282,7 @@
   swipeSorts($('hand'));
   swipeSorts($('pickerlist'));
   swipeSorts($('bagchips'));
+  swipeSorts($('partner'));
 
   // ---- Moving a whole meld: hold it 2 s, then drag it to a new place on the board ----
   // (your turn only; the order goes with your End turn, and your partner sees it in the preview)
@@ -414,9 +415,9 @@
     const pt = $('partner'); pt.innerHTML = '';
     if (c.partner) {
       const lbl = document.createElement('span');
-      lbl.textContent = `Partner${S.present.includes(c.partner.role) ? '' : ' (away)'}: ${c.partner.count} chips${c.partner.hand ? '' : ' · hidden'}`;
+      lbl.textContent = `Partner${S.present.includes(c.partner.role) ? '' : ' (away)'}: ${c.partner.count} chips${c.partner.hand ? '' : ' · tap 👁 to see them'}`;
       pt.append(lbl);
-      if (c.partner.hand) for (const ch of c.partner.hand) pt.append(chipEl(ch, { small: true }));
+      if (c.partner.hand) for (const ch of sortObjs(c.partner.hand)) pt.append(chipEl(ch, { small: true, onClick: () => chipInfo(ch), onHold: () => chipInfo(ch) }));
     } else pt.textContent = 'Solo';
     const mine = myTurn();
     $('turn').textContent = mine ? 'Your turn: lay chips, then End turn (or Draw)' : `Partner's turn${preview ? ': arranging…' : ''}`;
@@ -465,7 +466,7 @@
     $('pass').disabled = !mine || c.passesLeft === 0;
     $('pass').textContent = c.passesLeft === null ? '🤝 Pass' : `🤝 Pass (${c.passesLeft})`;
     $('show').hidden = S.mode === 'solo';
-    $('show').textContent = c.shown ? '🙈 Hide hand' : '👁 Show hand';
+    $('show').textContent = c.partner && c.partner.hand ? '🙈 Hide partner' : '👁 Partner\'s hand';
     const sa = selectedAction();
     $('use').hidden = !sa;
     if (sa) {

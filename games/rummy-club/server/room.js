@@ -447,7 +447,7 @@ function takeEvents(room) {
   return e;
 }
 
-// What one player sees: their own hand, their partner's only when shown (or with Mirror
+// What one player sees: their own hand, their partner's when they choose to look (or with Mirror
 // Hands), never the order of the bag (except the top 3 with Peek).
 function snapshot(room, role) {
   const chip = (id) => ({ ...room.chips[id] });
@@ -460,7 +460,8 @@ function snapshot(room, role) {
   };
   if (c) {
     const partner = room.roles.find((r) => r !== role);
-    const seePartner = partner && (c.shown[partner] || has(room, 'mirrorhands'));
+    // the 👁 button shows you your partner's hand (or hides it again); Mirror Hands: always
+    const seePartner = partner && (c.shown[role] || has(room, 'mirrorhands'));
     out.combat = {
       target: c.target, score: c.score, momentum: c.momentum, drawsLeft: c.drawsLeft, drawsMax: c.drawsMax, turn: c.turn, turnNo: c.turnNo,
       passesLeft: has(room, 'generous') ? null : c.passesLeft, pileCount: c.pile.length,
