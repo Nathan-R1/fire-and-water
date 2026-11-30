@@ -7,7 +7,7 @@ const Turn = require('../shared/turn');
 const Cat = require('../shared/catalogue');
 const { rng } = require('./rng');
 
-const PROTOCOL = 3;
+const PROTOCOL = 4;
 const ROLES = ['p1', 'p2'];
 const HAND = 14;
 const MAX_HAND = 15; // draw at (or over) this and you put a chip back in the bag after
@@ -279,24 +279,17 @@ function offerPower(room, n) {
   return out;
 }
 const offerEnh = (room) => shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id)).slice(0, 2);
-const offerActions = (room) => shuffle(room, Cat.ACTIONS.map((a) => a.id)).slice(0, 2);
-
-// Buy an action chip: it goes into the bag.
-function buyAction(room, role, i) {
-  const s = room.shop;
-  if (room.phase !== 'shop' || !s.actions[i]) return false;
-  const a = Cat.ACTION_BY_ID[s.actions[i]];
-  if (!canPay(room, a.cost)) return false;
-  pay(room, a.cost);
-  const ch = newChip(room, { action: a.id });
-  room.bag.push(ch.id);
-  s.actions[i] = null;
-  ev(room, 'added', { role, chip: ch });
-  return true;
-}
+// Two random services, each good for one use; an Enhance comes with its 2 enhancements to choose from.
+const offerServices = (room) => shuffle(room, Cat.SERVICES.map((x) => x.id)).slice(0, 2)
+  .map((id) => ({ id, used: false, ...(id === 'enhance' ? { enh: offerEnh(room) } : {}) }));
 
 function openShop(room) {
-  room.shop = { power: offerPower(room, 2), actions: offerActions(room), packs: [{ options: null, taken: false }, { options: null, taken: false }], enh: offerEnh(room), rerolls: 0, ready: {} };
+  room.shop = {
+    power: offerPower(room, 2),
+    packs: [{ options: null, taken: false }, { options: null, taken: false }],
+    services: offerServices(room),
+    rerolls: 0, ready: {},
+  };
   room.phase = 'shop';
   room.combat = null;
 }
@@ -334,10 +327,15 @@ function openPack(room, role, i) {
   const pk = room.shop && room.shop.packs[i];
   if (room.phase !== 'shop' || !pk || pk.options || !canPay(room, Cat.PACK.cost)) return false;
   pay(room, Cat.PACK.cost);
+  // each of the 3: an action chip (1 in 4), a wild (1 in 10), or an enhanced number chip
   const enh = shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id));
-  const plain = () => ({ n: 1 + Math.floor(room.rand() * 13), c: Chips.COLORS[Math.floor(room.rand() * 4)], wild: false });
-  const third = room.rand() < 0.5 ? { n: null, c: null, wild: true, enh: null } : { n: null, c: null, wild: false, enh: null, action: Cat.ACTIONS[Math.floor(room.rand() * Cat.ACTIONS.length)].id };
-  pk.options = [{ ...plain(), enh: enh[0] }, { ...plain(), enh: enh[1] }, third];
+  const pick = (list) => list[Math.floor(room.rand() * list.length)];
+  pk.options = [0, 1, 2].map((k) => {
+    const roll = room.rand();
+    if (roll < 0.25) return { n: null, c: null, wild: false, enh: null, action: pick(Cat.ACTIONS).id };
+    if (roll < 0.35) return { n: null, c: null, wild: true, enh: null };
+    return { n: 1 + Math.floor(room.rand() * 13), c: pick(Chips.COLORS), wild: false, enh: enh[k] };
+  });
   return true;
 }
 
@@ -351,10 +349,12 @@ function pickPack(room, role, i, k) {
   return true;
 }
 
-// A service on a chip in the bag: { kind, id, arg }.
+// One of the shop's two services on a chip in the bag: { i, id, arg }. Each is good once.
 function service(room, role, msg) {
   if (room.phase !== 'shop' || !msg) return false;
-  const sv = Cat.SERVICE_BY_ID[msg.kind];
+  const offer = room.shop.services[msg.i];
+  if (!offer || offer.used) return false;
+  const sv = Cat.SERVICE_BY_ID[offer.id];
   const ch = room.chips[msg.id];
   if (!sv || !ch || !room.bag.includes(ch.id) || !canPay(room, sv.cost)) return false;
   switch (sv.id) {
@@ -374,13 +374,14 @@ function service(room, role, msg) {
     }
     case 'duplicate': room.bag.push(newChip(room, { n: ch.n, c: ch.c, wild: ch.wild, enh: ch.enh, action: ch.action }).id); break;
     case 'enhance':
-      if (!room.shop.enh.includes(msg.arg)) return false;
+      if (!offer.enh.includes(msg.arg)) return false;
       if (ch.action && msg.arg !== 'starting') return false; // an action chip can only be made Starting
       ch.enh = msg.arg;
       break;
     default: return false;
   }
   pay(room, sv.cost);
+  offer.used = true;
   ev(room, 'service', { role, kind: sv.id });
   return true;
 }
@@ -392,8 +393,7 @@ function reroll(room, role) {
   pay(room, cost);
   room.shop.rerolls++;
   room.shop.power = offerPower(room, 2);
-  room.shop.actions = offerActions(room);
-  room.shop.enh = offerEnh(room);
+  room.shop.services = offerServices(room);
   return true;
 }
 
@@ -443,6 +443,7 @@ function snapshot(room, role) {
     v: PROTOCOL, mode: room.mode, roles: room.roles, me: role, present: present(room),
     phase: room.phase, result: room.result, ante: room.ante, blind: room.blind, antes: Cat.TARGETS.length,
     bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length,
+    bag: room.bag.map(chip), // the full bag (every chip the team owns, in play or not)
   };
   if (c) {
     const partner = room.roles.find((r) => r !== role);
@@ -463,12 +464,12 @@ function snapshot(room, role) {
     };
   }
   if (room.shop) {
-    out.shop = { ...JSON.parse(JSON.stringify(room.shop)), bag: room.bag.map(chip), rerollCost: Cat.price(Cat.REROLL.cost + room.shop.rerolls) };
+    out.shop = { ...JSON.parse(JSON.stringify(room.shop)), rerollCost: Cat.price(Cat.REROLL.cost + room.shop.rerolls) };
   }
   return out;
 }
 
 module.exports = {
   PROTOCOL, ROLES, HAND, MAX_HAND, MIN_BAG, MOMENTUM, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
-  endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, buyAction, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
+  endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
 };

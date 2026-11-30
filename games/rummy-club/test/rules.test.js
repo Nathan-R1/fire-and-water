@@ -189,17 +189,23 @@ test('the shop: buy power chips (5 slots), open a pack, services on the bag, eve
   assert.ok(g.pickPack(r, 'p1', 0, 2));
   assert.equal(r.bag.length, bag + 1);
   assert.equal(g.pickPack(r, 'p1', 0, 1), false, 'one per pack');
+  assert.equal(r.shop.services.length, 2, 'two services on offer');
   const target = r.chips[r.bag.find((i) => r.chips[i].n === 5)];
-  assert.ok(g.service(r, 'p1', { kind: 'nudge', id: target.id, arg: 1 }));
+  // each service is good once; try them all by setting the offers
+  const use = (id, arg, extra = {}) => { r.shop.services = [{ id, used: false, ...extra }]; return g.service(r, 'p1', { i: 0, id: target.id, arg }); };
+  assert.ok(use('nudge', 1));
   assert.equal(target.n, 6);
-  assert.ok(g.service(r, 'p1', { kind: 'recolour', id: target.id, arg: target.c === 'r' ? 'b' : 'r' }));
-  assert.ok(g.service(r, 'p1', { kind: 'enhance', id: target.id, arg: r.shop.enh[0] }));
-  assert.equal(target.enh, r.shop.enh[0]);
-  assert.equal(g.service(r, 'p1', { kind: 'enhance', id: target.id, arg: 'nonsense' }), false);
-  assert.ok(g.service(r, 'p1', { kind: 'duplicate', id: target.id }));
-  assert.ok(g.service(r, 'p1', { kind: 'remove', id: target.id }));
+  assert.equal(g.service(r, 'p1', { i: 0, id: target.id, arg: 1 }), false, 'used up');
+  assert.ok(use('recolour', target.c === 'r' ? 'b' : 'r'));
+  assert.equal(use('enhance', 'nonsense', { enh: ['bonus', 'gold'] }), false);
+  assert.ok(use('enhance', 'gold', { enh: ['bonus', 'gold'] }));
+  assert.equal(target.enh, 'gold');
+  assert.ok(use('duplicate'));
+  assert.ok(use('remove'));
   assert.ok(!r.bag.includes(target.id));
+  const before = JSON.stringify(r.shop.services);
   assert.ok(g.reroll(r, 'p1'));
+  assert.notEqual(JSON.stringify(r.shop.services), before, 'fresh services');
 });
 
 test('the next combat starts when everyone is ready; 12 combats in all, then victory', () => {
@@ -344,19 +350,31 @@ test('Refresh swaps up to 3 chips; Stoke adds 0.3 Momentum; Clone copies a chip 
   assert.equal(r.chips[copy.id], undefined, 'gone after the combat');
 });
 
-test('the shop sells action chips into the bag; they can only be enhanced as Starting', () => {
+test('chip packs can hold action chips; an action chip can only be enhanced as Starting', () => {
   const r = room('solo', 33);
   g.winCombat(r);
-  assert.equal(r.shop.actions.length, 2);
-  const bag = r.bag.length;
-  assert.ok(g.buyAction(r, 'p1', 0));
-  assert.equal(r.bag.length, bag + 1);
-  const a = r.chips[r.bag[r.bag.length - 1]];
-  assert.ok(a.action);
-  r.shop.enh = ['mult', 'starting'];
-  assert.equal(g.service(r, 'p1', { kind: 'enhance', id: a.id, arg: 'mult' }), false);
-  assert.ok(g.service(r, 'p1', { kind: 'enhance', id: a.id, arg: 'starting' }));
-  assert.equal(g.service(r, 'p1', { kind: 'nudge', id: a.id, arg: 1 }), false);
+  assert.equal(r.shop.actions, undefined, 'no separate action chip offers');
+  let found = null;
+  for (let k = 0; k < 40 && !found; k++) {
+    r.shop.packs = [{ options: null, taken: false }];
+    g.openPack(r, 'p1', 0);
+    const i = r.shop.packs[0].options.findIndex((o) => o.action);
+    if (i >= 0) { g.pickPack(r, 'p1', 0, i); found = r.chips[r.bag[r.bag.length - 1]]; }
+  }
+  assert.ok(found && found.action, 'an action chip turned up in a pack');
+  const a = found;
+  r.shop.services = [{ id: 'enhance', used: false, enh: ['mult', 'starting'] }, { id: 'enhance', used: false, enh: ['mult', 'starting'] }];
+  assert.equal(g.service(r, 'p1', { i: 0, id: a.id, arg: 'mult' }), false);
+  assert.ok(g.service(r, 'p1', { i: 0, id: a.id, arg: 'starting' }));
+  r.shop.services = [{ id: 'nudge', used: false }];
+  assert.equal(g.service(r, 'p1', { i: 0, id: a.id, arg: 1 }), false);
+});
+
+test('every player sees the full bag in the snapshot', () => {
+  const r = room();
+  const s = g.snapshot(r, 'p1');
+  assert.equal(s.bag.length, r.bag.length);
+  assert.equal(s.combat.left.length, r.combat.pile.length);
 });
 
 test('flushes: 3–4 of a number in one colour × 8; 5–6 × 20', () => {

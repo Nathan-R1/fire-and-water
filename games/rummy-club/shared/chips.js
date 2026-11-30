@@ -3,7 +3,7 @@
 //
 // A chip: { id, n: 1..13 | null, c: 'r' | 'b' | 'y' | 'k' | null, wild: bool, enh: null | enhancement id,
 //          action?: action chip id (played on its own, never in a meld), temp?: a Clone's copy }
-// rules (from rulesFor): power chips and the boss bending the rules.
+// rules (from rulesFor): power strings and the boss bending the rules.
 
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -12,7 +12,7 @@
   const COLORS = ['r', 'b', 'y', 'k'];
   const COLOR_NAME = { r: 'red', b: 'blue', y: 'yellow', k: 'black' };
 
-  // The rules in force: the team's power chips (rack: [ids]) and the boss (unless
+  // The rules in force: the team's power strings (rack: [ids]) and the boss (unless
   // Dealer's Error cancels it).
   function rulesFor(rack = [], bossId = null) {
     const has = (id) => rack.includes(id);
@@ -85,7 +85,7 @@
   }
 
   // What a meld is worth (sum of its chips × 4 for a set of 3, × 6 for a set of 4,
-  // × length for a run), with enhancements and power chips.
+  // × length for a run), with enhancements and power strings.
   // A meld type's multiplier: set of 3 × 4, of 4 × 6 (× 8 with Big Hands), flush × 8,
   // big flush (5–6) × 20, run × its length (× length + 2 from 5 up with Long Arm).
   function baseMult(kind, len, rules) {

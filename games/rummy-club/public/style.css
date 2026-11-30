@@ -58,8 +58,35 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 #over, #shop { position: fixed; inset: 0; background: rgba(5, 20, 14, 0.94); z-index: 15; overflow-y: auto; }
 #over { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
 #over button { min-width: 180px; padding: 12px; font-size: 18px; } #over #newrun { background: #e0a43a; color: #1d1405; }
-#shop { padding: 14px; }
-#shop h2 { margin: 0 0 4px; } #shop h3 { margin: 14px 0 6px; font-size: 15px; opacity: 0.85; }
+#shop { padding: 14px 14px 84px; }
+#shop h3 { margin: 16px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.7; }
+.shophead { display: flex; align-items: baseline; justify-content: space-between; max-width: 520px; }
+.shophead h2 { margin: 0; } .shophead .coins { font-size: 20px; font-weight: 800; }
+#shop .nextup, #shop .hint { font-size: 13px; opacity: 0.75; max-width: 520px; } #shop .hint { opacity: 0.5; margin-top: 2px; }
+.offers { display: flex; gap: 12px; flex-wrap: wrap; }
+.offer { width: 112px; height: 124px; background: #0b261c; border: 2px solid #2f6a52; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px; text-align: center; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.offer:active { transform: scale(0.97); }
+.offer .icon { font-size: 38px; line-height: 1; } .offer .name { font-size: 13px; font-weight: 700; line-height: 1.15; } .offer .sub { font-size: 12px; opacity: 0.8; }
+.offer.common { border-color: #6c7a88; } .offer.uncommon { border-color: #4cc38a; } .offer.rare { border-color: #b48cff; }
+.offer.done { opacity: 0.35; cursor: default; }
+.shopfoot { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; justify-content: center; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: rgba(5, 20, 14, 0.97); border-top: 1px solid #2f6a52; }
+.shopfoot button { padding: 12px 16px; } .shopfoot button.small { font-size: 13px; opacity: 0.85; }
+
+/* the bag: power strings along the top, then the chips */
+#bagview { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 24; display: flex; align-items: center; justify-content: center; }
+#bagview[hidden], #bagprompt[hidden], #infoact[hidden], #pickerclose[hidden] { display: none; }
+#bagview .box { background: #0b261c; border-radius: 12px; padding: 12px; width: min(560px, 94vw); max-height: 88%; display: flex; flex-direction: column; gap: 8px; }
+#bagpowers { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; border-bottom: 1px solid #2f6a52; }
+#bagpowers .none { font-size: 13px; opacity: 0.6; }
+.pstring { display: flex; align-items: center; gap: 6px; flex: none; padding: 4px 10px 4px 4px; border-radius: 999px; background: #3c2b5c; border: 2px solid #b48cff; cursor: pointer; font-size: 13px; font-weight: 700; }
+.pstring.common { border-color: #6c7a88; } .pstring.uncommon { border-color: #4cc38a; }
+.pstring .i { font-size: 18px; }
+#bagtitle { display: flex; flex-direction: column; } #bagtitle small { opacity: 0.6; font-size: 12px; }
+#bagtitle.toggle { cursor: pointer; } #bagtitle.toggle b { text-decoration: underline dotted; text-underline-offset: 4px; }
+#bagprompt { background: #e0a43a; color: #1d1405; font-weight: 700; padding: 6px 10px; border-radius: 8px; }
+#bagchips { display: flex; flex-wrap: wrap; gap: 3px; overflow-y: auto; padding: 6px; background: rgba(0,0,0,0.25); border-radius: 10px; }
+.chip.off { opacity: 0.3; }
+.chip { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
 .card { width: 200px; background: #0b261c; border: 2px solid #2f6a52; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
 .card .top { display: flex; gap: 8px; align-items: center; font-weight: 700; }
@@ -102,7 +129,7 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 #bdtable tr.note td { font-size: 12px; opacity: 0.7; border-top: 0; white-space: normal; }
 #bdtable tr.note td:first-child { padding-top: 8px; }
 
-/* tapping a power chip */
+/* tapping a power string */
 .pchip { cursor: pointer; }
 #info { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 27; display: flex; align-items: center; justify-content: center; }
 #info[hidden] { display: none; }

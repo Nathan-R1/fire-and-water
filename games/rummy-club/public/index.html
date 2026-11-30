@@ -14,7 +14,7 @@
     <div id="runinfo"><b id="blindname">Ante 1 · Small</b><span id="bossinfo"></span></div>
     <div id="draws" title="Draws left this combat"></div>
     <div id="coins" title="Coins">🪙 0</div>
-    <div id="rack" title="Power chips"></div>
+    <div id="rack" title="Power strings: tap one to see what it does"></div>
     <span class="hud-right">
       <span class="settings-wrap">
         <button id="settingsbtn" type="button" aria-label="Settings" aria-haspopup="true" aria-expanded="false">⚙</button>
@@ -23,7 +23,7 @@
           <button id="sortbtn" type="button" role="menuitem">Sort hand: by colour</button>
           <button id="devwin" type="button" role="menuitem" hidden>🛠 Debug: win this combat</button>
           <button id="devcoins" type="button" role="menuitem" hidden>🛠 Debug: +50 coins</button>
-          <button id="devpower" type="button" role="menuitem" hidden>🛠 Debug: give a power chip…</button>
+          <button id="devpower" type="button" role="menuitem" hidden>🛠 Debug: give a power string…</button>
         </div>
       </span>
     </span>
@@ -42,7 +42,7 @@
       <button id="pass" type="button" title="Give the selected chip to your partner">🤝 Pass</button>
       <button id="show" type="button" title="Let your partner see your hand">👁 Show hand</button>
       <button id="recycle" type="button" hidden title="Swap the selected chip for the top of the bag">♻ Recycle</button>
-      <button id="bagbtn" type="button" title="What's left in the bag">👜 Bag</button>
+      <button id="bagbtn" type="button" title="Your bag and power strings">👜 Bag</button>
       <button id="use" type="button" hidden>Use</button>
       <button id="draw" type="button">Draw</button>
       <button id="end" type="button" class="primary">End turn</button>
@@ -52,7 +52,8 @@
   <div id="picker" hidden><div class="box"><b id="pickertitle"></b><div id="pickerlist"></div><button id="pickerclose" type="button">Close</button></div></div>
   <div id="over" hidden><h2 id="overtitle"></h2><p id="overtext"></p><button id="newrun" type="button">New run</button><button id="menu" type="button">Menu</button></div>
   <div id="breakdown" hidden><div class="box"><b>Score breakdown</b><table id="bdtable"></table><button id="bdclose" type="button">Close</button></div></div>
-  <div id="info" hidden><div class="box"><div id="infotop"></div><div id="infotier"></div><div id="infodesc"></div><button id="infoclose" type="button">Close</button></div></div>
+  <div id="info" hidden><div class="box"><div id="infotop"></div><div id="infotier"></div><div id="infodesc"></div><button id="infoact" type="button" class="primary" hidden></button><button id="infoclose" type="button">Close</button></div></div>
+  <div id="bagview" hidden><div class="box"><div id="bagpowers"></div><div id="bagtitle"></div><div id="bagprompt" hidden></div><div id="bagchips"></div><button id="bagclose" type="button">Close</button></div></div>
   <div id="flash" hidden></div>
   <script src="/socket.io/socket.io.js"></script>
   <script src="shared/catalogue.js"></script>

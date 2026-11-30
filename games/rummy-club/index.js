@@ -78,7 +78,6 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
     on('show', mine(() => game.showHand(entry.state, role)));
     on('use', mine((m) => game.useAction(entry.state, role, m)));
     on('scout-pick', mine((id) => game.scoutPick(entry.state, role, id)));
-    on('buy-action', mine((i) => game.buyAction(entry.state, role, i)));
     on('buy', mine((i) => game.buyPower(entry.state, role, i)));
     on('sell', mine((id) => game.sell(entry.state, role, id)));
     on('open-pack', mine((i) => game.openPack(entry.state, role, i)));
@@ -101,7 +100,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
       const melds = board.filter(Array.isArray).map((m) => m.filter((id) => ok.has(id)).map((id) => ({ ...s.chips[id] })));
       socket.to(s.code).emit('preview', { role, board: melds });
     });
-    // Dev only: win the combat, coins, any power chip.
+    // Dev only: win the combat, coins, any power string.
     on('dev-win', mine(() => { if (dev && entry.state.phase === 'combat') game.winCombat(entry.state); }));
     on('dev-coins', mine(() => { if (dev) entry.state.coins += 50; }));
     on('dev-power', mine((id) => {

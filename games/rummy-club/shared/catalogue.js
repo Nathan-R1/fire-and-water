@@ -1,4 +1,4 @@
-// Rummy Club's catalogue: power chips, enhancements, bosses, shop services, and the run's
+// Rummy Club's catalogue: power strings, enhancements, bosses, shop services, and the run's
 // targets. Shared by server (rules) and client (names, icons). Prices are all 0 for now:
 // `cost` is the placeholder to switch on later.
 

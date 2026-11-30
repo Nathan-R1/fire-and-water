@@ -4,7 +4,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, ACTION_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
-  const PROTOCOL = 3;
+  const PROTOCOL = 4;
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
@@ -36,10 +36,39 @@
   showSort();
   $('sortbtn').addEventListener('click', () => setSort(sortBy === 'colour' ? 'number' : 'colour'));
 
-  // A list picker (debug power chips).
+  // Tap does one thing, holding (~0.45 s) another: shop boxes, chips in the bag and packs.
+  function tapHold(el, onTap, onHold, ms = 450) {
+    let t = null, held = false, sx = 0, sy = 0;
+    const cancel = () => { clearTimeout(t); t = null; };
+    el.addEventListener('pointerdown', (e) => { held = false; sx = e.clientX; sy = e.clientY; cancel(); t = setTimeout(() => { t = null; held = true; onHold(); }, ms); });
+    el.addEventListener('pointermove', (e) => { if (t && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel(); });
+    el.addEventListener('pointerleave', cancel);
+    el.addEventListener('pointercancel', cancel);
+    el.addEventListener('pointerup', cancel);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('click', (e) => { e.stopPropagation(); if (held) { held = false; return; } if (onTap) onTap(); });
+  }
+  // What a chip is and does, on a card.
+  function chipInfo(ch) {
+    const act = ch.action && ACTION_BY_ID[ch.action];
+    const enh = ch.enh && ENH_BY_ID[ch.enh];
+    const extra = enh ? ` ${enh.icon} ${enh.name}: ${enh.desc}` : '';
+    if (act) return showInfo(act.icon, act.name, 'action chip', `${act.desc} Play it on its own (tap it, then Use); used up for that combat.${extra}`, 'action');
+    if (ch.wild) return showInfo('★', 'Wild', 'wild chip', `Stands in for any chip in a meld. Worth 1.${extra}`, 'wild');
+    showInfo(String(ch.n), `${RCChips.COLOR_NAME[ch.c]} ${ch.n}`, enh ? `${enh.name} chip` : 'chip', `Worth ${ch.n}.${extra}`, enh ? 'uncommon' : '');
+  }
+  // A power string's card (in the shop you can sell it from here).
+  function powerInfo(id, buy) {
+    const p = POWER_BY_ID[id];
+    const sell = S && S.phase === 'shop' && S.rack.includes(id) ? { label: `Sell · 🪙 ${Math.floor(RCCatalogue.price(p.cost) / 2)}`, fn: () => socket.emit('sell', id) } : null;
+    showInfo(p.icon, p.name, `${p.rarity} power string`, p.desc, p.rarity, buy || sell);
+  }
+
+  // A list picker (debug power strings, a service's options).
   function pickFrom(title, items, onPick) {
     $('pickertitle').textContent = title;
-    const list = $('pickerlist'); list.innerHTML = '';
+    $('pickerclose').hidden = false;
+    const list = $('pickerlist'); list.innerHTML = ''; list.classList.remove('chips');
     for (const it of items) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = it.label;
       b.addEventListener('click', () => { onPick(it.value); $('picker').hidden = true; });
@@ -48,12 +77,12 @@
     $('picker').hidden = false;
   }
   $('pickerclose').addEventListener('click', () => { $('picker').hidden = true; $('pickerlist').classList.remove('chips'); });
-  // A picker of chips (Tutor, Scout); onPick null: just to look (the bag).
+  // A picker of chips (Tutor, Scout, a chip pack): tap to pick, hold to see what one does.
   function pickChip(title, list, onPick, mustPick = false) {
     $('pickerclose').hidden = mustPick;
     $('pickertitle').textContent = title;
     const box = $('pickerlist'); box.innerHTML = ''; box.classList.add('chips');
-    for (const ch of list) box.append(chipEl(ch, { onClick: onPick ? () => { $('picker').hidden = true; box.classList.remove('chips'); onPick(ch.id); } : null }));
+    for (const ch of list) box.append(chipEl(ch, { onHold: () => chipInfo(ch), onClick: onPick ? () => { $('picker').hidden = true; box.classList.remove('chips'); onPick(ch.id); } : () => chipInfo(ch) }));
     if (!list.length) box.textContent = 'Empty.';
     $('picker').hidden = false;
   }
@@ -71,7 +100,7 @@
   });
   $('devwin').addEventListener('click', () => socket.emit('dev-win'));
   $('devcoins').addEventListener('click', () => socket.emit('dev-coins'));
-  $('devpower').addEventListener('click', () => pickFrom('Give a power chip (debug)', RCCatalogue.POWER.map((p) => ({ label: `${p.icon} ${p.name} · ${p.rarity}`, value: p.id })), (id) => socket.emit('dev-power', id)));
+  $('devpower').addEventListener('click', () => pickFrom('Give a power string (debug)', RCCatalogue.POWER.map((p) => ({ label: `${p.icon} ${p.name} · ${p.rarity}`, value: p.id })), (id) => socket.emit('dev-power', id)));
 
   socket.on('event', (e) => {
     if (e.type === 'scored') {
@@ -188,7 +217,7 @@
     socket.emit('recycle', ids[0]);
   });
   $('show').addEventListener('click', () => socket.emit('show'));
-  $('bagbtn').addEventListener('click', () => { if (S && S.combat) pickChip(`👜 Left in the bag (${S.combat.left.length})`, S.combat.left, null); });
+  $('bagbtn').addEventListener('click', () => { if (S && S.combat) openBag(); });
   // The selected action chip (exactly one, in your hand), and the other chips selected with it.
   function selectedAction() {
     if (!myTurn() || !work) return null;
@@ -316,7 +345,9 @@
     if (ch.enh) { const e = document.createElement('span'); e.className = 'enh'; e.textContent = ENH_BY_ID[ch.enh].icon; e.title = `${ENH_BY_ID[ch.enh].name}: ${ENH_BY_ID[ch.enh].desc}`; d.append(e); }
     if (opts.sel) d.classList.add('sel');
     if (opts.isNew) d.classList.add('new');
-    if (opts.onClick) d.addEventListener('click', (e) => { e.stopPropagation(); opts.onClick(); });
+    if (opts.onHold) tapHold(d, opts.onClick, opts.onHold);
+    else if (opts.onClick) d.addEventListener('click', (e) => { e.stopPropagation(); opts.onClick(); });
+    if (opts.off) d.classList.add('off');
     return d;
   }
   const ORDER = { r: 0, b: 1, y: 2, k: 3 };
@@ -339,7 +370,7 @@
     for (const id of S.rack) {
       const p = POWER_BY_ID[id];
       const d = document.createElement('div'); d.className = 'pchip'; d.textContent = p.icon; d.title = `${p.name}: ${p.desc}`;
-      d.addEventListener('click', () => showInfo(p.icon, p.name, `${p.rarity} power chip`, p.desc, p.rarity));
+      d.addEventListener('click', () => powerInfo(id));
       rack.append(d);
     }
     $('over').hidden = S.phase !== 'over';
@@ -349,6 +380,7 @@
       $('newrun').textContent = 'New run'; $('newrun').onclick = () => socket.emit('newrun');
     }
     renderShop();
+    if (!$('bagview').hidden) renderBag();
     if (!c) return;
     $('score').textContent = c.score;
     $('momentum').textContent = `×${c.momentum.toFixed(1)} momentum`;
@@ -423,14 +455,21 @@
     $('recycle').disabled = !mine;
   }
 
-  // A card explaining something you tapped (a power chip).
-  function showInfo(icon, name, tier, desc, tierClass) {
+  // A card explaining something you tapped or held (a power string, a chip, a shop offer).
+  let infoAt = 0, infoAct = null;
+  function showInfo(icon, name, tier, desc, tierClass, action) {
     $('infotop').textContent = `${icon} ${name}`;
     $('infotier').textContent = tier; $('infotier').className = `tier ${tierClass || ''}`;
     $('infodesc').textContent = desc;
+    infoAct = action || null;
+    $('infoact').hidden = !infoAct;
+    if (infoAct) $('infoact').textContent = infoAct.label;
     $('info').hidden = false;
+    infoAt = Date.now();
   }
-  $('info').addEventListener('click', () => { $('info').hidden = true; });
+  // any tap closes it (not the lift of the finger that held something down to open it)
+  $('info').addEventListener('click', () => { if (Date.now() - infoAt > 350) $('info').hidden = true; });
+  $('infoact').addEventListener('click', (e) => { e.stopPropagation(); const a = infoAct; $('info').hidden = true; if (a) a.fn(); });
 
   // ---- Score breakdown (tap the score): the scored board by meld type ----
   function showBreakdown() {
@@ -455,7 +494,7 @@
       const r = row(key, label, RCChips.baseMult(a.kind, len, R), { set3: 20, set4: 21, flush: 22, bigflush: 23 }[key] || len);
       const chipsTotal = RCChips.chipSum(m);
       r.melds++; r.chips += chipsTotal; r.base += chipsTotal * r.mult; r.value += a.value;
-      // what moved it off chips × mult: enhanced chips (*), and/or power chips or the boss (**)
+      // what moved it off chips × mult: enhanced chips (*), and/or power strings or the boss (**)
       if (m.some((ch) => ch.enh === 'bonus' || ch.enh === 'mult')) r.byChips = true;
       const plain = RCChips.analyse(m.map((ch) => ({ ...ch, enh: ch.enh === 'bonus' || ch.enh === 'mult' ? null : ch.enh })), R);
       if (plain.ok && plain.value !== chipsTotal * r.mult) r.byPowers = true;
@@ -464,7 +503,7 @@
     const tr = (cells, cls) => { const x = document.createElement('tr'); if (cls) x.className = cls; for (const [v, k] of cells) { const td = document.createElement(cls === 'head' ? 'th' : 'td'); td.textContent = v; if (k) td.className = k; x.append(td); } t.append(x); };
     tr([['Meld'], ['Melds'], ['Chips'], ['Mult'], ['Points']], 'head');
     // Points are what the melds are really worth; * marks a row where that isn't just
-    // chips × mult (an enhanced chip, a power chip or the boss changed it)
+    // chips × mult (an enhanced chip, a power string or the boss changed it)
     let value = 0, anyChips = false, anyPowers = false;
     for (const r of [...rows.values()].sort((a, b) => a.order - b.order)) {
       const marks = [r.byChips ? '*' : '', r.byPowers ? '**' : ''].filter(Boolean).join(' ');
@@ -474,7 +513,7 @@
     }
     tr([['Board'], [''], [''], [''], [value]], 'sum');
     let board = value;
-    if (R.multiplier) { board = Math.round(value * 1.25); tr([['✖ Multiplier power chip'], [''], [''], ['×1.25', 'mult'], [board]]); }
+    if (R.multiplier) { board = Math.round(value * 1.25); tr([['✖ Multiplier power string'], [''], [''], ['×1.25', 'mult'], [board]]); }
     tr([['Momentum'], [''], [''], [`×${c.momentum.toFixed(1)}`, 'mult'], [Math.round(board * c.momentum)]]);
     tr([['Score'], [''], [''], [''], [c.score]], 'total');
     if (Math.round(board * c.momentum) !== c.score) tr([['(a draw reset Momentum: the score updates at the next End turn)'], [''], [''], [''], ['']], 'none');
@@ -488,92 +527,141 @@
   $('bdclose').addEventListener('click', () => { $('breakdown').hidden = true; });
   $('breakdown').addEventListener('click', (e) => { if (e.target === $('breakdown')) $('breakdown').hidden = true; });
 
-  // ---- Shop ----
-  let svc = null; // { kind, id } while choosing a chip / option for a service
+  // ---- The bag: power strings along the top, then the chips ----
+  // In a combat, tap the title to switch between what's left in the bag and the full bag
+  // (every chip, in play or not). pick: { title, ok(chip) → reason | null, onPick(id) }.
+  let bagFull = false, bagPick = null;
+  const ORDERED = (list) => list.slice().sort((a, b) => (a.action ? 1 : 0) - (b.action ? 1 : 0) || (a.wild - b.wild) || (ORDER[a.c] - ORDER[b.c]) || (a.n - b.n));
+  function openBag(pick = null) {
+    bagPick = pick;
+    bagFull = false;
+    $('bagview').hidden = false;
+    renderBag();
+  }
+  function closeBag() { $('bagview').hidden = true; bagPick = null; }
+  $('bagclose').addEventListener('click', closeBag);
+  $('bagview').addEventListener('click', (e) => { if (e.target === $('bagview')) closeBag(); });
+  $('bagtitle').addEventListener('click', () => { if (S && S.combat && !bagPick) { bagFull = !bagFull; renderBag(); } });
+  function renderBag() {
+    if (!S) return;
+    const pw = $('bagpowers'); pw.innerHTML = '';
+    for (const id of S.rack) {
+      const p = POWER_BY_ID[id];
+      const d = document.createElement('div'); d.className = `pstring ${p.rarity}`;
+      d.innerHTML = '<span class="i"></span><span class="n"></span>';
+      d.children[0].textContent = p.icon; d.children[1].textContent = p.name;
+      d.addEventListener('click', () => powerInfo(id));
+      pw.append(d);
+    }
+    if (!S.rack.length) { const e = document.createElement('div'); e.className = 'none'; e.textContent = 'No power strings yet'; pw.append(e); }
+    const inCombat = !!S.combat && !bagPick;
+    const list = inCombat && !bagFull ? S.combat.left : S.bag;
+    $('bagtitle').classList.toggle('toggle', inCombat);
+    $('bagtitle').innerHTML = '';
+    const t = document.createElement('b');
+    t.textContent = inCombat ? (bagFull ? `👜 Full bag · ${S.bag.length} chips` : `👜 ${list.length} left in the bag`) : `👜 Your bag · ${S.bag.length} chips`;
+    $('bagtitle').append(t);
+    if (inCombat) { const k = document.createElement('small'); k.textContent = bagFull ? 'every chip, in play or not · tap for what\'s left' : 'tap for the full bag'; $('bagtitle').append(k); }
+    $('bagprompt').hidden = !bagPick;
+    $('bagprompt').textContent = bagPick ? bagPick.title : '';
+    const box = $('bagchips'); box.innerHTML = '';
+    for (const ch of ORDERED(list)) {
+      const why = bagPick && bagPick.ok ? bagPick.ok(ch) : null;
+      box.append(chipEl(ch, {
+        small: true, off: !!why, onHold: () => chipInfo(ch),
+        onClick: bagPick ? () => { if (why) return flash(esc(why), 1500); const p = bagPick; closeBag(); p.onPick(ch.id); } : () => chipInfo(ch),
+      }));
+    }
+    $('bagchips').classList.toggle('picking', !!bagPick);
+  }
+
+  // ---- Shop: 2 power strings, 2 chip packs, 2 services. Tap to buy, hold for details ----
+  let myPack = null; // the pack you just opened: show its chips when they arrive
   function renderShop() {
     const sh = S.shop;
     const el = $('shop');
     el.hidden = S.phase !== 'shop' || !sh;
-    if (el.hidden) { svc = null; return; }
+    if (el.hidden) { myPack = null; return; }
     const nextBlind = (S.blind + 1) % 3, nextAnte = S.ante + (S.blind === 2 ? 1 : 0);
     const nb = nextBlind === 2 ? BOSS_BY_ID[S.bosses[nextAnte]] : null;
     el.innerHTML = '';
-    const h = (tag, text, parent = el) => { const x = document.createElement(tag); if (text !== undefined) x.textContent = text; parent.append(x); return x; };
-    h('h2', `Shop · 🪙 ${S.coins}`);
-    h('div', `Next: Ante ${nextAnte + 1} · ${BLINDS[nextBlind]} · target ${TARGETS[nextAnte][nextBlind]}${nb ? ` · ${nb.icon} ${nb.name}: ${nb.desc}` : ''}`);
-    if (!RCCatalogue.PRICES_ON) h('div', 'Everything is free for now (prices to come).').style.opacity = 0.7;
-    const card = (icon, name, tier, desc, button, onClick, disabled) => {
-      const c = document.createElement('div'); c.className = 'card';
-      c.innerHTML = `<div class="top"><span></span><span></span></div>${tier ? '<div class="tier"></div>' : ''}<div class="desc"></div>`;
-      c.querySelector('.top').children[0].textContent = icon; c.querySelector('.top').children[1].textContent = name;
-      if (tier) { c.querySelector('.tier').textContent = tier; c.querySelector('.tier').classList.add(tier); }
-      c.querySelector('.desc').textContent = desc;
-      if (button) { const b = document.createElement('button'); b.type = 'button'; b.textContent = button; b.disabled = !!disabled; b.addEventListener('click', onClick); c.append(b); }
-      return c;
+    const h = (tag, text, parent = el, cls) => { const x = document.createElement(tag); if (text !== undefined) x.textContent = text; if (cls) x.className = cls; parent.append(x); return x; };
+    const head = h('div', undefined, el, 'shophead');
+    h('h2', 'Shop', head); h('span', `🪙 ${S.coins}`, head, 'coins');
+    h('div', `Next: ${BLINDS[nextBlind]} · target ${TARGETS[nextAnte][nextBlind]}${nb ? ` · ${nb.icon} ${nb.name}: ${nb.desc}` : ''}`, el, 'nextup');
+    h('div', `Tap to buy · hold for details${RCCatalogue.PRICES_ON ? '' : ' · everything is free for now'}`, el, 'hint');
+    const cost = (n) => `🪙 ${RCCatalogue.price(n)}`;
+    // a square offer: icon, name, price (or "Sold" / "Used")
+    const offer = (parent, icon, name, sub, { tap, hold, done, tier }) => {
+      const b = h('div', undefined, parent, `offer${done ? ' done' : ''}${tier ? ` ${tier}` : ''}`);
+      h('div', icon, b, 'icon'); h('div', name, b, 'name'); h('div', done || sub, b, 'sub');
+      tapHold(b, done ? null : tap, hold);
     };
-    h('h3', `Power chips (rack ${S.rack.length}/${RCCatalogue.RACK_SLOTS})`);
-    const pr = h('div', undefined); pr.className = 'row';
+    const section = (title) => { h('h3', title); return h('div', undefined, el, 'offers'); };
+
+    const full = S.rack.length >= RCCatalogue.RACK_SLOTS;
+    const pr = section(`Power strings · ${S.rack.length}/${RCCatalogue.RACK_SLOTS}`);
     sh.power.forEach((id, i) => {
-      if (!id) return;
+      if (!id) return offer(pr, '✓', 'Bought', '', { done: 'Sold', hold: () => {} });
       const p = POWER_BY_ID[id];
-      pr.append(card(p.icon, p.name, p.rarity, p.desc, `Buy · 🪙 ${RCCatalogue.price(p.cost)}`, () => socket.emit('buy', i), S.rack.length >= RCCatalogue.RACK_SLOTS));
+      const buy = () => (full ? flash(`Your power strings are full (${RCCatalogue.RACK_SLOTS}): open the bag and tap one to sell it`, 2500) : socket.emit('buy', i));
+      offer(pr, p.icon, p.name, cost(p.cost), { tier: p.rarity, tap: buy, hold: () => powerInfo(id, { label: `Buy · ${cost(p.cost)}`, fn: buy }) });
     });
-    if (!sh.power.some(Boolean)) h('div', 'Sold out.', pr);
-    h('h3', 'Action chips (go in the bag; play one on its own to use it, once per combat)');
-    const ar = h('div', undefined); ar.className = 'row';
-    (sh.actions || []).forEach((id, i) => {
-      if (!id) return;
-      const a = ACTION_BY_ID[id];
-      ar.append(card(a.icon, a.name, null, a.desc, `Buy · 🪙 ${RCCatalogue.price(a.cost)}`, () => socket.emit('buy-action', i)));
-    });
-    if (!(sh.actions || []).some(Boolean)) h('div', 'Sold out.', ar);
-    h('h3', 'Chip packs');
-    const pk = h('div', undefined); pk.className = 'row';
+    if (!sh.power.length) h('div', 'Nothing left to offer.', pr, 'none');
+
+    const pk = section('Chip packs');
+    const P = RCCatalogue.PACK;
     sh.packs.forEach((p, i) => {
-      if (!p.options) { pk.append(card(RCCatalogue.PACK.icon, RCCatalogue.PACK.name, null, RCCatalogue.PACK.desc, `Open · 🪙 ${RCCatalogue.price(RCCatalogue.PACK.cost)}`, () => socket.emit('open-pack', i))); return; }
-      const c = card(RCCatalogue.PACK.icon, p.taken ? 'Taken' : 'Pick one', null, p.taken ? 'Added to the bag.' : 'Tap a chip to add it to the bag.');
-      const r = document.createElement('div'); r.className = 'row';
-      p.options.forEach((o, k) => r.append(chipEl({ id: -1, ...o }, { onClick: p.taken ? null : () => socket.emit('pick-pack', { i, k }) })));
-      c.append(r); pk.append(c);
+      const info = () => showInfo(P.icon, P.name, 'chip pack', 'Open it and pick 1 of 3 chips to add to your bag: enhanced chips, wilds or action chips. Hold a chip inside to see what it does.', 'uncommon');
+      if (p.taken) return offer(pk, P.icon, P.name, '', { done: 'Opened', hold: info });
+      if (p.options) return offer(pk, P.icon, P.name, 'Open: pick one', { tap: () => showPack(i), hold: info });
+      offer(pk, P.icon, P.name, cost(P.cost), { tap: () => { myPack = i; socket.emit('open-pack', i); }, hold: info });
     });
-    h('h3', 'Services (pick one, then a chip from the bag)');
-    const sv = h('div', undefined); sv.className = 'row';
-    for (const s of SERVICES) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = `svc${svc && svc.kind === s.id ? ' on' : ''}`;
-      b.textContent = `${s.icon} ${s.name} · 🪙 ${RCCatalogue.price(s.cost)}`; b.title = s.desc;
-      b.addEventListener('click', () => { svc = svc && svc.kind === s.id ? null : { kind: s.id }; renderShop(); });
-      sv.append(b);
-    }
-    if (svc) {
-      const s = RCCatalogue.SERVICE_BY_ID[svc.kind];
-      h('div', svc.id ? 'Now choose:' : `${s.name}: ${s.desc} Tap a chip.`).style.margin = '6px 0';
-      if (svc.id) {
-        const opts = h('div', undefined); opts.className = 'row';
-        const ch = sh.bag.find((x) => x.id === svc.id);
-        if (ch) opts.append(chipEl(ch));
-        const choose = (label, arg) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', () => { socket.emit('service', { kind: svc.kind, id: svc.id, arg }); svc = null; }); opts.append(b); };
-        if (svc.kind === 'recolour') for (const c of RCChips.COLORS) choose(RCChips.COLOR_NAME[c], c);
-        if (svc.kind === 'nudge') { choose('−1', -1); choose('+1', 1); }
-        if (svc.kind === 'enhance') for (const e of sh.enh) choose(`${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}: ${ENH_BY_ID[e].desc}`, e);
-      }
-    }
-    h('h3', `The bag (${sh.bag.length} chips)`);
-    const bag = h('div', undefined); bag.className = 'bag';
-    const order = sh.bag.slice().sort((a, b) => (a.wild - b.wild) || (ORDER[a.c] - ORDER[b.c]) || (a.n - b.n));
-    for (const ch of order) {
-      bag.append(chipEl(ch, { small: true, sel: svc && svc.id === ch.id, onClick: svc ? () => {
-        if (['remove', 'duplicate'].includes(svc.kind)) { socket.emit('service', { kind: svc.kind, id: ch.id }); svc = null; } else { svc = { kind: svc.kind, id: ch.id }; renderShop(); }
-      } : null }));
-    }
-    h('h3', 'Your rack');
-    const rk = h('div', undefined); rk.className = 'row';
-    for (const id of S.rack) { const p = POWER_BY_ID[id]; rk.append(card(p.icon, p.name, p.rarity, p.desc, 'Sell', () => socket.emit('sell', id))); }
-    if (!S.rack.length) h('div', 'Empty.', rk);
-    const end = h('div', undefined); end.className = 'row'; end.style.marginTop = '16px';
-    const rr = document.createElement('button'); rr.type = 'button'; rr.textContent = `🎲 Reroll · 🪙 ${sh.rerollCost}`; rr.addEventListener('click', () => socket.emit('reroll')); end.append(rr);
+
+    const sv = section('Services');
+    sh.services.forEach((o, i) => {
+      const x = RCCatalogue.SERVICE_BY_ID[o.id];
+      const desc = o.enh ? `${x.desc} On offer: ${o.enh.map((e) => `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}`).join(' or ')}.` : x.desc;
+      offer(sv, x.icon, x.name, cost(x.cost), { done: o.used ? 'Used' : null, tap: () => useService(i), hold: () => showInfo(x.icon, x.name, 'service', `${desc} Pick the chip from your bag.`, '') });
+    });
+
+    const end = h('div', undefined, el, 'shopfoot');
+    const btn = (text, fn, cls) => { const b = h('button', text, end, cls); b.type = 'button'; b.addEventListener('click', fn); return b; };
+    btn(`🎲 Reroll · 🪙 ${sh.rerollCost}`, () => socket.emit('reroll'), 'small');
+    btn('👜 Bag', () => openBag());
     const ready = me && sh.ready[me];
-    const nx = document.createElement('button'); nx.type = 'button'; nx.className = 'primary';
-    nx.textContent = ready ? 'Waiting for your partner…' : 'Next combat ▶'; nx.disabled = !!ready;
-    nx.addEventListener('click', () => socket.emit('next')); end.append(nx);
+    const nx = btn(ready ? 'Waiting for your partner…' : 'Next combat ▶', () => socket.emit('next'), 'primary');
+    nx.disabled = !!ready;
+
+    // the pack you opened has its chips: show them
+    if (myPack !== null && sh.packs[myPack] && sh.packs[myPack].options) { const i = myPack; myPack = null; if (!sh.packs[i].taken) showPack(i); }
+  }
+  function showPack(i) {
+    const p = S.shop.packs[i];
+    if (!p || !p.options || p.taken) return;
+    pickChip(`${RCCatalogue.PACK.icon} Pick one for your bag · hold to see what it does`, p.options.map((o, k) => ({ id: -1 - k, ...o })), (id) => socket.emit('pick-pack', { i, k: -1 - id }));
+  }
+  // A service: pick the chip from the bag, then (for some) what to do to it.
+  function useService(i) {
+    const o = S.shop.services[i];
+    const x = RCCatalogue.SERVICE_BY_ID[o.id];
+    const send = (id, arg) => socket.emit('service', { i, id, arg });
+    const fixed = (ch) => (ch.action ? 'Action chips can\'t be changed like that' : ch.wild ? 'Wilds can\'t be changed like that' : null);
+    const verbs = { remove: 'take out of the bag for good', recolour: 'recolour', nudge: 'nudge ±1', duplicate: 'copy', enhance: 'enhance' };
+    const ok = {
+      remove: () => (S.bag.length <= 40 ? 'The bag can\'t get any smaller' : null),
+      recolour: fixed, nudge: fixed,
+      enhance: (ch) => (ch.action && !o.enh.includes('starting') ? 'Action chips can only be made Starting' : null),
+    }[o.id];
+    openBag({
+      title: `${x.icon} ${x.name}: tap a chip to ${verbs[o.id]}`, ok,
+      onPick: (id) => {
+        const ch = S.bag.find((c) => c.id === id);
+        if (o.id === 'recolour') return pickFrom(`${x.icon} Recolour to…`, RCChips.COLORS.filter((c) => c !== ch.c).map((c) => ({ label: RCChips.COLOR_NAME[c], value: c })), (c) => send(id, c));
+        if (o.id === 'nudge') return pickFrom(`${x.icon} Nudge ${ch.n} to…`, [-1, 1].filter((d) => ch.n + d >= 1 && ch.n + d <= 13).map((d) => ({ label: String(ch.n + d), value: d })), (d) => send(id, d));
+        if (o.id === 'enhance') return pickFrom(`${x.icon} Enhance with…`, o.enh.filter((e) => !ch.action || e === 'starting').map((e) => ({ label: `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}: ${ENH_BY_ID[e].desc}`, value: e })), (e) => send(id, e));
+        send(id);
+      },
+    });
   }
 })();

@@ -17,7 +17,7 @@ Decided so far:
 
 A co-op (or solo) roguelike rummy game. You and a partner lay sets and runs of numbered
 chips on a shared board to build its total value up to a target before your draws run out.
-Between combats you visit a shop to reshape the bag and buy **power chips** with abilities
+Between combats you visit a shop to reshape the bag and buy **power strings** with abilities
 that bend the rules. The genre is rummy tile games; the run structure, economy and
 rule-bending power-ups take their cue from deck-building roguelikes like Balatro. The
 names, art and specific cards are our own.
@@ -86,7 +86,7 @@ A meld's value is the **sum of its chips**, multiplied:
   board's score (×1.1, ×1.2, …), shown next to the score. Any draw resets it to ×1.0, so
   steady play pays and hoarding chips with draws costs a real share of the score. (The
   Tax's forced draw doesn't reset it: you still played.)
-- **Power chips and enhancements** change values (§6), e.g. "red runs ×2".
+- **Power strings and enhancements** change values (§6), e.g. "red runs ×2".
 
 ## 4. A combat, and a run
 
@@ -118,7 +118,7 @@ These are placeholders to tune by playing. The draw budget also tightens with th
 (12 → 8).
 
 - **Skipping**: a Small or Big combat can be **skipped** for a **tag** (a free reward, e.g.
-  "next shop: a free power chip").
+  "next shop: a free power string").
 - **Boss combats** bend a rule, one per ante from a pool:
 
 | Boss | Rule |
@@ -142,11 +142,19 @@ to set later.
   - a base reward per combat (Small 3, Big 4, Boss 5);
   - +1 per unused draw;
   - interest of +1 per 5 coins held (up to +5).
-- **For sale**: 2 **power chips** and 2 **chip packs**, plus the services below, with a
-  **Reroll** of the offers.
-- **Chip packs**: open one and pick 1 of 3 special chips to add to the bag: an enhanced
-  chip, a wild, or a "double" (counts as two consecutive numbers in a run).
-- **Services** (on the bag; you pick the chip from a view of the whole bag):
+- **Layout**, top to bottom, each offer a square box with its icon (tap to buy, hold for
+  what it does):
+  1. 2 random **power strings**;
+  2. 2 **chip packs**: open one and pick 1 of 3 chips for the bag (hold a chip to see what
+     it does). Each is an action chip (1 in 4), a wild (1 in 10) or an enhanced number chip;
+  3. 2 random **services**, each good once. Buying one opens the bag to pick the chip
+     (then the colour, ±1 or enhancement where it needs one).
+  Along the bottom: **Reroll** (new power strings and services), **Bag**, **Next combat**.
+- **The bag view** (shop and combat): your power strings along the top (tap for details;
+  sell one from its card in the shop), then the chips (hold one for details). In a combat,
+  tap the title to switch between what's left in the bag and the full bag (every chip,
+  in play or not).
+- **Services** (2 of these on offer each shop):
 
 | Service | Placeholder cost | Effect |
 |---|---|---|
@@ -172,8 +180,7 @@ to set later.
 Chips in the bag like any other, played **on their own** from your hand (tap it, then
 **Use**) for an effect. Using one doesn't end your turn, spend a draw, change Momentum
 (except Stoke) or count as your turn's play. It's **used up for this combat only** and is
-back in the bag for the next. They're sold in the shop's Action chips row, can turn up in
-chip packs, and the only enhancement they take is Starting (so one can be guaranteed in an
+back in the bag for the next. They turn up in chip packs, and the only enhancement they take is Starting (so one can be guaranteed in an
 opening hand). They can't go in melds.
 
 | Action chip | Effect |
@@ -186,12 +193,14 @@ opening hand). They can't go in melds.
 
 The 👜 Bag button shows what's left in the bag (sorted, never in order), so you can plan.
 
-## 6. Power chips
+## 6. Power strings
+
+(Renamed from power chips: they're bag modifiers, not chips.)
 
 They sit in the team's **rack** (5 slots), always on. Selling one gets half its price
 back. Rarities: common, uncommon, rare.
 
-| Power chip | Rarity | Ability |
+| Power string | Rarity | Ability |
 |---|---|---|
 | Red Hot | common | Red runs are worth ×2 (and the same for each colour: Blue Moon, Yellow Belly, Black Tie) |
 | Big Hands | common | Sets of 4 are worth × 8 instead of × 6 |
@@ -220,10 +229,10 @@ games/rummy-club/
 ├─ spec.md          this file
 ├─ index.js         mount(app, io, opts): /rummy/, the /rummy namespace
 ├─ shared/          UMD, used by server and client
-│  ├─ chips.js      chips and melds: is this a valid set or run (with wilds, power chips, bosses)?
-│  ├─ score.js      a meld's value and the board's score (with enhancements and power chips)
+│  ├─ chips.js      chips and melds: is this a valid set or run (with wilds, power strings, bosses)?
+│  ├─ score.js      a meld's value and the board's score (with enhancements and power strings)
 │  ├─ turn.js       validating a turn: the board before and after, what left your hand
-│  └─ catalogue.js  power chips, enhancements, bosses, services, tags (names, icons, rules, prices)
+│  └─ catalogue.js  power strings, enhancements, bosses, services, tags (names, icons, rules, prices)
 ├─ server/
 │  ├─ room.js       players, turns, the deal, draws, the shared bag
 │  ├─ run.js        antes, targets, bosses, coins, the shop
@@ -246,7 +255,7 @@ lessons apply.
   shown).
 - **Shared rules**: `shared/chips.js`, `score.js` and `turn.js` are the one
   implementation of "is this meld valid", "what's it worth" and "is this turn legal",
-  with every power chip and boss rule. The client uses them to show valid and invalid
+  with every power string and boss rule. The client uses them to show valid and invalid
   melds as you arrange; the server uses them to accept or reject your turn, score the
   board at End turn and decide the win.
 - **Your turn is local until you end it**: you drag chips around a local copy of the board
@@ -272,10 +281,10 @@ lessons apply.
    join routing.
 3. ✅ **The run**: antes, Small, Big and Boss combats with their targets, coins.
 4. ✅ **The shop**: services, chip packs and enhancements, all at price 0.
-5. ✅ **Power chips** (all 20): the rack and the first 10, then the rest.
+5. ✅ **Power strings** (all 20): the rack and the first 10, then the rest.
 6. **Bosses and tags**: 6 bosses built (The Miser, Purist, Long Way, Splitter, Tax,
    Leveller); The Fog, The Mirror and skip-for-a-tag still to do.
-7. **Polish**: animations, sounds, dev tools (give coins, give a power chip, skip a
+7. **Polish**: animations, sounds, dev tools (give coins, give a power string, skip a
    combat), and real prices.
 
 ## 10. Open questions
