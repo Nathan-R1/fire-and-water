@@ -236,3 +236,26 @@ test('leaving on your turn hands it to your partner', () => {
   g.leave(r, 's-p1');
   assert.equal(r.combat.turn, 'p2');
 });
+
+test('Starting chips are always dealt into the opening hands (a random pick if too many)', () => {
+  const r = room('coop', 21);
+  const marked = r.bag.slice(0, 5);
+  for (const i of marked) r.chips[i].enh = 'starting';
+  g.startCombat(r);
+  const dealt = [...r.combat.hands.p1, ...r.combat.hands.p2];
+  for (const i of marked) assert.ok(dealt.includes(i), 'dealt');
+  assert.equal(r.combat.hands.p1.length, g.HAND);
+  assert.equal(r.combat.hands.p2.length, g.HAND);
+  assert.ok(r.combat.hands.p1.some((i) => marked.includes(i)) && r.combat.hands.p2.some((i) => marked.includes(i)), 'shared between you');
+  // more than fit in two hands (28): every hand chip is a starting chip, the rest wait in the bag
+  for (const i of r.bag.slice(0, 40)) r.chips[i].enh = 'starting';
+  g.startCombat(r);
+  for (const i of [...r.combat.hands.p1, ...r.combat.hands.p2]) assert.equal(r.chips[i].enh, 'starting');
+  assert.equal(r.combat.hands.p1.length + r.combat.hands.p2.length, 2 * g.HAND);
+  assert.equal(r.combat.pile.filter((i) => r.chips[i].enh === 'starting').length, 40 + 5 - 28 - (r.bag.slice(0, 40).filter((i) => marked.includes(i)).length));
+  // solo: up to 14
+  const s = room('solo', 22);
+  for (const i of s.bag.slice(0, 20)) s.chips[i].enh = 'starting';
+  g.startCombat(s);
+  assert.ok(s.combat.hands.p1.every((i) => s.chips[i].enh === 'starting'));
+});

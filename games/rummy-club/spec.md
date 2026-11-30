@@ -155,7 +155,7 @@ to set later.
 | Gold | +2 coins when the combat is won with it on the board |
 | Glass | Counts as any colour; 1 in 4 chance it shatters (leaves the bag) after the combat |
 | Lucky | 1 in 3 chance to refund a draw when played |
-| Sticky | Once on the board, rearranging can't move it: an anchor |
+| Starting | Always dealt into your or your partner's opening hand; with more starting chips than fit (14 solo, 28 in co-op) a random pick |
 
 ## 6. Power chips
 

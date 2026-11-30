@@ -45,7 +45,7 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 .chip.wild { color: #8b2fc9; }
 .chip .as { position: absolute; bottom: 2px; font-size: 10px; opacity: 0.75; }
 .chip .enh { position: absolute; top: 1px; right: 3px; font-size: 11px; color: #5a3fa0; }
-.chip.enh-gold { background: #ffe08a; } .chip.enh-glass { background: linear-gradient(135deg, #e8f6ff, #cfe8f7); } .chip.enh-mult { background: #ffd6d0; } .chip.enh-bonus { background: #d6f0ff; } .chip.enh-lucky { background: #dff5d6; }
+.chip.enh-gold { background: #ffe08a; } .chip.enh-glass { background: linear-gradient(135deg, #e8f6ff, #cfe8f7); } .chip.enh-mult { background: #ffd6d0; } .chip.enh-bonus { background: #d6f0ff; } .chip.enh-lucky { background: #dff5d6; } .chip.enh-starting { background: #fff3b8; }
 .chip.sel { transform: translateY(-8px); box-shadow: 0 0 0 3px #ffd27a, 0 6px 10px rgba(0,0,0,0.4); }
 .chip.new { outline: 2px solid #7fd1a8; }
 #flash { position: fixed; top: 22%; left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.8); padding: 12px 20px; border-radius: 12px; font-size: 20px; z-index: 30; pointer-events: none; text-align: center; }

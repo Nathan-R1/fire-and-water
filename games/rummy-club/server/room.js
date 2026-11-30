@@ -41,8 +41,14 @@ const ev = (room, type, extra = {}) => room.events.push({ type, ...extra });
 
 function startCombat(room) {
   const pile = shuffle(room, room.bag);
-  const hands = {};
-  for (const r of room.roles) hands[r] = pile.splice(0, HAND);
+  const hands = Object.fromEntries(room.roles.map((r) => [r, []]));
+  // Starting chips are dealt first, shared out between the hands (more than fit: a
+  // random pick, as the pile is already shuffled); the rest of each hand from the pile.
+  const starters = pile.filter((id) => room.chips[id].enh === 'starting').slice(0, HAND * room.roles.length);
+  const offset = Math.floor(room.rand() * room.roles.length);
+  starters.forEach((id, i) => hands[room.roles[(i + offset) % room.roles.length]].push(id));
+  for (const id of starters) pile.splice(pile.indexOf(id), 1);
+  for (const r of room.roles) hands[r].push(...pile.splice(0, HAND - hands[r].length));
   let draws = Cat.DRAWS[room.ante];
   if (bossActive(room) === 'miser') draws = Math.ceil(draws / 2);
   room.combat = {

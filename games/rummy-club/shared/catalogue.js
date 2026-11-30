@@ -38,6 +38,7 @@
     { id: 'gold', icon: '$', name: 'Gold', desc: '+2 coins if it\'s on the board when you win the combat.' },
     { id: 'glass', icon: '◇', name: 'Glass', desc: 'Counts as any colour. 1 in 4 chance it shatters after a combat it was played in.' },
     { id: 'lucky', icon: '☘', name: 'Lucky', desc: '1 in 3 chance to refund a draw when played.' },
+    { id: 'starting', icon: '⭐', name: 'Starting', desc: 'Always dealt into your or your partner\'s opening hand (a random pick if there are more than fit).' },
   ];
 
   const BOSSES = [
