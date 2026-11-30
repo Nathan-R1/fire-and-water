@@ -25,27 +25,57 @@
   });
   let letters = false;
   try { letters = localStorage.getItem('bb-letters') === '1'; } catch {}
-  const setLetters = (on) => { letters = on; $('letters').classList.toggle('on', on); try { localStorage.setItem('bb-letters', on ? '1' : '0'); } catch {} };
+  const setLetters = (on) => {
+    letters = on;
+    $('letters').textContent = `Aa Colour letters: ${on ? 'on' : 'off'}`;
+    try { localStorage.setItem('bb-letters', on ? '1' : '0'); } catch {}
+  };
   setLetters(letters);
   $('letters').addEventListener('click', () => setLetters(!letters));
+
+  // ---- Settings (⚙): camera, colour letters, and in dev mode the debug hearts ----
+  const settings = $('settings');
+  const setSettings = (open) => { settings.hidden = !open; $('settingsbtn').setAttribute('aria-expanded', String(open)); };
+  $('settingsbtn').addEventListener('click', (e) => { e.stopPropagation(); setSettings(settings.hidden); });
+  document.addEventListener('pointerdown', (e) => { if (!settings.hidden && !e.target.closest('.settings-wrap')) setSettings(false); });
+  settings.addEventListener('click', () => setSettings(false));
+  $('camera').addEventListener('click', () => setCam(camMode === 'follow' ? 'fit' : 'follow'));
+  $('debughp').addEventListener('click', () => socket.emit('dev-hp'));
 
   // ---- Canvas: fills the screen; the 32 × 15-tile hall is scaled to fit and centred,
   // with the wall colour round any spare edge ----
   const canvas = $('game');
   const ctx = canvas.getContext('2d');
   const VW = BBBelt.W * T, VH = BBBelt.H * T;
-  let view = 1;
+  // Camera: 'fit' shows the whole hall; 'follow' zooms in 300% and follows your porter.
+  const ZOOM = 3;
+  let view = 1, scr = { w: VW, h: VH, dpr: 1, ox: 0, oy: 0 };
+  let camMode = 'fit', cam = null; // cam: the point the follow camera is centred on (eased)
+  try { if (localStorage.getItem('bb-camera') === 'follow') camMode = 'follow'; } catch {}
   function fit() {
     const st = $('stage').getBoundingClientRect();
     view = Math.min(st.width / VW, st.height / VH);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.style.width = `${st.width}px`; canvas.style.height = `${st.height}px`;
     canvas.width = Math.round(st.width * dpr); canvas.height = Math.round(st.height * dpr);
-    const ox = (st.width - VW * view) / 2, oy = (st.height - VH * view) / 2;
-    ctx.setTransform(view * dpr, 0, 0, view * dpr, ox * dpr, oy * dpr);
+    scr = { w: st.width, h: st.height, dpr, ox: (st.width - VW * view) / 2, oy: (st.height - VH * view) / 2 };
     staticLayer = null;
   }
   addEventListener('resize', fit);
+  // The world-to-screen transform for this frame. Following: centred on `focus`, but
+  // never showing past the hall's edges when the zoomed hall is bigger than the screen.
+  function cameraTransform(focus) {
+    if (camMode !== 'follow' || !focus) { cam = null; return { z: view, tx: scr.ox, ty: scr.oy }; }
+    cam = cam ? { x: cam.x + (focus.x - cam.x) * 0.2, y: cam.y + (focus.y - cam.y) * 0.2 } : { ...focus };
+    const z = view * ZOOM;
+    const axis = (size, world, c) => (world * z <= size ? (size - world * z) / 2 : Math.min(0, Math.max(size - world * z, size / 2 - c * z)));
+    return { z, tx: axis(scr.w, VW, cam.x), ty: axis(scr.h, VH, cam.y) };
+  }
+  const setCam = (m) => {
+    camMode = m;
+    $('camera').textContent = `🎥 Camera: ${m === 'follow' ? 'follow (300%)' : 'whole hall'}`;
+    try { localStorage.setItem('bb-camera', m); } catch {}
+  };
 
   // ---- Banners ----
   let bannerTimer = null;
@@ -72,6 +102,7 @@
   socket.on('error-msg', (m) => flash(m, 4000));
   socket.on('joined', (m) => {
     myRole = m.role; mode = m.mode;
+    $('debughp').hidden = !m.dev;
     addLayout(m.layout);
     if (!myRole) flash('This room is full: watching', 3000);
   });
@@ -91,6 +122,7 @@
     else if (e.type === 'stormoff') flash('😠 A passenger stormed off: −1 ❤', 1800);
     else if (e.type === 'timeup') flash('⏰ Time up: −1 ❤', 2200);
     else if (e.type === 'cleared') flash('<b>Shift cleared!</b>', 2800);
+    else if (e.type === 'debug') flash(e.text, 1500);
   });
 
   socket.on('state', (s) => {
@@ -217,7 +249,7 @@
   // ---- HUD ----
   function updateHud(s) {
     $('label').textContent = `${s.label} · ${s.stage + 1}/${s.stages}`;
-    $('hearts').textContent = '❤'.repeat(Math.max(0, s.hearts)) + '♡'.repeat(Math.max(0, s.maxHearts - s.hearts));
+    $('hearts').textContent = s.maxHearts > 10 ? `❤ ${s.hearts}` : '❤'.repeat(Math.max(0, s.hearts)) + '♡'.repeat(Math.max(0, s.maxHearts - s.hearts));
     $('served').textContent = `🧳 ${s.served}/${s.quota}`;
     const over = s.phase === 'over';
     $('over').hidden = !over;
@@ -233,14 +265,14 @@
   // ---- Drawing ----
   const PORTER_COLORS = { p1: '#ff8a3d', p2: '#33c3b0' };
   const WALL = '#3a4656';
-  let staticLayer = null, staticFor = null;
+  let staticLayer = null, staticFor = null, staticK = 0;
 
-  function renderStatic() {
+  // The hall's tiles, drawn once per layout (and camera zoom) at screen resolution.
+  function renderStatic(k) {
     const c = document.createElement('canvas');
-    c.width = canvas.width; c.height = canvas.height;
+    c.width = Math.ceil(VW * k); c.height = Math.ceil(VH * k);
     const g = c.getContext('2d');
-    g.fillStyle = WALL; g.fillRect(0, 0, c.width, c.height); // round the hall
-    g.setTransform(ctx.getTransform());
+    g.setTransform(k, 0, 0, k, 0, 0);
     for (let ty = 0; ty < BBBelt.H; ty++) for (let tx = 0; tx < BBBelt.W; tx++) {
       const ch = lvl.at(tx, ty), x = tx * T, y = ty * T;
       if (ch === '#') { g.fillStyle = WALL; g.fillRect(x, y, T, T); continue; }
@@ -406,9 +438,23 @@
   function frame(now) {
     requestAnimationFrame(frame);
     if (!lvl || !target) return;
-    if (!staticLayer || staticFor !== lvl.id) { staticLayer = renderStatic(); staticFor = lvl.id; }
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(staticLayer, 0, 0); ctx.restore();
     const s = target;
+    // where everyone is drawn: you where you predict, others ~100 ms back
+    errX *= 0.85; errY *= 0.85;
+    const { a, b, k } = snapPair(now);
+    const drawn = {};
+    for (const r of Object.keys(s.porters)) {
+      if (r === myRole && predicting()) { drawn[r] = { ...me, x: me.x + errX, y: me.y + errY }; continue; }
+      const pa = a.porters[r] || s.porters[r], pb = b.porters[r] || s.porters[r];
+      drawn[r] = { ...pb, x: pa.x + (pb.x - pa.x) * k, y: pa.y + (pb.y - pa.y) * k };
+    }
+    const camT = cameraTransform(drawn[myRole]);
+    const kRes = Math.min(camT.z * scr.dpr, 3); // static layer resolution (capped)
+    if (!staticLayer || staticFor !== lvl.id || Math.abs(staticK - kRes) > 0.01) { staticLayer = renderStatic(kRes); staticFor = lvl.id; staticK = kRes; }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = WALL; ctx.fillRect(0, 0, canvas.width, canvas.height); // round the hall
+    ctx.setTransform(camT.z * scr.dpr, 0, 0, camT.z * scr.dpr, camT.tx * scr.dpr, camT.ty * scr.dpr);
+    ctx.drawImage(staticLayer, 0, 0, VW, VH);
     const wt = worldTime(now);
     drawBeltMotion(wt, s.speed);
     const world = predicting() ? localWorld : s; // what you predict, or the server's when watching
@@ -421,15 +467,7 @@
     // my bags, for the bubbles' ticks
     const mine = predicting() ? me.trolleys.flatMap((t) => t.bags) : (s.porters[myRole] ? s.porters[myRole].trolleys.flatMap((t) => t.bags) : []);
     for (const l of world.lanes) drawLane(l, wt, mine);
-    // porters: you where you predict, others ~100 ms back
-    errX *= 0.85; errY *= 0.85;
-    const { a, b, k } = snapPair(now);
-    for (const r of Object.keys(s.porters)) {
-      if (r === myRole && predicting()) { drawPorter(r, { ...me, x: me.x + errX, y: me.y + errY }); continue; }
-      const pa = a.porters[r] || s.porters[r], pb = b.porters[r] || s.porters[r];
-      const present = !s.present || s.present.includes(r);
-      drawPorter(r, { ...pb, x: pa.x + (pb.x - pa.x) * k, y: pa.y + (pb.y - pa.y) * k }, present ? 1 : 0.35);
-    }
+    for (const r of Object.keys(drawn)) drawPorter(r, drawn[r], !s.present || s.present.includes(r) ? 1 : 0.35);
     // HUD clock, interact hint, waiting messages
     $('clock').textContent = `⏱ ${fmt(s.clock - wt)}`;
     if (predicting()) {
@@ -441,6 +479,7 @@
     if (s.mode === 'coop' && s.present && s.present.length < 2 && s.phase === 'playing') msg = `Waiting for your partner: share code <b>${code}</b>`;
     else if (!s.started && s.phase === 'playing') msg = 'Move to start the shift';
     if (msg) {
+      ctx.setTransform(view * scr.dpr, 0, 0, view * scr.dpr, scr.ox * scr.dpr, scr.oy * scr.dpr); // on screen, not in the hall
       ctx.fillStyle = 'rgba(10,14,20,0.75)'; ctx.fillRect(VW / 2 - 260, 2.4 * T, 520, 44);
       ctx.fillStyle = '#fff'; ctx.font = '20px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(msg.replace(/<[^>]+>/g, ''), VW / 2, 2.4 * T + 22);
@@ -449,5 +488,6 @@
   const predicting = () => me && localWorld && playing() && myRole;
 
   fit();
+  setCam(camMode);
   requestAnimationFrame(frame);
 })();

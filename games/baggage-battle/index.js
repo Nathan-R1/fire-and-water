@@ -62,6 +62,14 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
 
     socket.on('p', (cb) => { if (typeof cb === 'function') cb(); });
 
+    // Dev only: debug mode, 100 extra hearts for the team.
+    socket.on('dev-hp', safe(() => {
+      if (!dev || !room || !role) return;
+      room.state.hearts += 100;
+      room.state.maxHearts += 100;
+      room.state.events.push({ type: 'debug', text: '🛠 Debug mode: +100 ❤' });
+    }));
+
     // After a run ends: a new one in the same room.
     socket.on('newrun', safe(() => {
       if (!room || !role || room.state.phase !== 'over') return;

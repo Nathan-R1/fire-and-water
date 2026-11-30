@@ -3,6 +3,10 @@ html, body { margin: 0; height: 100%; background: #1b2430; color: #eee; font-fam
 #hud { position: fixed; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; gap: 14px; padding: 0 10px; background: #121922; font-size: 15px; z-index: 5; }
 #hud button { background: #2a3442; color: #eee; border: 0; border-radius: 8px; padding: 6px 10px; font: inherit; cursor: pointer; }
 #hud button.on { background: #3e7bfa; }
+.settings-wrap { position: relative; }
+#settings { position: absolute; right: 0; top: 36px; display: flex; flex-direction: column; gap: 4px; background: #121922; padding: 6px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.5); z-index: 10; min-width: 220px; }
+#settings[hidden] { display: none; }
+#settings button { text-align: left; white-space: nowrap; }
 .hud-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 #ping { opacity: 0.6; font-size: 13px; }
 #stage { position: fixed; top: 40px; left: 0; right: 0; bottom: 0; }
