@@ -39,7 +39,8 @@ every edit is a choice.
   (any number and colour, decided by where it's played). Chips can carry an
   **enhancement** from the shop (§5).
 - **The bag**: shared by the team, starting with two of each number in each colour
-  (104 chips) and 2 wilds, 106 in all. Both players draw from it, and the shop changes it.
+  (104 chips) and 2 wilds, 106 in all. For a steadier opening, wilds start with the
+  **Starting** enhancement: one in solo, both in co-op (so each player opens with one). Both players draw from it, and the shop changes it.
 - **Melds**:
   - **Set**: 3 or 4 chips of the same number, all different colours.
   - **Run**: 3 or more consecutive numbers in one colour (no wrapping 13 → 1 unless a power

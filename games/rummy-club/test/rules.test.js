@@ -258,7 +258,7 @@ test('Starting chips are always dealt into the opening hands (a random pick if t
   g.startCombat(r);
   for (const i of [...r.combat.hands.p1, ...r.combat.hands.p2]) assert.equal(r.chips[i].enh, 'starting');
   assert.equal(r.combat.hands.p1.length + r.combat.hands.p2.length, 2 * g.HAND);
-  assert.equal(r.combat.pile.filter((i) => r.chips[i].enh === 'starting').length, 40 + 5 - 28 - (r.bag.slice(0, 40).filter((i) => marked.includes(i)).length));
+  assert.equal(r.combat.pile.filter((i) => r.chips[i].enh === 'starting').length, r.bag.filter((i) => r.chips[i].enh === 'starting').length - 28);
   // solo: up to 14
   const s = room('solo', 22);
   for (const i of s.bag.slice(0, 20)) s.chips[i].enh = 'starting';
@@ -427,4 +427,15 @@ test('max hand size: drawing at 15 means putting a chip back before the turn pas
   assert.equal(c.putBack, null);
   assert.equal(c.turn, 'p2');
   assert.equal(g.snapshot(r, 'p1').combat.maxHand, g.MAX_HAND);
+});
+
+test('the starting bag has a Starting wild per player, dealt into each opening hand', () => {
+  for (const mode of ['solo', 'coop']) {
+    for (let seed = 1; seed <= 5; seed++) {
+      const r = room(mode, seed);
+      const starting = r.bag.filter((id) => r.chips[id].wild && r.chips[id].enh === 'starting');
+      assert.equal(starting.length, r.roles.length, mode);
+      for (const role of r.roles) assert.equal(r.combat.hands[role].filter((id) => starting.includes(id)).length, 1, `${mode}: one in ${role}'s hand`);
+    }
+  }
 });

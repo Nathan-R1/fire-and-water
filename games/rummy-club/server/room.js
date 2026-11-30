@@ -27,6 +27,8 @@ function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 
     seen: [], // meld kinds played this run that the breakdown only lists once seen ('flush', 'bigflush')
   };
   for (const ch of Chips.startingBag(() => room.nextId++)) { room.chips[ch.id] = ch; room.bag.push(ch.id); }
+  // a steadier opening: a Starting wild in each player's opening hand (solo 1, co-op both)
+  room.bag.filter((id) => room.chips[id].wild).slice(0, roles.length).forEach((id) => { room.chips[id].enh = 'starting'; });
   room.bosses = Array.from({ length: Cat.TARGETS.length }, () => Cat.BOSSES[Math.floor(room.rand() * Cat.BOSSES.length)].id);
   startCombat(room);
   return room;
