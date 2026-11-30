@@ -94,7 +94,14 @@
   // ---- Network ----
   const socket = io('/rummy', { transports: ['websocket', 'polling'], tryAllTransports: true });
   let me = null, S = null;
-  socket.on('connect', () => socket.emit('join', { code, mode: startMode, v: PROTOCOL }));
+  // this tab's id: after a dropped connection you get your seat back, not a watcher's view
+  let token = null;
+  try { token = sessionStorage.getItem('rc-token'); } catch {}
+  if (!token) {
+    token = (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : `t${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+    try { sessionStorage.setItem('rc-token', token); } catch {}
+  }
+  socket.on('connect', () => socket.emit('join', { code, mode: startMode, v: PROTOCOL, token }));
   socket.on('reload', () => { $('over').hidden = false; $('overtitle').textContent = 'New version'; $('overtext').textContent = 'Reload to keep playing.'; $('newrun').textContent = 'Reload'; $('newrun').onclick = () => location.reload(); });
   socket.on('error-msg', (m) => flash(esc(m), 4000));
   socket.on('joined', (m) => {
@@ -149,8 +156,8 @@
     if (c && c.scout && !scouting) { scouting = true; pickChip('🔭 Scout: take one', c.scout, (id) => { scouting = false; socket.emit('scout-pick', id); }); }
     if (c && !c.scout) scouting = false;
     // drew with a full hand: put one back (can't be closed: the turn waits for it)
-    if (c && c.putBack === me && !puttingBack) { puttingBack = true; pickChip(`✋ Hand full (${c.maxHand}): put one chip back in the bag · swipe to sort`, c.hand, (id) => { puttingBack = false; socket.emit('put-back', id); }, true); }
-    if (c && c.putBack !== me) puttingBack = false;
+    if (c && me && c.putBack === me && !puttingBack) { puttingBack = true; pickChip(`✋ Hand full (${c.maxHand}): put one chip back in the bag · swipe to sort`, c.hand, (id) => { puttingBack = false; socket.emit('put-back', id); }, true); }
+    if (c && (!me || c.putBack !== me)) puttingBack = false;
   });
   let workBase = null, scouting = false, puttingBack = false;
   function mergeHand() {

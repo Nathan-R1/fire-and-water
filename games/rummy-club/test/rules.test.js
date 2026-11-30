@@ -439,3 +439,27 @@ test('the starting bag has a Starting wild per player, dealt into each opening h
     }
   }
 });
+
+test('a player back from a dropped connection gets their seat, even before the old one is gone', () => {
+  const r = g.createRoom('RUMMY', { mode: 'coop', seed: 5 });
+  assert.equal(g.join(r, 'a1', 'tok-aaaaaaaa'), 'p1');
+  assert.equal(g.join(r, 'b1', 'tok-bbbbbbbb'), 'p2');
+  assert.equal(g.join(r, 'x', 'tok-stranger'), null, 'full: a stranger watches');
+  assert.equal(g.join(r, 'a2', 'tok-aaaaaaaa'), 'p1', 'same tab, new connection: back in p1');
+  g.leave(r, 'a1'); // the old connection finally drops
+  assert.equal(r.players.p1.socketId, 'a2', 'and stays seated');
+});
+
+test('leaving while owing a put-back puts the drawn chip back and passes the turn', () => {
+  const r = room();
+  const c = r.combat;
+  while (c.hands.p1.length < g.MAX_HAND) c.hands.p1.push(c.pile.shift());
+  g.draw(r, 'p1');
+  assert.equal(c.putBack, 'p1');
+  const drawn = c.hands.p1[c.hands.p1.length - 1];
+  g.leave(r, 's-p1');
+  assert.equal(c.putBack, null);
+  assert.ok(c.pile.includes(drawn) && c.hands.p1.length === g.MAX_HAND);
+  assert.equal(c.turn, 'p2', 'the partner can carry on');
+  assert.ok(g.draw(r, 'p2'));
+});

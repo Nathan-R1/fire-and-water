@@ -60,7 +60,15 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
         }
         entry = e;
         clearTimeout(entry.emptyTimer);
-        role = game.join(entry.state, socket.id);
+        const token = typeof msg.token === 'string' && /^[\w-]{8,64}$/.test(msg.token) ? msg.token : null;
+        role = game.join(entry.state, socket.id, token);
+        // back in your seat from a new connection: the old one (if it's still around) is done
+        if (role) for (const [sid, r] of entry.sockets) {
+          if (r !== role || sid === socket.id) continue;
+          entry.sockets.delete(sid);
+          const old = nsp.sockets.get(sid);
+          if (old) { old.emit('error-msg', 'You\'re playing this game in another tab'); old.disconnect(true); }
+        }
         entry.sockets.set(socket.id, role);
         socket.join(code);
         socket.emit('joined', { code, role, mode: entry.state.mode, dev, protocol: game.PROTOCOL });
@@ -89,7 +97,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
       if (entry.state.phase !== 'over') return;
       const old = entry.state;
       entry.state = game.createRoom(old.code, { mode: old.mode });
-      for (const r of entry.state.roles) if (old.players[r]) entry.state.players[r].socketId = old.players[r].socketId;
+      for (const r of entry.state.roles) if (old.players[r]) Object.assign(entry.state.players[r], { socketId: old.players[r].socketId, token: old.players[r].token });
     }));
     // Your arrangement as you work on your turn, for your partner to watch (view only).
     socket.on('preview', (board) => {

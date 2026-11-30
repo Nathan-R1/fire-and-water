@@ -413,15 +413,26 @@ function next(room, role) {
 
 // ── Players ──
 
-function join(room, socketId) {
+// token: the tab's own id, so a player coming back (a dropped connection) gets their seat
+// back, even before the server has noticed the old connection is gone.
+function join(room, socketId, token = null) {
   for (const r of room.roles) if (room.players[r].socketId === socketId) return r;
+  const mine = token && room.roles.find((r) => room.players[r].token === token);
+  if (mine) { room.players[mine].socketId = socketId; return mine; }
   const free = room.roles.find((r) => !room.players[r].socketId);
   if (!free) return null;
   room.players[free].socketId = socketId;
+  room.players[free].token = token;
   return free;
 }
 function leave(room, socketId) {
-  for (const r of room.roles) if (room.players[r].socketId === socketId) room.players[r].socketId = null;
+  for (const r of room.roles) {
+    if (room.players[r].socketId !== socketId) continue;
+    room.players[r].socketId = null;
+    // gone while owing a put-back: the chip they just drew goes back for them
+    const c = room.combat;
+    if (room.phase === 'combat' && c.putBack === r) putBack(room, r, c.hands[r][c.hands[r].length - 1]);
+  }
   // it was their turn and their partner is still here: hand it over
   if (room.phase === 'combat' && !room.players[room.combat.turn].socketId) {
     const here = present(room);
