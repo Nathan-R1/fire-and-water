@@ -1,7 +1,7 @@
 # Baggage Battle: design spec (draft)
 
-Status: **draft for review**. Nothing in here is built yet. The "Open questions" section
-at the end lists what's still undecided.
+Status: milestones 0–3 are built (see §9), plus the 10-stage run with its difficulty
+dials. The "Open questions" section at the end lists what's still undecided.
 
 Decided so far:
 - **Trolleys**: you take one from a bay. A bay refills `DELAY` seconds after its trolley is
@@ -475,21 +475,21 @@ side.
 
 ## 9. Milestones
 
-0. **Move Fire & Water into `games/`**: the pure move described in §6, the app splash
+0. ✅ **Move Fire & Water into `games/`**: the pure move described in §6, the app splash
    with its name, code registry and join routing, and the isolation guard. All Fire &
    Water tests pass unchanged.
-1. **Scaffold**: the Baggage Battle folder, `mount`, `/baggage/` page, `/baggage`
+1. ✅ **Scaffold**: the Baggage Battle folder, `mount`, `/baggage/` page, `/baggage`
    namespace, Co-op / Solo in the menu, and the hardening from lesson 14. Ends with an
    empty hall you can join from two devices.
-2. **Netcode feel**: porters and trolleys moving with the 4-way pad and interact, with
+2. ✅ **Netcode feel**: porters and trolleys moving with the 4-way pad and interact, with
    prediction, reconciliation, interpolation and the `st` clock, plus the netcode tests,
    before any game rules. Fire & Water did this as its own milestone because controls
    over a network make or break the game.
-3. **One shift, playable**: bays and refills, one belt layout, chute, bags and looks,
+3. ✅ **One shift, playable**: bays and refills, one belt layout, chute, bags and looks,
    passengers with thought bubbles, loading and hand-over, leaving trolleys, patience,
    quota and clock, in co-op and solo.
-4. **The run**: 10 stages, hearts, difficulty dials, 6–8 belt layouts, drop screen with
-   the first drops.
+4. **The run**: 10 stages, hearts, difficulty dials (✅ built, bosses play as hard
+   shifts for now), 6–8 belt layouts (3 so far), drop screen with the first drops.
 5. **Variety**: bag types, hazards, more drops.
 6. **Bosses**: Rush Hour, then The Baggage Gremlin.
 7. **Polish**: sounds, sprites, phone controls tuning, dev tools (go to stage, reroll,

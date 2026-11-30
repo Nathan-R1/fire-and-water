@@ -10,6 +10,7 @@ const { createCodes } = require('./lib/codes');
 
 const GAMES = {
   'fire-and-water': require('./games/fire-and-water'),
+  baggage: require('./games/baggage-battle'),
 };
 const ROOM_CODE_RE = /^[A-Z0-9]{4,8}$/;
 

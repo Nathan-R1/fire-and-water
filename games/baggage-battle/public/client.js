@@ -1,0 +1,447 @@
+// Baggage Battle client: input, prediction of your own porter, interpolation of your
+// partner, and drawing the hall. The netcode follows Fire & Water's (see spec.md §7):
+// one input per 60 Hz tick, replayed on top of each snapshot until the server acks it;
+// snapshots placed on the server's step clock; small corrections eased out.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const { TILE: T } = BBBelt;
+  const PROTOCOL = 1;
+  const DT = BBSim.DT;
+  const STEP_MS = DT * 1000;
+
+  const params = new URLSearchParams(location.search);
+  const code = (params.get('room') || '').toUpperCase();
+  if (!/^[A-Z0-9]{4,8}$/.test(code)) { location.replace('/#bb'); return; }
+  const startMode = params.get('mode') === 'solo' ? 'solo' : 'coop';
+  $('code').textContent = code;
+  $('back').addEventListener('click', () => { location.href = '/#bb'; });
+  $('menu').addEventListener('click', () => { location.href = '/#bb'; });
+  $('share').addEventListener('click', async () => {
+    const url = `${location.origin}/?room=${code}`;
+    try { await navigator.clipboard.writeText(url); flash('Link copied'); } catch { prompt('Room link', url); }
+  });
+  let letters = false;
+  try { letters = localStorage.getItem('bb-letters') === '1'; } catch {}
+  const setLetters = (on) => { letters = on; $('letters').classList.toggle('on', on); try { localStorage.setItem('bb-letters', on ? '1' : '0'); } catch {} };
+  setLetters(letters);
+  $('letters').addEventListener('click', () => setLetters(!letters));
+
+  // ---- Canvas: a fixed 32 × 18-tile hall, scaled to fit ----
+  const canvas = $('game');
+  const ctx = canvas.getContext('2d');
+  const VW = BBBelt.W * T, VH = BBBelt.H * T;
+  let view = 1;
+  function fit() {
+    const st = $('stage').getBoundingClientRect();
+    view = Math.min(st.width / VW, st.height / VH);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = `${VW * view}px`; canvas.style.height = `${VH * view}px`;
+    canvas.width = Math.round(VW * view * dpr); canvas.height = Math.round(VH * view * dpr);
+    ctx.setTransform(view * dpr, 0, 0, view * dpr, 0, 0);
+    staticLayer = null;
+  }
+  addEventListener('resize', fit);
+
+  // ---- Banners ----
+  let bannerTimer = null;
+  function flash(html, ms = 1600) {
+    const b = $('banner');
+    b.innerHTML = html; b.hidden = false;
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => { b.hidden = true; }, ms);
+  }
+
+  // ---- Network ----
+  const socket = io('/baggage', { transports: ['websocket', 'polling'], tryAllTransports: true });
+  let myRole = null, mode = startMode;
+  const layouts = new Map(); // id -> parsed layout
+  let lvl = null;
+  let snaps = [];  // [{ t: arrival, s }]
+  let target = null; // latest snapshot
+  socket.on('connect', () => socket.emit('join', { code, mode: startMode, v: PROTOCOL }));
+  socket.on('reload', () => {
+    $('over').hidden = false; $('overtitle').textContent = 'New version';
+    $('overtext').textContent = 'Reload to keep playing.';
+    $('newrun').textContent = 'Reload'; $('newrun').onclick = () => location.reload();
+  });
+  socket.on('error-msg', (m) => flash(m, 4000));
+  socket.on('joined', (m) => {
+    myRole = m.role; mode = m.mode;
+    addLayout(m.layout);
+    if (!myRole) flash('This room is full: watching', 3000);
+  });
+  function addLayout(def) {
+    if (!layouts.has(def.id)) layouts.set(def.id, BBBelt.parse(def));
+  }
+
+  let rtt = 80;
+  setInterval(() => {
+    const t0 = performance.now();
+    socket.timeout(2000).emit('p', () => { rtt = rtt * 0.7 + (performance.now() - t0) * 0.3; $('ping').textContent = `${Math.round(rtt)} ms`; });
+  }, 2000);
+
+  socket.on('event', (e) => {
+    if (e.type === 'shift') { addLayout(e.def); me = null; pending = []; flash(`<b>${e.label}</b>`, 2200); }
+    else if (e.type === 'served') { if (e.role === myRole) navigator.vibrate?.(20); flash(`✔ Served! ${e.served}/${e.quota}`, 900); }
+    else if (e.type === 'refused') { if (e.role === myRole) flash('✖ Not what they want', 1100); }
+    else if (e.type === 'stormoff') flash('😠 A passenger stormed off: −1 ❤', 1800);
+    else if (e.type === 'timeup') flash('⏰ Time up: −1 ❤', 2200);
+    else if (e.type === 'cleared') flash('<b>Shift cleared!</b>', 2800);
+    else if (e.type === 'cant-leave' && e.role === myRole) flash('No room to leave the trolley here', 1000);
+    else if (e.type === 'load' && e.role === myRole) navigator.vibrate?.(10);
+  });
+
+  socket.on('state', (s) => {
+    const now = performance.now();
+    snaps.push({ t: now, s });
+    while (snaps.length > 2 && snaps[0].t < now - 1000) snaps.shift();
+    noteClock(s.st, now);
+    target = s;
+    lvl = layouts.get(s.layout) || lvl;
+    if (myRole && s.porters[myRole] && s.phase === 'playing') reconcile(s);
+    updateHud(s);
+  });
+
+  // ---- Server clock (as Fire & Water): least-delayed snapshot over 3 s, eased ----
+  let clockSamples = [], clockOff = null;
+  function noteClock(st, t) {
+    if (!Number.isFinite(st)) return;
+    const off = t - st * STEP_MS;
+    clockSamples.push([t, off]);
+    while (clockSamples[0][0] < t - 3000) clockSamples.shift();
+    let best = off;
+    for (const c of clockSamples) best = Math.min(best, c[1]);
+    clockOff = clockOff === null ? best : clockOff + (best - clockOff) * 0.1;
+  }
+  const INTERP_MS = 100;
+  function snapPair(now) {
+    const last = snaps[snaps.length - 1].s;
+    const ms = now - clockOff - INTERP_MS;
+    if (clockOff === null || !Number.isFinite(ms)) return { a: last, b: last, k: 0 };
+    if (ms >= last.st * STEP_MS) return { a: last, b: last, k: 0 };
+    for (let i = snaps.length - 1; i > 0; i--) {
+      const a = snaps[i - 1].s, b = snaps[i].s;
+      const ta = a.st * STEP_MS, tb = b.st * STEP_MS;
+      if (ms < ta) continue;
+      if (a.layout !== b.layout) return { a: b, b, k: 0 };
+      return { a, b, k: Math.min(1, (ms - ta) / (tb - ta || 1)) };
+    }
+    return { a: snaps[0].s, b: snaps[0].s, k: 0 };
+  }
+  // World time (s) to draw the belt and timers at: the server's, plus about the time an
+  // input takes to reach it, so a bag in front of you is where the server will see it.
+  function worldTime(now) {
+    if (!target) return 0;
+    if (!target.started || target.phase !== 'playing' || clockOff === null) return target.wt;
+    const estSt = (now - clockOff) / STEP_MS;
+    return target.wt + Math.max(0, estSt - target.st) * DT + Math.min(rtt, 300) / 2000;
+  }
+
+  // ---- Input ----
+  const keyDirs = [];
+  const KEYS = { ArrowUp: 1, KeyW: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3, ArrowRight: 4, KeyD: 4 };
+  let padDir = 0, actQueued = false;
+  addEventListener('keydown', (e) => {
+    const d = KEYS[e.code];
+    if (d) { e.preventDefault(); if (!e.repeat) { const i = keyDirs.indexOf(d); if (i >= 0) keyDirs.splice(i, 1); keyDirs.push(d); } }
+    if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); actQueued = true; }
+  });
+  addEventListener('keyup', (e) => { const d = KEYS[e.code]; if (d) { const i = keyDirs.indexOf(d); if (i >= 0) keyDirs.splice(i, 1); } });
+  addEventListener('blur', () => { keyDirs.length = 0; padDir = 0; });
+  const currentDir = () => keyDirs[keyDirs.length - 1] || padDir || 0;
+
+  // The pad: touch anywhere on it; the direction is the strongest axis from its centre.
+  const pad = $('pad');
+  function padFrom(e) {
+    const r = pad.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    if (Math.hypot(dx, dy) < r.width * 0.12) return 0;
+    return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 3 : 4) : (dy < 0 ? 1 : 2);
+  }
+  const showPad = () => { for (const s of pad.children) s.classList.toggle('on', Number(s.dataset.d) === padDir); };
+  pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); padDir = padFrom(e); showPad(); });
+  pad.addEventListener('pointermove', (e) => { if (pad.hasPointerCapture(e.pointerId)) { padDir = padFrom(e); showPad(); } });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(t, () => { padDir = 0; showPad(); });
+  const act = $('act');
+  act.addEventListener('pointerdown', (e) => { e.preventDefault(); actQueued = true; act.classList.add('on'); navigator.vibrate?.(8); });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) act.addEventListener(t, () => act.classList.remove('on'));
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  // A hidden tab stops ticking: tell the server to stop us rather than wait.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !myRole) return;
+    keyDirs.length = 0; padDir = 0;
+    socket.emit('i', { s: ++seq, d: 0, a: false });
+    pending = [];
+  });
+
+  // ---- Prediction ----
+  let seq = 0, pending = [], me = null;
+  let errX = 0, errY = 0;
+  const copy = (x) => JSON.parse(JSON.stringify(x)); // a JSON round trip: works on older Safari
+  const playing = () => target && target.phase === 'playing';
+  let localWorld = null;
+
+  function porterFrom(srv) {
+    const p = BBSim.createPorter(srv.x, srv.y, srv.face);
+    Object.assign(p, { vx: srv.vx, vy: srv.vy, trolleys: copy(srv.trolleys) });
+    return p;
+  }
+  function reconcile(s) {
+    if (!lvl) return;
+    const before = me && { x: me.x, y: me.y };
+    me = porterFrom(s.porters[myRole]);
+    localWorld = { lvl, parked: copy(s.parked), bays: copy(s.bays) };
+    pending = pending.filter((p) => p.s > s.porters[myRole].ack);
+    for (const p of pending) BBSim.step(localWorld, me, p);
+    if (before) {
+      const dx = before.x - me.x + errX, dy = before.y - me.y + errY;
+      if (Math.hypot(dx, dy) < 2 * T) { errX = dx; errY = dy; } else { errX = errY = 0; }
+    }
+  }
+
+  setInterval(() => {
+    if (!myRole) return;
+    const inp = { s: ++seq, d: currentDir(), a: actQueued };
+    actQueued = false;
+    socket.emit('i', inp);
+    if (!playing()) return;
+    pending.push(inp);
+    if (pending.length > 120) pending.shift();
+    if (me && localWorld) BBSim.step(localWorld, me, inp);
+  }, 1000 / 60);
+
+  // ---- HUD ----
+  function updateHud(s) {
+    $('label').textContent = `${s.label} · ${s.stage + 1}/${s.stages}`;
+    $('hearts').textContent = '❤'.repeat(Math.max(0, s.hearts)) + '♡'.repeat(Math.max(0, s.maxHearts - s.hearts));
+    $('served').textContent = `🧳 ${s.served}/${s.quota}`;
+    const over = s.phase === 'over';
+    $('over').hidden = !over;
+    if (over) {
+      $('overtitle').textContent = s.result === 'victory' ? '🏆 Run complete!' : '💼 Run over';
+      $('overtext').textContent = s.result === 'victory' ? 'Every passenger went home with their bags.' : `You made it to ${s.label}.`;
+      $('newrun').textContent = 'New run';
+      $('newrun').onclick = () => socket.emit('newrun');
+    }
+  }
+  const fmt = (sec) => { sec = Math.max(0, Math.ceil(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
+
+  // ---- Drawing ----
+  const PORTER_COLORS = { p1: '#ff8a3d', p2: '#33c3b0' };
+  let staticLayer = null, staticFor = null;
+
+  function renderStatic() {
+    const c = document.createElement('canvas');
+    c.width = canvas.width; c.height = canvas.height;
+    const g = c.getContext('2d');
+    g.setTransform(ctx.getTransform());
+    for (let ty = 0; ty < BBBelt.H; ty++) for (let tx = 0; tx < BBBelt.W; tx++) {
+      const ch = lvl.at(tx, ty), x = tx * T, y = ty * T;
+      if (ch === '#') { g.fillStyle = '#3a4656'; g.fillRect(x, y, T, T); continue; }
+      if (ch === '_') { g.fillStyle = '#4b3b55'; g.fillRect(x, y, T, T); continue; }
+      g.fillStyle = (tx + ty) % 2 ? '#c9c4b8' : '#d3cec2'; // floor tiles
+      g.fillRect(x, y, T, T);
+      if (ch === 'B') { g.strokeStyle = '#e0b000'; g.lineWidth = 3; g.setLineDash([6, 4]); g.strokeRect(x + 3, y + 3, T - 6, T - 6); g.setLineDash([]); }
+      if (ch === 'P') { g.fillStyle = '#b8b0a0'; g.fillRect(x, y, T, T); }
+      if (ch === 'C') {
+        g.fillStyle = '#5d6b7c'; g.fillRect(x + 2, y + 2, T - 4, T - 4);
+        g.fillStyle = '#222'; g.fillRect(x + 8, y + T - 12, T - 16, 10);
+      }
+    }
+    // the belt bed
+    for (const p of lvl.path) {
+      g.fillStyle = '#30353d'; g.fillRect(p.tx * T, p.ty * T, T, T);
+      g.fillStyle = '#596270';
+      const n = (dx, dy) => lvl.index.has(`${p.tx + dx},${p.ty + dy}`);
+      if (!n(0, -1)) g.fillRect(p.tx * T, p.ty * T, T, 3);
+      if (!n(0, 1)) g.fillRect(p.tx * T, p.ty * T + T - 3, T, 3);
+      if (!n(-1, 0)) g.fillRect(p.tx * T, p.ty * T, 3, T);
+      if (!n(1, 0)) g.fillRect(p.tx * T + T - 3, p.ty * T, 3, T);
+    }
+    return c;
+  }
+
+  // Moving chevrons show which way the belt runs.
+  function drawBeltMotion(wt, speed) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 2;
+    const shift = BBBelt.mod(wt * speed * T, T);
+    for (let i = 0; i < lvl.path.length; i++) {
+      const a = lvl.path[i], b = lvl.path[(i + 1) % lvl.path.length];
+      const dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
+      const cx = a.x + dx * (shift - T / 2), cy = a.y + dy * (shift - T / 2);
+      ctx.beginPath();
+      ctx.moveTo(cx - dx * 5 - dy * 9, cy - dy * 5 - dx * 9);
+      ctx.lineTo(cx + dx * 3, cy + dy * 3);
+      ctx.lineTo(cx - dx * 5 + dy * 9, cy - dy * 5 + dx * 9);
+      ctx.stroke();
+    }
+  }
+  function drawBridges() {
+    for (const p of lvl.path) {
+      if (!p.bridge) continue;
+      const x = p.tx * T, y = p.ty * T;
+      ctx.fillStyle = 'rgba(205, 170, 110, 0.85)'; ctx.fillRect(x, y, T, T);
+      ctx.fillStyle = 'rgba(120, 85, 40, 0.6)';
+      for (let k = 6; k < T; k += 10) ctx.fillRect(x, y + k, T, 2);
+    }
+  }
+
+  // A bag's look in a square of side n at (x, y) (top-left).
+  function drawLook(key, x, y, n, opts = {}) {
+    const l = BBLooks.parse(key), C = BBLooks.COLORS;
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, n, n, n * 0.18) : ctx.rect(x, y, n, n); ctx.clip();
+    if (!l.p) { ctx.fillStyle = C[l.c]; ctx.fillRect(x, y, n, n); }
+    else {
+      ctx.fillStyle = C[l.c2]; ctx.fillRect(x, y, n, n);
+      ctx.fillStyle = C[l.c]; ctx.strokeStyle = C[l.c];
+      if (l.p === 'stripes') { ctx.lineWidth = n * 0.14; for (let k = -n; k < 2 * n; k += n * 0.33) { ctx.beginPath(); ctx.moveTo(x + k, y); ctx.lineTo(x + k + n, y + n); ctx.stroke(); } }
+      else if (l.p === 'checks') { const q = n / 3; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if ((i + j) % 2 === 0) ctx.fillRect(x + i * q, y + j * q, q, q); }
+      else if (l.p === 'cross') { ctx.lineWidth = n * 0.16; ctx.beginPath(); ctx.moveTo(x + n * 0.2, y + n * 0.2); ctx.lineTo(x + n * 0.8, y + n * 0.8); ctx.moveTo(x + n * 0.8, y + n * 0.2); ctx.lineTo(x + n * 0.2, y + n * 0.8); ctx.stroke(); }
+    }
+    ctx.restore();
+    ctx.strokeStyle = opts.outline || 'rgba(0,0,0,0.55)'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + 0.5, y + 0.5, n - 1, n - 1);
+    if (letters && n >= 14) {
+      const txt = l.p ? `${BBLooks.LETTER[l.c]}${l.p === 'cross' ? '×' : l.p === 'stripes' ? '/' : '#'}${BBLooks.LETTER[l.c2]}` : BBLooks.LETTER[l.c];
+      ctx.font = `bold ${Math.round(n * (l.p ? 0.32 : 0.5))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(txt, x + n / 2, y + n / 2 + 1);
+      ctx.fillStyle = '#fff'; ctx.fillText(txt, x + n / 2, y + n / 2 + 1);
+    }
+  }
+  function drawBag(key, cx, cy, n) {
+    drawLook(key, cx - n / 2, cy - n / 2, n);
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(cx - n * 0.18, cy - n / 2 - 4, n * 0.36, 4); // handle
+  }
+
+  // A trolley (frame and wheels) centred at (cx, cy), its bags stacked on it.
+  function drawTrolley(cx, cy, bags, size = 0.78 * T) {
+    const h = size / 2;
+    ctx.fillStyle = '#1f2329';
+    for (const [ox, oy] of [[-h + 3, -h + 3], [h - 3, -h + 3], [-h + 3, h - 3], [h - 3, h - 3]]) { ctx.beginPath(); ctx.arc(cx + ox, cy + oy, 3.2, 0, 7); ctx.fill(); }
+    ctx.strokeStyle = '#aab4c0'; ctx.lineWidth = 3; ctx.strokeRect(cx - h + 2, cy - h + 2, size - 4, size - 4);
+    const n = bags.length, s = n <= 1 ? size * 0.62 : size * 0.44;
+    bags.forEach((b, i) => {
+      const off = n <= 1 ? [0, 0] : n === 2 ? [[-0.22, 0], [0.22, 0]][i] : [[-0.22, -0.2], [0.22, -0.2], [0, 0.2]][i];
+      drawLook(b, cx + off[0] * size - s / 2, cy + off[1] * size - s / 2, s);
+    });
+  }
+
+  function drawPorter(role, p, alpha = 1) {
+    const [fx, fy] = BBSim.DIRS[p.face] || [0, 1];
+    const n = p.trolleys.length;
+    ctx.globalAlpha = alpha;
+    let bx = p.x, by = p.y;
+    if (n === 1) {
+      drawTrolley(p.x + fx * 0.18 * T, p.y + fy * 0.18 * T, p.trolleys[0].bags, 0.6 * T);
+      bx = p.x - fx * 0.27 * T; by = p.y - fy * 0.27 * T;
+    } else if (n === 2) {
+      const px = fy !== 0 ? 1 : 0, py = fx !== 0 ? 1 : 0;
+      for (const [i, sgn] of [[0, -1], [1, 1]]) drawTrolley(p.x + fx * 0.18 * T + sgn * px * 0.45 * T, p.y + fy * 0.18 * T + sgn * py * 0.45 * T, p.trolleys[i].bags, 0.6 * T);
+      bx = p.x - fx * 0.27 * T; by = p.y - fy * 0.27 * T;
+    }
+    ctx.fillStyle = PORTER_COLORS[role] || '#ccc';
+    ctx.beginPath(); ctx.arc(bx, by, 0.24 * T, 0, 7); ctx.fill();
+    ctx.strokeStyle = role === myRole ? '#fff' : 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#1b1b1b'; // cap peak shows which way they face
+    ctx.beginPath(); ctx.arc(bx + fx * 0.14 * T, by + fy * 0.14 * T, 0.08 * T, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawPerson(cx, cy, hue, r) {
+    ctx.fillStyle = `hsl(${hue} 45% 45%)`; ctx.beginPath(); ctx.arc(cx, cy + r * 0.9, r * 1.05, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = `hsl(${(hue + 30) % 360} 35% 75%)`; ctx.beginPath(); ctx.arc(cx, cy, r * 0.62, 0, 7); ctx.fill();
+  }
+
+  // The front passenger: patience ring and thought bubble (with ticks for bags on your trolley).
+  function drawLane(l, wt, mine) {
+    const cx = (l.tx + 0.5) * T, cy = (l.ty + 0.5) * T;
+    l.queue.forEach((hue, i) => drawPerson(cx, (l.ty + 1.5 + i * 0.95) * T, hue, 0.3 * T));
+    if (!l.front) return;
+    const f = l.front;
+    drawPerson(cx, cy, f.hue, 0.4 * T);
+    const left = Math.max(0, Math.min(1, (f.deadline - wt) / f.patience));
+    ctx.lineWidth = 4; ctx.strokeStyle = left > 0.5 ? '#30a46c' : left > 0.25 ? '#f5a524' : '#e5484d';
+    ctx.beginPath(); ctx.arc(cx, cy, 0.42 * T, -Math.PI / 2, -Math.PI / 2 + left * 2 * Math.PI); ctx.stroke();
+    // bubble
+    const have = new Map();
+    if (mine) for (const k of mine) have.set(k, (have.get(k) || 0) + 1);
+    const n = 20, gap = 6, entryW = 22 + n;
+    const bw = f.wants.length * entryW + gap * 2, bh = n + 14;
+    const bx = Math.min(VW - bw - 4, Math.max(4, cx - bw / 2)), by = cy - 0.55 * T - bh - 8;
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 10) : ctx.rect(bx, by, bw, bh); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx - 4, by + bh + 4, 4, 0, 7); ctx.arc(cx - 8, by + bh + 11, 2.5, 0, 7); ctx.fill();
+    f.wants.forEach((w, i) => {
+      const x = bx + gap + i * entryW, y = by + 7;
+      const got = Math.min(w.n, have.get(w.key) || 0);
+      if (got) have.set(w.key, (have.get(w.key) || 0) - got);
+      ctx.globalAlpha = got >= w.n ? 0.35 : 1;
+      ctx.fillStyle = '#111'; ctx.font = 'bold 16px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(w.n), x, y + n / 2 + 1);
+      drawLook(w.key, x + 14, y, n);
+      if (got >= w.n) { ctx.globalAlpha = 1; ctx.strokeStyle = '#30a46c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 15, y + 10); ctx.lineTo(x + 22, y + 17); ctx.lineTo(x + 33, y + 3); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    });
+  }
+
+  function drawBays(bays, wt, delay) {
+    for (const b of bays) {
+      const c = BBSim.bayCentre(b);
+      if (b.has) { drawTrolley(c.x, c.y, []); continue; }
+      const k = b.refillAt ? 1 - Math.max(0, Math.min(1, (b.refillAt - wt) / delay)) : 0;
+      ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(c.x, c.y, 0.3 * T, 0, 7); ctx.stroke();
+      ctx.strokeStyle = '#e0b000'; ctx.beginPath(); ctx.arc(c.x, c.y, 0.3 * T, -Math.PI / 2, -Math.PI / 2 + k * 2 * Math.PI); ctx.stroke();
+    }
+  }
+
+  const ACT_LABEL = { take: 'Take', handover: 'Hand over', hook: 'Hook on', load: 'Load', putback: 'Put back', leave: 'Leave' };
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!lvl || !target) return;
+    if (!staticLayer || staticFor !== lvl.id) { staticLayer = renderStatic(); staticFor = lvl.id; }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(staticLayer, 0, 0); ctx.restore();
+    const s = target;
+    const wt = worldTime(now);
+    drawBeltMotion(wt, s.speed);
+    const bagsNow = s.bags.map((b) => ({ id: b.id, key: b.key, ...BBBelt.bagAt(lvl, b, wt, s.speed) }));
+    for (const b of bagsNow) drawBag(b.key, b.x, b.y, 0.6 * T);
+    drawBridges();
+    for (const b of bagsNow) if (b.bridge) { ctx.globalAlpha = 0.35; drawBag(b.key, b.x, b.y, 0.6 * T); ctx.globalAlpha = 1; }
+    const world = predicting() ? localWorld : s;
+    drawBays(world.bays, wt, s.delay);
+    for (const t of world.parked) drawTrolley(t.x, t.y, t.bags);
+    // my bags, for the bubbles' ticks
+    const mine = predicting() ? me.trolleys.flatMap((t) => t.bags) : (s.porters[myRole] ? s.porters[myRole].trolleys.flatMap((t) => t.bags) : []);
+    for (const l of s.lanes) drawLane(l, wt, mine);
+    // porters: you where you predict, others ~100 ms back
+    errX *= 0.85; errY *= 0.85;
+    const { a, b, k } = snapPair(now);
+    for (const r of Object.keys(s.porters)) {
+      if (r === myRole && predicting()) { drawPorter(r, { ...me, x: me.x + errX, y: me.y + errY }); continue; }
+      const pa = a.porters[r] || s.porters[r], pb = b.porters[r] || s.porters[r];
+      const present = !s.present || s.present.includes(r);
+      drawPorter(r, { ...pb, x: pa.x + (pb.x - pa.x) * k, y: pa.y + (pb.y - pa.y) * k }, present ? 1 : 0.35);
+    }
+    // HUD clock, interact hint, waiting messages
+    $('clock').textContent = `⏱ ${fmt(s.clock - wt)}`;
+    if (predicting()) {
+      const t = BBSim.interactTarget(localWorld, me, { solo: mode === 'solo', bags: bagsNow, fronts: s.lanes.filter((l) => l.front).map((l) => ({ lane: l.lane, tx: l.tx, ty: l.ty })) });
+      $('actlabel').textContent = t ? ACT_LABEL[t.kind] : '✋';
+      $('act').classList.toggle('idle', !t);
+    }
+    let msg = null;
+    if (s.mode === 'coop' && s.present && s.present.length < 2 && s.phase === 'playing') msg = `Waiting for your partner: share code <b>${code}</b>`;
+    else if (!s.started && s.phase === 'playing') msg = 'Move to start the shift';
+    if (msg) {
+      ctx.fillStyle = 'rgba(10,14,20,0.75)'; ctx.fillRect(VW / 2 - 260, 2.4 * T, 520, 44);
+      ctx.fillStyle = '#fff'; ctx.font = '20px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(msg.replace(/<[^>]+>/g, ''), VW / 2, 2.4 * T + 22);
+    }
+  }
+  const predicting = () => me && localWorld && playing() && myRole;
+
+  fit();
+  requestAnimationFrame(frame);
+})();

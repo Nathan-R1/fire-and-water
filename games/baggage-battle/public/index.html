@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1b2430">
+  <title>Baggage Battle</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="hud">
+    <button id="back" type="button" aria-label="Back to menu" title="Back to menu">←</button>
+    <span id="label">Connecting…</span>
+    <span id="hearts"></span>
+    <span id="served"></span>
+    <span id="clock"></span>
+    <span class="hud-right">
+      <span id="ping"></span>
+      <button id="letters" type="button" title="Show colour letters on bags (colour-blind friendly)">Aa</button>
+      <button id="share" type="button" title="Copy the room link">🔗 <b id="code">------</b></button>
+    </span>
+  </header>
+  <main id="stage">
+    <canvas id="game"></canvas>
+    <div id="banner" hidden></div>
+    <div id="over" hidden>
+      <h2 id="overtitle"></h2>
+      <p id="overtext"></p>
+      <button id="newrun" type="button">New run</button>
+      <button id="menu" type="button">Menu</button>
+    </div>
+  </main>
+  <div id="controls">
+    <div id="pad" aria-label="Move">
+      <span data-d="1">▲</span><span data-d="3">◀</span><span data-d="4">▶</span><span data-d="2">▼</span>
+    </div>
+    <button id="act" type="button"><span id="actlabel">✋</span></button>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="shared/belt.js"></script>
+  <script src="shared/sim.js"></script>
+  <script src="shared/looks.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>

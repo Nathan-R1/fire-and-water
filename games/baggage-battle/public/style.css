@@ -1,0 +1,31 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #1b2430; color: #eee; font-family: system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+#hud { position: fixed; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; gap: 14px; padding: 0 10px; background: #121922; font-size: 15px; z-index: 5; }
+#hud button { background: #2a3442; color: #eee; border: 0; border-radius: 8px; padding: 6px 10px; font: inherit; cursor: pointer; }
+#hud button.on { background: #3e7bfa; }
+.hud-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+#ping { opacity: 0.6; font-size: 13px; }
+#stage { position: fixed; top: 40px; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
+#game { display: block; background: #2b3542; }
+#banner { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); background: rgba(10, 14, 20, 0.85); padding: 14px 22px; border-radius: 12px; font-size: 20px; text-align: center; pointer-events: none; max-width: 90%; }
+#banner[hidden], #over[hidden] { display: none; }
+#over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(10, 14, 20, 0.8); }
+#over h2 { margin: 0; font-size: 32px; }
+#over button { font: inherit; font-size: 18px; border: 0; border-radius: 10px; padding: 12px 24px; background: #3e7bfa; color: #fff; min-width: 180px; cursor: pointer; }
+#over #menu { background: #2a3442; }
+#controls { position: fixed; left: 0; right: 0; bottom: 0; height: 0; z-index: 4; }
+#pad { position: fixed; left: 18px; bottom: 18px; width: 156px; height: 156px; display: grid; grid-template: 1fr 1fr 1fr / 1fr 1fr 1fr; touch-action: none; }
+#pad span { display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.14); border-radius: 10px; font-size: 22px; margin: 3px; }
+#pad span[data-d="1"] { grid-area: 1 / 2; }
+#pad span[data-d="3"] { grid-area: 2 / 1; }
+#pad span[data-d="4"] { grid-area: 2 / 3; }
+#pad span[data-d="2"] { grid-area: 3 / 2; }
+#pad span.on { background: rgba(255, 255, 255, 0.4); }
+#act { position: fixed; right: 22px; bottom: 30px; width: 116px; height: 116px; border-radius: 50%; border: 0; background: rgba(62, 123, 250, 0.75); color: #fff; font: 600 17px system-ui; touch-action: none; }
+#act.on { background: rgba(62, 123, 250, 1); }
+#act.idle { background: rgba(255, 255, 255, 0.16); }
+/* mouse and keyboard: smaller controls, out of the way */
+@media (hover: hover) and (pointer: fine) {
+  #pad { opacity: 0.5; width: 120px; height: 120px; }
+  #act { width: 92px; height: 92px; font-size: 14px; opacity: 0.8; }
+}
