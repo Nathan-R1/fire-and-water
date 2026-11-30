@@ -101,3 +101,12 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 #bdtable tr.total td { color: #ffd27a; font-size: 17px; font-weight: 800; }
 #bdtable tr.note td { font-size: 12px; opacity: 0.7; border-top: 0; white-space: normal; }
 #bdtable tr.note td:first-child { padding-top: 8px; }
+
+/* tapping a power chip */
+.pchip { cursor: pointer; }
+#info { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 27; display: flex; align-items: center; justify-content: center; }
+#info[hidden] { display: none; }
+#info .box { background: #0b261c; border: 2px solid #b48cff; border-radius: 12px; padding: 14px 16px; max-width: 320px; display: flex; flex-direction: column; gap: 6px; }
+#infotop { font-size: 20px; font-weight: 800; }
+#infotier { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+#infodesc { font-size: 15px; line-height: 1.4; }

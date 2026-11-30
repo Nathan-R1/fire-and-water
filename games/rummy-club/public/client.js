@@ -332,7 +332,12 @@
     $('bossinfo').textContent = boss ? `${boss.icon} ${boss.name}: ${boss.desc}` : S.blind < 2 ? `Boss: ${BOSS_BY_ID[S.bosses[S.ante]].name}` : '';
     $('coins').textContent = `🪙 ${S.coins}`;
     const rack = $('rack'); rack.innerHTML = '';
-    for (const id of S.rack) { const p = POWER_BY_ID[id]; const d = document.createElement('div'); d.className = 'pchip'; d.textContent = p.icon; d.title = `${p.name}: ${p.desc}`; rack.append(d); }
+    for (const id of S.rack) {
+      const p = POWER_BY_ID[id];
+      const d = document.createElement('div'); d.className = 'pchip'; d.textContent = p.icon; d.title = `${p.name}: ${p.desc}`;
+      d.addEventListener('click', () => showInfo(p.icon, p.name, `${p.rarity} power chip`, p.desc, p.rarity));
+      rack.append(d);
+    }
     $('over').hidden = S.phase !== 'over';
     if (S.phase === 'over') {
       $('overtitle').textContent = S.result === 'victory' ? '🏆 Run complete!' : '🂠 Run over';
@@ -413,6 +418,15 @@
     $('recycle').hidden = !c.canRecycle;
     $('recycle').disabled = !mine;
   }
+
+  // A card explaining something you tapped (a power chip).
+  function showInfo(icon, name, tier, desc, tierClass) {
+    $('infotop').textContent = `${icon} ${name}`;
+    $('infotier').textContent = tier; $('infotier').className = `tier ${tierClass || ''}`;
+    $('infodesc').textContent = desc;
+    $('info').hidden = false;
+  }
+  $('info').addEventListener('click', () => { $('info').hidden = true; });
 
   // ---- Score breakdown (tap the score): the scored board by meld type ----
   function showBreakdown() {
