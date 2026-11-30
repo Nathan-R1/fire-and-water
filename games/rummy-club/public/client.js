@@ -414,6 +414,50 @@
     $('recycle').disabled = !mine;
   }
 
+  // ---- Score breakdown (tap the score): the scored board by meld type ----
+  function showBreakdown() {
+    if (!S || !S.combat) return;
+    const c = S.combat, R = rules();
+    const rows = new Map(); // key -> { label, melds, chips, mult, value, order }
+    const row = (key, label, mult, order) => { if (!rows.has(key)) rows.set(key, { label, melds: 0, chips: 0, base: 0, value: 0, mult, order }); return rows.get(key); };
+    // every type, even with none on the board, so you can see what each is worth
+    for (let n = 3; n <= 5; n++) row(`run${n}`, `Runs of ${n}`, RCChips.baseMult('run', n, R), n);
+    row('set3', 'Sets of 3', RCChips.baseMult('set', 3, R), 20);
+    row('set4', 'Sets of 4', RCChips.baseMult('set', 4, R), 21);
+    row('flush', 'Flushes (3–4, one colour)', RCChips.baseMult('flush', 3, R), 22);
+    row('bigflush', 'Big flushes (5–6, one colour)', RCChips.baseMult('flush', 5, R), 23);
+    for (const m of c.board) {
+      const a = RCChips.analyse(m, R);
+      if (!a.ok) continue;
+      const len = m.length;
+      const key = a.kind === 'run' ? `run${len}` : a.kind === 'set' ? `set${len}` : len >= 5 ? 'bigflush' : 'flush';
+      const r = row(key, `Runs of ${len}`, RCChips.baseMult(a.kind, len, R), len);
+      const chipsTotal = RCChips.chipSum(m);
+      r.melds++; r.chips += chipsTotal; r.base += chipsTotal * r.mult; r.value += a.value;
+    }
+    const t = $('bdtable'); t.innerHTML = '';
+    const tr = (cells, cls) => { const x = document.createElement('tr'); if (cls) x.className = cls; for (const [v, k] of cells) { const td = document.createElement(cls === 'head' ? 'th' : 'td'); td.textContent = v; if (k) td.className = k; x.append(td); } t.append(x); };
+    tr([['Meld'], ['Melds'], ['Chips'], ['Mult'], ['Points']], 'head');
+    let base = 0, value = 0;
+    for (const r of [...rows.values()].sort((a, b) => a.order - b.order)) {
+      tr([[r.label], [r.melds], [r.chips, 'chips'], [`×${r.mult}`, 'mult'], [r.base]], r.melds ? null : 'none');
+      base += r.base; value += r.value;
+    }
+    if (value !== base) tr([['Extras (enhancements, power chips, boss)'], [''], [''], [''], [`${value - base >= 0 ? '+' : ''}${value - base}`]]);
+    tr([['Board'], [''], [''], [''], [value]], 'sum');
+    let board = value;
+    if (R.multiplier) { board = Math.round(value * 1.25); tr([['✖ Multiplier power chip'], [''], [''], ['×1.25', 'mult'], [board]]); }
+    tr([['Momentum'], [''], [''], [`×${c.momentum.toFixed(1)}`, 'mult'], [Math.round(board * c.momentum)]]);
+    tr([['Score'], [''], [''], [''], [c.score]], 'total');
+    if (Math.round(board * c.momentum) !== c.score) tr([['(a draw reset Momentum: the score updates at the next End turn)'], [''], [''], [''], ['']], 'none');
+    tr([['Target'], [''], [''], [''], [c.target]]);
+    $('breakdown').hidden = false;
+  }
+  $('scorebox').addEventListener('click', showBreakdown);
+  $('scorebox').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') showBreakdown(); });
+  $('bdclose').addEventListener('click', () => { $('breakdown').hidden = true; });
+  $('breakdown').addEventListener('click', (e) => { if (e.target === $('breakdown')) $('breakdown').hidden = true; });
+
   // ---- Shop ----
   let svc = null; // { kind, id } while choosing a chip / option for a service
   function renderShop() {

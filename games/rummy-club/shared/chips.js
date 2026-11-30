@@ -86,13 +86,18 @@
 
   // What a meld is worth (sum of its chips × 4 for a set of 3, × 6 for a set of 4,
   // × length for a run), with enhancements and power chips.
+  // A meld type's multiplier: set of 3 × 4, of 4 × 6 (× 8 with Big Hands), flush × 8,
+  // big flush (5–6) × 20, run × its length (× length + 2 from 5 up with Long Arm).
+  function baseMult(kind, len, rules) {
+    if (kind === 'set') return len === 4 ? (rules.bigHands ? 8 : 6) : 4;
+    if (kind === 'flush') return len >= 5 ? 20 : 8;
+    return rules.longArm && len >= 5 ? len + 2 : len;
+  }
+  const chipSum = (chips) => chips.reduce((a, c) => a + chipValue(c), 0);
+
   function value(kind, chips, info, rules) {
     const len = chips.length;
-    const sum = chips.reduce((a, c) => a + chipValue(c), 0);
-    let mul = kind === 'set' ? (len === 4 ? (rules.bigHands ? 8 : 6) : 4)
-      : kind === 'flush' ? (len >= 5 ? 20 : 8)
-      : rules.longArm && len >= 5 ? len + 2 : len;
-    let v = sum * mul;
+    let v = chipSum(chips) * baseMult(kind, len, rules);
     v += 10 * chips.filter((c) => c.enh === 'bonus').length;
     v *= Math.pow(1.5, chips.filter((c) => c.enh === 'mult').length);
     if (kind === 'run' && info.colour && rules.runX2[info.colour]) v *= 2;
@@ -133,5 +138,5 @@
     return bag;
   }
 
-  return { COLORS, COLOR_NAME, rulesFor, isWild, chipValue, analyse, scoreBoard, startingBag };
+  return { COLORS, COLOR_NAME, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag };
 });
