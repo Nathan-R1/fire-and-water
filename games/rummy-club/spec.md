@@ -95,6 +95,7 @@ A meld's value is the **sum of its chips**, multiplied:
 | Hands | 14 chips each, from the shared bag |
 | Turns | Alternate: player 1, player 2, player 1… (solo: every turn is yours) |
 | On your turn | Play (see §2), **or** draw 1 chip from the bag (spending one of the team's draws) |
+| Max hand | 15 chips. Draw with 15 or more and you put one chip from your hand (the new one too) back in the bag, anywhere, before the turn passes |
 | Draws | A shared budget per combat (e.g. 10), shown as pips. **It resets every combat.** |
 | Win | At **End turn**, the board is scored; if it reaches the target, you win the combat. |
 | Lose | The team needs to draw with none left, or the bag is empty. **The run is over.** |

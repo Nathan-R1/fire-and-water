@@ -4,7 +4,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, ACTION_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
-  const PROTOCOL = 2;
+  const PROTOCOL = 3;
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
@@ -49,7 +49,8 @@
   }
   $('pickerclose').addEventListener('click', () => { $('picker').hidden = true; $('pickerlist').classList.remove('chips'); });
   // A picker of chips (Tutor, Scout); onPick null: just to look (the bag).
-  function pickChip(title, list, onPick) {
+  function pickChip(title, list, onPick, mustPick = false) {
+    $('pickerclose').hidden = mustPick;
     $('pickertitle').textContent = title;
     const box = $('pickerlist'); box.innerHTML = ''; box.classList.add('chips');
     for (const ch of list) box.append(chipEl(ch, { onClick: onPick ? () => { $('picker').hidden = true; box.classList.remove('chips'); onPick(ch.id); } : null }));
@@ -96,7 +97,7 @@
   let selected = new Set();
   let preview = null;   // your partner's arrangement in progress
   const chips = new Map(); // id -> chip, for everything you can see
-  const myTurn = () => S && S.phase === 'combat' && me && S.combat.turn === me;
+  const myTurn = () => S && S.phase === 'combat' && me && S.combat.turn === me && !S.combat.putBack;
 
   socket.on('state', (s) => {
     S = s;
@@ -114,8 +115,11 @@
     // Scout: its top 5 are waiting for you to take one
     if (c && c.scout && !scouting) { scouting = true; pickChip('🔭 Scout: take one', c.scout, (id) => { scouting = false; socket.emit('scout-pick', id); }); }
     if (c && !c.scout) scouting = false;
+    // drew with a full hand: put one back (can't be closed: the turn waits for it)
+    if (c && c.putBack === me && !puttingBack) { puttingBack = true; pickChip(`✋ Hand full (${c.maxHand}): put one chip back in the bag`, c.hand, (id) => { puttingBack = false; socket.emit('put-back', id); }, true); }
+    if (c && c.putBack !== me) puttingBack = false;
   });
-  let workBase = null, scouting = false;
+  let workBase = null, scouting = false, puttingBack = false;
   function mergeHand() {
     const c = S.combat;
     const hand = new Set(c.hand.map((x) => x.id)), board = new Set(c.board.flat().map((x) => x.id));
@@ -402,7 +406,7 @@
     const changed = mine && work && (work.hand.length !== c.hand.length || JSON.stringify(work.board) !== JSON.stringify(c.board.map((m) => m.map((x) => x.id))));
     $('end').disabled = !mine || !work || work.hand.length === c.hand.length; // a turn plays at least one chip
     $('draw').disabled = !mine;
-    $('draw').textContent = `${c.freeDraw ? 'Draw (free)' : `Draw (${c.drawsLeft} left)`}${c.momentum > 1 ? ' · resets momentum' : ''}`;
+    $('draw').textContent = `${c.freeDraw ? 'Draw (free)' : `Draw (${c.drawsLeft} left)`}${c.hand.length >= c.maxHand ? ' · put 1 back' : ''}${c.momentum > 1 ? ' · resets momentum' : ''}`;
     $('undo').disabled = !changed;
     $('pass').hidden = S.mode === 'solo';
     $('pass').disabled = !mine || c.passesLeft === 0;

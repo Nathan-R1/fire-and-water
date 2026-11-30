@@ -227,7 +227,7 @@ test('bosses: The Miser halves draws; The Tax takes every 3rd turn\'s draw', () 
   r.bosses[0] = 'tax';
   g.startCombat(r);
   const d = r.combat.drawsLeft;
-  for (let k = 0; k < 3; k++) g.draw(r, 'p1');
+  for (let k = 0; k < 3; k++) { g.draw(r, 'p1'); if (r.combat.putBack) g.putBack(r, 'p1', r.combat.hands.p1[0]); }
   assert.equal(r.combat.drawsLeft, d - 4, '3 draws + the tax');
 });
 
@@ -383,4 +383,30 @@ test('the run remembers when a flush or big flush is first played (the breakdown
   assert.deepEqual(g.snapshot(r, 'p1').seen, ['flush']);
   g.startCombat(r);
   assert.deepEqual(g.snapshot(r, 'p1').seen, ['flush'], 'kept for the run');
+});
+
+test('max hand size: drawing at 15 means putting a chip back before the turn passes', () => {
+  const r = room();
+  const c = r.combat;
+  // under the max: a plain draw
+  g.draw(r, 'p1');
+  assert.equal(c.hands.p1.length, g.HAND + 1);
+  assert.equal(c.turn, 'p2');
+  g.draw(r, 'p2');
+  // at the max (15): draw to 16, then must put one back
+  const pile = c.pile.length;
+  assert.ok(g.draw(r, 'p1'));
+  assert.equal(c.hands.p1.length, g.MAX_HAND + 1);
+  assert.equal(c.putBack, 'p1');
+  assert.equal(c.turn, 'p1', 'the turn waits');
+  assert.equal(g.draw(r, 'p1'), false, 'nothing else until a chip is back');
+  assert.equal(g.putBack(r, 'p2', c.hands.p2[0]), false, 'only the drawer');
+  const back = c.hands.p1[3];
+  assert.ok(g.putBack(r, 'p1', back));
+  assert.equal(c.hands.p1.length, g.MAX_HAND);
+  assert.ok(!c.hands.p1.includes(back) && c.pile.includes(back));
+  assert.equal(c.pile.length, pile, 'one out, one back');
+  assert.equal(c.putBack, null);
+  assert.equal(c.turn, 'p2');
+  assert.equal(g.snapshot(r, 'p1').combat.maxHand, g.MAX_HAND);
 });

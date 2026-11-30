@@ -72,6 +72,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
     const mine = (fn) => (...args) => { if (role) fn(...args); };
     on('end-turn', mine((board) => game.endTurn(entry.state, role, board)));
     on('draw', mine(() => game.draw(entry.state, role)));
+    on('put-back', mine((id) => game.putBack(entry.state, role, id)));
     on('pass', mine((id) => game.pass(entry.state, role, id)));
     on('recycle', mine((id) => game.recycle(entry.state, role, id)));
     on('show', mine(() => game.showHand(entry.state, role)));

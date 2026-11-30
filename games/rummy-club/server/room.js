@@ -7,9 +7,10 @@ const Turn = require('../shared/turn');
 const Cat = require('../shared/catalogue');
 const { rng } = require('./rng');
 
-const PROTOCOL = 2;
+const PROTOCOL = 3;
 const ROLES = ['p1', 'p2'];
 const HAND = 14;
+const MAX_HAND = 15; // draw at (or over) this and you put a chip back in the bag after
 const PASSES = 2;
 const MIN_BAG = 40; // Remove can't thin the bag below this (two hands and some draws)
 // Momentum: every turn ended by playing adds this to a team-wide multiplier on the board's
@@ -63,13 +64,14 @@ function startCombat(room) {
     secondWind: has(room, 'secondwind'), played: new Set(),
     used: [],    // action chips used up this combat (back in the bag next combat)
     scout: null, // { role, ids }: Scout's top 5, waiting for its player to take one
+    putBack: null, // role: drew at the max hand size, must put a chip back before the turn passes
   };
   room.phase = 'combat';
   room.shop = null;
   ev(room, 'combat', { ante: room.ante, blind: room.blind, target: room.combat.target, boss: bossActive(room) });
 }
 
-const myTurn = (room, role) => room.phase === 'combat' && room.combat.turn === role;
+const myTurn = (room, role) => room.phase === 'combat' && room.combat.turn === role && !room.combat.putBack;
 
 // The next player's turn (your partner, if they're here). The Tax: every 3rd turn costs a draw.
 function nextTurn(room) {
@@ -130,10 +132,26 @@ function draw(room, role) {
   if (!c.pile.length) { lose(room, 'The bag is empty'); return true; }
   if (c.freeDraw) c.freeDraw = false; // Hot Hand
   else if (!spendDraw(room)) return true;
+  const full = c.hands[role].length >= MAX_HAND;
   c.hands[role].push(c.pile.shift());
   const lost = c.momentum > 1;
   c.momentum = 1;
-  ev(room, 'drew', { role, lostMomentum: lost });
+  ev(room, 'drew', { role, lostMomentum: lost, putBack: full });
+  if (full) c.putBack = role; // the turn passes once they've put one back
+  else nextTurn(room);
+  return true;
+}
+
+// Drew at the max hand size: put a chip from your hand (the new one too) back in the bag.
+function putBack(room, role, id) {
+  const c = room.combat;
+  if (room.phase !== 'combat' || c.putBack !== role) return false;
+  const i = c.hands[role].indexOf(id);
+  if (i < 0) return false;
+  c.hands[role].splice(i, 1);
+  c.pile.splice(Math.floor(room.rand() * (c.pile.length + 1)), 0, id);
+  c.putBack = null;
+  ev(room, 'putback', { role });
   nextTurn(room);
   return true;
 }
@@ -440,6 +458,7 @@ function snapshot(room, role) {
       // what's left in the bag (sorted, never in order): for Tutor, and to plan with
       left: c.pile.map(chip).sort((a, b) => (a.action ? 1 : 0) - (b.action ? 1 : 0) || (a.wild - b.wild) || String(a.c).localeCompare(String(b.c)) || (a.n - b.n)),
       scout: c.scout && c.scout.role === role ? c.scout.ids.map(chip) : null,
+      putBack: c.putBack, maxHand: MAX_HAND,
       freeDraw: c.freeDraw, canRecycle: has(room, 'recycler') && !c.recycled,
     };
   }
@@ -450,6 +469,6 @@ function snapshot(room, role) {
 }
 
 module.exports = {
-  PROTOCOL, ROLES, HAND, MIN_BAG, MOMENTUM, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
-  endTurn, draw, pass, recycle, showHand, useAction, scoutPick, buyAction, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
+  PROTOCOL, ROLES, HAND, MAX_HAND, MIN_BAG, MOMENTUM, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
+  endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, buyAction, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
 };
