@@ -12,6 +12,9 @@ const ROLES = ['p1', 'p2'];
 const HAND = 14;
 const PASSES = 2;
 const MIN_BAG = 40; // Remove can't thin the bag below this (two hands and some draws)
+// Momentum: every turn ended by playing adds this to a team-wide multiplier on the board's
+// score; drawing resets it to ×1. Steady play pays; hoarding with draws costs.
+const MOMENTUM = 0.1;
 
 function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 0 } = {}) {
   const roles = mode === 'solo' ? ['p1'] : ROLES.slice();
@@ -53,7 +56,7 @@ function startCombat(room) {
   if (bossActive(room) === 'miser') draws = Math.ceil(draws / 2);
   room.combat = {
     target: Cat.TARGETS[room.ante][room.blind], drawsLeft: draws, drawsMax: draws,
-    pile, hands, board: [], score: 0, turn: room.roles[0], turnNo: 0,
+    pile, hands, board: [], score: 0, momentum: 1, turn: room.roles[0], turnNo: 0,
     passesLeft: PASSES, shown: {}, freeDraw: has(room, 'hothand'), recycled: false,
     secondWind: has(room, 'secondwind'), played: new Set(),
   };
@@ -102,10 +105,11 @@ function endTurn(room, role, after) {
     c.played.add(id);
     if (room.chips[id].enh === 'lucky' && room.rand() < 1 / 3) { c.drawsLeft++; ev(room, 'lucky', { role }); }
   }
-  // the board is scored when a turn ends
+  // the board is scored when a turn ends, × Momentum (which this turn has just raised)
   const before = c.score;
-  c.score = Chips.scoreBoard(c.board.map((m) => m.map((id) => room.chips[id])), rules(room));
-  ev(room, 'scored', { role, score: c.score, gained: c.score - before, played: res.played.length });
+  c.momentum = Math.round((c.momentum + MOMENTUM) * 10) / 10;
+  c.score = Math.round(Chips.scoreBoard(c.board.map((m) => m.map((id) => room.chips[id])), rules(room)) * c.momentum);
+  ev(room, 'scored', { role, score: c.score, gained: c.score - before, played: res.played.length, momentum: c.momentum });
   if (c.score >= c.target) return winCombat(room), true;
   nextTurn(room);
   return true;
@@ -118,7 +122,9 @@ function draw(room, role) {
   if (c.freeDraw) c.freeDraw = false; // Hot Hand
   else if (!spendDraw(room)) return true;
   c.hands[role].push(c.pile.shift());
-  ev(room, 'drew', { role });
+  const lost = c.momentum > 1;
+  c.momentum = 1;
+  ev(room, 'drew', { role, lostMomentum: lost });
   nextTurn(room);
   return true;
 }
@@ -343,7 +349,7 @@ function snapshot(room, role) {
     const partner = room.roles.find((r) => r !== role);
     const seePartner = partner && (c.shown[partner] || has(room, 'mirrorhands'));
     out.combat = {
-      target: c.target, score: c.score, drawsLeft: c.drawsLeft, drawsMax: c.drawsMax, turn: c.turn, turnNo: c.turnNo,
+      target: c.target, score: c.score, momentum: c.momentum, drawsLeft: c.drawsLeft, drawsMax: c.drawsMax, turn: c.turn, turnNo: c.turnNo,
       passesLeft: has(room, 'generous') ? null : c.passesLeft, pileCount: c.pile.length,
       board: c.board.map((m) => m.map(chip)),
       hand: role && c.hands[role] ? c.hands[role].map(chip) : [],
@@ -360,6 +366,6 @@ function snapshot(room, role) {
 }
 
 module.exports = {
-  PROTOCOL, ROLES, HAND, MIN_BAG, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
+  PROTOCOL, ROLES, HAND, MIN_BAG, MOMENTUM, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
   endTurn, draw, pass, recycle, showHand, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
 };

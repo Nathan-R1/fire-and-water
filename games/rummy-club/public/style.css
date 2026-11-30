@@ -9,7 +9,9 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 #score { font-size: 30px; font-weight: 800; color: #ffd27a; transition: transform 0.2s; display: inline-block; }
 #score.bump { transform: scale(1.25); }
 #scorebox small { font-size: 16px; opacity: 0.85; }
-#scorelabel { font-size: 11px; text-transform: uppercase; opacity: 0.6; letter-spacing: 0.08em; }
+#scorelabel { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+#momentum { color: #7fd1a8; font-weight: 800; font-size: 13px; margin-left: 4px; }
+#momentum.flat { opacity: 0.5; color: inherit; }
 #runinfo { display: flex; flex-direction: column; font-size: 13px; }
 #bossinfo { color: #ff9b8a; font-size: 12px; }
 #draws { display: flex; gap: 3px; flex-wrap: wrap; max-width: 160px; }

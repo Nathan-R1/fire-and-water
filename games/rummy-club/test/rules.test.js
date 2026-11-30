@@ -106,10 +106,10 @@ test('End turn scores the board and passes the turn', () => {
   giveHand(r, 'p1', [...set, ch(2, 'b')]);
   assert.equal(g.endTurn(r, 'p2', [[r.combat.hands.p2[0]]]), false, 'not p2\'s turn');
   assert.ok(g.endTurn(r, 'p1', [set.map((k) => k.id)]));
-  assert.equal(r.combat.score, 84);
+  assert.equal(r.combat.score, 92, '84 × 1.1 momentum');
   assert.equal(r.combat.turn, 'p2');
-  assert.equal(r.phase, 'combat', '84 < 200');
-  assert.ok(g.takeEvents(r).some((e) => e.type === 'scored' && e.gained === 84));
+  assert.equal(r.phase, 'combat', '92 < 200');
+  assert.ok(g.takeEvents(r).some((e) => e.type === 'scored' && e.gained === 92 && e.momentum === 1.1));
 });
 
 test('reaching the target at End turn wins, pays coins and opens the shop', () => {
@@ -119,10 +119,10 @@ test('reaching the target at End turn wins, pays coins and opens the shop', () =
   giveHand(r, 'p1', [...run, ch(2, 'b')]);
   giveHand(r, 'p2', [...set, ch(3, 'y')]);
   g.endTurn(r, 'p1', [run.map((k) => k.id)]);
-  assert.equal(r.combat.score, 99);
-  assert.equal(r.phase, 'combat', '99 < 200');
+  assert.equal(r.combat.score, 109, '99 × 1.1');
+  assert.equal(r.phase, 'combat', '109 < 200');
   g.endTurn(r, 'p2', [run.map((k) => k.id), set.map((k) => k.id)]);
-  assert.equal(r.phase, 'shop', '99 + 108 = 207 ≥ 200');
+  assert.equal(r.phase, 'shop', '(99 + 108) × 1.2 = 248 ≥ 200');
   assert.equal(r.coins, Cat.REWARD[0] + Cat.DRAWS[0], 'base + unused draws');
 });
 
@@ -258,4 +258,24 @@ test('Starting chips are always dealt into the opening hands (a random pick if t
   for (const i of s.bag.slice(0, 20)) s.chips[i].enh = 'starting';
   g.startCombat(s);
   assert.ok(s.combat.hands.p1.every((i) => s.chips[i].enh === 'starting'));
+});
+
+test('Momentum: each turn ended by playing adds ×0.1 to the board; a draw resets it', () => {
+  const r = room('solo', 23);
+  const melds = [[ch(2, 'r'), ch(3, 'r'), ch(4, 'r')], [ch(2, 'b'), ch(3, 'b'), ch(4, 'b')], [ch(2, 'y'), ch(3, 'y'), ch(4, 'y')]];
+  giveHand(r, 'p1', melds.flat());
+  const board = [];
+  board.push(melds[0].map((k) => k.id)); g.endTurn(r, 'p1', board.map((m) => m.slice()));
+  assert.equal(r.combat.momentum, 1.1);
+  assert.equal(r.combat.score, 30, '27 × 1.1 = 29.7');
+  board.push(melds[1].map((k) => k.id)); g.endTurn(r, 'p1', board.map((m) => m.slice()));
+  assert.equal(r.combat.momentum, 1.2);
+  assert.equal(r.combat.score, 65, '54 × 1.2 = 64.8');
+  g.draw(r, 'p1');
+  assert.equal(r.combat.momentum, 1, 'drawing resets it');
+  assert.ok(g.takeEvents(r).some((e) => e.type === 'drew' && e.lostMomentum));
+  board.push(melds[2].map((k) => k.id)); g.endTurn(r, 'p1', board.map((m) => m.slice()));
+  assert.equal(r.combat.momentum, 1.1);
+  assert.equal(r.combat.score, 89, '81 × 1.1: less than steady play would have scored (81 × 1.3 = 105)');
+  assert.equal(g.snapshot(r, 'p1').combat.momentum, 1.1);
 });

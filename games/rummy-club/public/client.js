@@ -67,9 +67,9 @@
   socket.on('event', (e) => {
     if (e.type === 'scored') {
       if (e.gained) bumpScore();
-      flash(`${e.role === me ? 'You' : 'Partner'} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b>`, 1500);
+      flash(`${e.role === me ? 'You' : 'Partner'} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b><br>Momentum ×${e.momentum.toFixed(1)}`, 1500);
     } else if (e.type === 'rejected' && e.role === me) showMsg(e.reason);
-    else if (e.type === 'drew' && e.role !== me) flash('Partner drew a chip', 900);
+    else if (e.type === 'drew') { if (e.lostMomentum) flash(`${e.role === me ? 'You' : 'Partner'} drew: momentum back to ×1.0`, 1300); else if (e.role !== me) flash('Partner drew a chip', 900); }
     else if (e.type === 'won') flash(`<b>Target beaten!</b> ${e.score} / ${e.target}<br>🪙 +${e.income.base + e.income.draws + e.income.interest + e.income.gold}${e.shattered ? `<br>${e.shattered} glass chip${e.shattered > 1 ? 's' : ''} shattered` : ''}`, 2800);
     else if (e.type === 'combat') flash(`<b>Ante ${e.ante + 1} · ${BLINDS[e.blind]}</b><br>Target ${e.target}${e.boss ? `<br>${BOSS_BY_ID[e.boss].icon} ${BOSS_BY_ID[e.boss].name}: ${BOSS_BY_ID[e.boss].desc}` : ''}`, 2600);
     else if (e.type === 'lucky') flash('☘ Lucky! A draw back', 1200);
@@ -291,6 +291,8 @@
     renderShop();
     if (!c) return;
     $('score').textContent = c.score;
+    $('momentum').textContent = `×${c.momentum.toFixed(1)} momentum`;
+    $('momentum').classList.toggle('flat', c.momentum <= 1);
     $('target').textContent = c.target;
     const pips = $('draws'); pips.innerHTML = '';
     for (let i = 0; i < Math.max(c.drawsMax, c.drawsLeft); i++) { const p = document.createElement('i'); if (i >= c.drawsLeft) p.className = 'used'; pips.append(p); }
@@ -344,7 +346,7 @@
     const changed = mine && work && (work.hand.length !== c.hand.length || JSON.stringify(work.board) !== JSON.stringify(c.board.map((m) => m.map((x) => x.id))));
     $('end').disabled = !mine || !work || work.hand.length === c.hand.length; // a turn plays at least one chip
     $('draw').disabled = !mine;
-    $('draw').textContent = c.freeDraw ? 'Draw (free)' : `Draw (${c.drawsLeft} left)`;
+    $('draw').textContent = `${c.freeDraw ? 'Draw (free)' : `Draw (${c.drawsLeft} left)`}${c.momentum > 1 ? ' · resets momentum' : ''}`;
     $('undo').disabled = !changed;
     $('pass').hidden = S.mode === 'solo';
     $('pass').disabled = !mine || c.passesLeft === 0;

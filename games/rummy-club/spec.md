@@ -77,6 +77,10 @@ A meld's value is the **sum of its chips**, multiplied:
   - extending a run raises it, more so at the high end;
   - taking a chip out of a long run to complete a set, or using a wild in place of a
     high chip, can cost more than it gains, so every rearrangement is a trade-off.
+- **Momentum**: every turn ended by playing adds +0.1 to a team-wide multiplier on the
+  board's score (×1.1, ×1.2, …), shown next to the score. Any draw resets it to ×1.0, so
+  steady play pays and hoarding chips with draws costs a real share of the score. (The
+  Tax's forced draw doesn't reset it: you still played.)
 - **Power chips and enhancements** change values (§6), e.g. "red runs ×2".
 
 ## 4. A combat, and a run
