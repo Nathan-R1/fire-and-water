@@ -11,6 +11,7 @@ const GAME = 'rummy';
 const MAX_ROOMS = 200;
 const MAX_MSGS_PER_S = 30;
 const ROOM_CODE_RE = /^[A-Z0-9]{4,8}$/;
+const BOT_DELAY_MS = 1100; // the AI's moves, slow enough to follow
 
 function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
   app.use(`/${GAME}`, express.static(path.join(__dirname, 'public')));
@@ -28,6 +29,15 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
       for (const e of events) sock.emit('event', e);
       sock.emit('state', game.snapshot(s, role));
     }
+    scheduleBot(entry);
+  }
+  // The AI partner's next move, if it has one (only while someone's here to see it).
+  function scheduleBot(entry) {
+    if (entry.botTimer || !entry.sockets.size || !game.botDue(entry.state)) return;
+    entry.botTimer = setTimeout(() => {
+      entry.botTimer = null;
+      try { if (game.botAct(entry.state)) sync(entry); } catch (e) { console.error(`[${GAME}] bot:`, e); }
+    }, BOT_DELAY_MS);
   }
 
   nsp.on('connection', (socket) => {
@@ -83,6 +93,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
     on('put-back', mine((id) => game.putBack(entry.state, role, id)));
     on('pass', mine((id) => game.pass(entry.state, role, id)));
     on('recycle', mine((id) => game.recycle(entry.state, role, id)));
+    on('ai', mine((on) => game.setBot(entry.state, role, !!on)));
     on('show', mine(() => game.showHand(entry.state, role)));
     on('use', mine((m) => game.useAction(entry.state, role, m)));
     on('scout-pick', mine((id) => game.scoutPick(entry.state, role, id)));
@@ -97,7 +108,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
       if (entry.state.phase !== 'over') return;
       const old = entry.state;
       entry.state = game.createRoom(old.code, { mode: old.mode });
-      for (const r of entry.state.roles) if (old.players[r]) Object.assign(entry.state.players[r], { socketId: old.players[r].socketId, token: old.players[r].token });
+      for (const r of entry.state.roles) if (old.players[r]) Object.assign(entry.state.players[r], { socketId: old.players[r].socketId, token: old.players[r].token, bot: old.players[r].bot });
     }));
     // Your arrangement as you work on your turn, for your partner to watch (view only).
     socket.on('preview', (board) => {
@@ -127,6 +138,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
           clearTimeout(e.emptyTimer);
           e.emptyTimer = setTimeout(() => {
             if (rooms.get(code) !== e || e.sockets.size) return;
+            clearTimeout(e.botTimer);
             rooms.delete(code);
             codes.release(code, GAME);
           }, emptyRoomMs);
@@ -135,7 +147,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
     });
   });
 
-  return { name: GAME, rooms, stop: () => {} };
+  return { name: GAME, rooms, stop: () => { for (const e of rooms.values()) { clearTimeout(e.botTimer); clearTimeout(e.emptyTimer); } } };
 }
 
 module.exports = { mount, GAME };

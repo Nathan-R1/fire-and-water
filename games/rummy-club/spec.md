@@ -101,6 +101,7 @@ A meld's value is the **sum of its chips**, multiplied:
 | Win | At **End turn**, the board is scored; if it reaches the target, you win the combat. |
 | Lose | The team needs to draw with none left, or the bag is empty. **The run is over.** |
 | Pass a chip | Up to 2 times per combat, hand your partner one chip from your hand (not in solo) |
+| AI partner | ⚙ → 🤖 AI partner: in co-op, the AI plays your partner's seat while it's empty (greedy: lays its best melds, adds to the board, else draws; never uses action chips or shops; always ready for the next combat). A player joining takes the seat over. |
 | Partner's hand | Either player can look at their partner's hand (the 👁 button; tap again to hide it); by default you see only the count. |
 | Turn timer | Optional, off by default. |
 

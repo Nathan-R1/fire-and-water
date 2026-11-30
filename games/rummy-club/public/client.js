@@ -4,7 +4,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, ACTION_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
-  const PROTOCOL = 4;
+  const PROTOCOL = 5;
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
@@ -109,16 +109,27 @@
     for (const id of ['devwin', 'devcoins', 'devpower']) $(id).hidden = !m.dev;
     if (!me) flash('This room is full: watching', 3000);
   });
+  // the AI partner: plays your partner's seat while it's empty (co-op)
+  const partnerRole = () => S && S.roles.find((r) => r !== me);
+  const aiOn = () => !!(S && S.bots && S.bots.includes(partnerRole()));
+  $('aibtn').addEventListener('click', () => {
+    if (!S || !me) return;
+    const p = partnerRole();
+    if (!aiOn() && S.present.includes(p)) return flash('Your partner\'s seat is taken by a player', 1800);
+    socket.emit('ai', !aiOn());
+  });
   $('devwin').addEventListener('click', () => socket.emit('dev-win'));
   $('devcoins').addEventListener('click', () => socket.emit('dev-coins'));
   $('devpower').addEventListener('click', () => pickFrom('Give a power string (debug)', RCCatalogue.POWER.map((p) => ({ label: `${p.icon} ${p.name} · ${p.rarity}`, value: p.id })), (id) => socket.emit('dev-power', id)));
 
+  const who = (role) => (role === me ? 'You' : S && S.bots && S.bots.includes(role) ? 'AI' : 'Partner');
   socket.on('event', (e) => {
-    if (e.type === 'scored') {
+    if (e.type === 'ai') flash(e.why === 'joined' ? 'A player took the AI\'s seat' : `🤖 AI partner ${e.on ? 'on' : 'off'}`, 1400);
+    else if (e.type === 'scored') {
       if (e.gained) bumpScore();
-      flash(`${e.role === me ? 'You' : 'Partner'} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b><br>Momentum ×${e.momentum.toFixed(1)}`, 1500);
+      flash(`${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b><br>Momentum ×${e.momentum.toFixed(1)}`, 1500);
     } else if (e.type === 'rejected' && e.role === me) showMsg(e.reason);
-    else if (e.type === 'drew') { if (e.lostMomentum) flash(`${e.role === me ? 'You' : 'Partner'} drew: momentum back to ×1.0`, 1300); else if (e.role !== me) flash('Partner drew a chip', 900); }
+    else if (e.type === 'drew') { if (e.lostMomentum) flash(`${who(e.role)} drew: momentum back to ×1.0`, 1300); else if (e.role !== me) flash(`${who(e.role)} drew a chip`, 900); }
     else if (e.type === 'won') flash(`<b>Target beaten!</b> ${e.score} / ${e.target}<br>🪙 +${e.income.base + e.income.draws + e.income.interest + e.income.gold}${e.shattered ? `<br>${e.shattered} glass chip${e.shattered > 1 ? 's' : ''} shattered` : ''}`, 2800);
     else if (e.type === 'combat') flash(`<b>Ante ${e.ante + 1} · ${BLINDS[e.blind]}</b><br>Target ${e.target}${e.boss ? `<br>${BOSS_BY_ID[e.boss].icon} ${BOSS_BY_ID[e.boss].name}: ${BOSS_BY_ID[e.boss].desc}` : ''}`, 2600);
     else if (e.type === 'lucky') flash('☘ Lucky! A draw back', 1200);
@@ -383,6 +394,9 @@
     if (drag) { renderPending = true; return; } // don't rebuild the board under a meld being dragged
     // HUD
     const c = S.combat;
+    $('aibtn').hidden = S.mode !== 'coop' || !me;
+    $('aibtn').textContent = `🤖 AI partner: ${aiOn() ? 'on' : 'off'}`;
+    $('aibtn').title = aiOn() ? 'Turn the AI off (you\'ll play alone until a partner joins)' : S.present.includes(partnerRole()) ? 'Your partner\'s seat is taken by a player' : 'Let the AI play your partner\'s seat until someone joins';
     $('blindname').textContent = `Ante ${S.ante + 1}/${S.antes} · ${BLINDS[S.blind]}`;
     const boss = S.boss && BOSS_BY_ID[S.boss];
     $('bossinfo').textContent = boss ? `${boss.icon} ${boss.name}: ${boss.desc}` : S.blind < 2 ? `Boss: ${BOSS_BY_ID[S.bosses[S.ante]].name}` : '';
@@ -415,13 +429,13 @@
     if (c.partner) {
       // tap the label to see your partner's hand, tap again to hide it
       const lbl = document.createElement('button'); lbl.type = 'button'; lbl.className = 'plabel';
-      lbl.textContent = `Partner${S.present.includes(c.partner.role) ? '' : ' (away)'}: ${c.partner.count} chips · ${c.partner.hand ? 'tap to hide 🙈' : 'tap to see them 👁'}`;
+      lbl.textContent = `${aiOn() ? '🤖 AI partner' : `Partner${S.present.includes(c.partner.role) ? '' : ' (away)'}`}: ${c.partner.count} chips · ${c.partner.hand ? 'tap to hide 🙈' : 'tap to see them 👁'}`;
       lbl.addEventListener('click', () => socket.emit('show'));
       pt.append(lbl);
       if (c.partner.hand) for (const ch of sortObjs(c.partner.hand)) pt.append(chipEl(ch, { small: true, onClick: () => chipInfo(ch), onHold: () => chipInfo(ch) }));
     } else pt.textContent = 'Solo';
     const mine = myTurn();
-    $('turn').textContent = mine ? 'Your turn: lay chips, then End turn (or Draw)' : `Partner's turn${preview ? ': arranging…' : ''}`;
+    $('turn').textContent = mine ? 'Your turn: lay chips, then End turn (or Draw)' : aiOn() && c.turn === partnerRole() ? '🤖 AI\'s turn: thinking…' : `Partner's turn${preview ? ': arranging…' : ''}`;
     $('turn').classList.toggle('mine', mine);
     // board: yours while you arrange, your partner's preview, or the server's
     const R = rules();

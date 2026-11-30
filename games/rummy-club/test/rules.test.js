@@ -467,3 +467,66 @@ test('leaving while owing a put-back puts the drawn chip back and passes the tur
   assert.equal(c.turn, 'p2', 'the partner can carry on');
   assert.ok(g.draw(r, 'p2'));
 });
+
+// ── The AI partner ──
+const Bot = require('../server/bot');
+
+test('AI partner: only for an empty co-op seat; a player joining takes over', () => {
+  const r = g.createRoom('RUMMY', { mode: 'coop', seed: 9 });
+  g.join(r, 'a', 'tok-aaaaaaaa');
+  assert.ok(g.setBot(r, 'p1', true));
+  assert.ok(r.players.p2.bot);
+  assert.deepEqual(g.snapshot(r, 'p1').bots, ['p2']);
+  assert.equal(g.join(r, 'b', 'tok-bbbbbbbb'), 'p2', 'a player gets the seat');
+  assert.equal(r.players.p2.bot, false, 'and the AI steps aside');
+  assert.equal(g.setBot(r, 'p1', true), false, 'not while a player sits there');
+  const solo = room('solo');
+  assert.equal(g.setBot(solo, 'p1', true), false, 'co-op only');
+});
+
+test('AI partner plays its turns: melds when it can, else draws; and puts back when full', () => {
+  const r = g.createRoom('RUMMY', { mode: 'coop', seed: 10 });
+  g.join(r, 'a', 'tok-aaaaaaaa');
+  g.setBot(r, 'p1', true);
+  const c = r.combat;
+  assert.equal(g.botDue(r), null, 'your turn first');
+  g.draw(r, 'p1');
+  assert.equal(g.botDue(r), 'p2');
+  // give it a sure set
+  const set = [ch(9, 'r'), ch(9, 'b'), ch(9, 'y')];
+  for (const k of set) { r.chips[k.id] = k; r.bag.push(k.id); c.hands.p2.push(k.id); }
+  assert.ok(g.botAct(r));
+  assert.ok(c.board.length >= 1, 'it laid melds');
+  assert.ok(c.board.flat().length >= 3);
+  assert.equal(c.turn, 'p1', 'and passed the turn back');
+  // with nothing to play it draws (and puts one back if its hand is full)
+  c.hands.p2 = []; c.board = [];
+  const junk = [ch(1, 'r'), ch(5, 'b'), ch(9, 'y'), ch(13, 'k'), ch(3, 'y'), ch(7, 'k'), ch(11, 'r'), ch(2, 'b'), ch(6, 'y'), ch(10, 'k'), ch(4, 'r'), ch(8, 'b'), ch(12, 'y'), ch(1, 'k'), ch(5, 'y')];
+  for (const k of junk) { r.chips[k.id] = k; c.hands.p2.push(k.id); }
+  const pile = c.pile.slice();
+  c.pile = pile.filter((id) => !r.chips[id].wild); // no wild to rescue it
+  c.turn = 'p2';
+  const plan = Bot.plan(c.board, c.hands.p2, r.chips, g.rules(r));
+  if (plan === null) {
+    assert.ok(g.botAct(r));
+    assert.equal(c.putBack, 'p2', 'drew at 15: owes a put-back');
+    assert.ok(g.botAct(r));
+    assert.equal(c.hands.p2.length, g.MAX_HAND);
+    assert.equal(c.turn, 'p1');
+  }
+});
+
+test('the AI\'s plan is always a legal turn', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const r = g.createRoom('RUMMY', { mode: 'coop', seed });
+    g.join(r, 'a'); g.setBot(r, 'p1', true);
+    const c = r.combat;
+    for (let t = 0; t < 10 && r.phase === 'combat'; t++) {
+      const plan = Bot.plan(c.board, c.hands.p2, r.chips, g.rules(r));
+      if (plan) assert.ok(require('../shared/turn').validate({ before: c.board, hand: c.hands.p2, after: plan.board, chips: r.chips, rules: g.rules(r) }).ok, `seed ${seed}`);
+      c.turn = 'p2';
+      g.botAct(r);
+      if (r.phase === 'combat') c.turn = 'p2';
+    }
+  }
+});

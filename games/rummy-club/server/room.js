@@ -6,8 +6,9 @@ const Chips = require('../shared/chips');
 const Turn = require('../shared/turn');
 const Cat = require('../shared/catalogue');
 const { rng } = require('./rng');
+const Bot = require('./bot');
 
-const PROTOCOL = 4;
+const PROTOCOL = 5;
 const ROLES = ['p1', 'p2'];
 const HAND = 14;
 const MAX_HAND = 15; // draw at (or over) this and you put a chip back in the bag after
@@ -43,7 +44,9 @@ const has = (room, id) => room.rack.includes(id);
 const bossNow = (room) => (room.blind === 2 ? room.bosses[room.ante] : null);
 const rules = (room) => Chips.rulesFor(room.rack, bossNow(room));
 const bossActive = (room) => (has(room, 'dealerserror') ? null : bossNow(room));
-const present = (room) => room.roles.filter((r) => room.players[r].socketId);
+// a seat is taken by a player here, or by the AI partner
+const seated = (room, r) => !!(room.players[r].socketId || room.players[r].bot);
+const present = (room) => room.roles.filter((r) => seated(room, r));
 const ev = (room, type, extra = {}) => room.events.push({ type, ...extra });
 
 function startCombat(room) {
@@ -83,7 +86,7 @@ function nextTurn(room) {
     if (!spendDraw(room)) return;
     ev(room, 'tax');
   }
-  const others = room.roles.filter((r) => r !== c.turn && room.players[r].socketId);
+  const others = room.roles.filter((r) => r !== c.turn && seated(room, r));
   if (others.length) c.turn = others[0];
 }
 
@@ -405,7 +408,7 @@ function reroll(room, role) {
 function next(room, role) {
   if (room.phase !== 'shop' || !room.roles.includes(role)) return false;
   room.shop.ready[role] = true;
-  if (present(room).every((r) => room.shop.ready[r])) {
+  if (present(room).every((r) => room.shop.ready[r] || room.players[r].bot)) { // the AI's always ready
     room.blind++;
     if (room.blind > 2) { room.blind = 0; room.ante++; }
     startCombat(room);
@@ -425,7 +428,46 @@ function join(room, socketId, token = null) {
   if (!free) return null;
   room.players[free].socketId = socketId;
   room.players[free].token = token;
+  if (room.players[free].bot) { room.players[free].bot = false; ev(room, 'ai', { on: false, role: free, why: 'joined' }); } // a player takes over from the AI
   return free;
+}
+
+// Turn the AI partner on or off for your partner's seat (co-op, and only while it's empty).
+function setBot(room, role, on) {
+  if (room.mode !== 'coop' || !room.roles.includes(role) || !room.players[role].socketId) return false;
+  const other = room.roles.find((r) => r !== role);
+  const p = room.players[other];
+  if (on) {
+    if (p.socketId || p.bot) return false; // someone's in that seat
+    p.bot = true;
+  } else {
+    if (!p.bot) return false;
+    p.bot = false;
+    const c = room.combat;
+    if (room.phase === 'combat') {
+      if (c.putBack === other) putBack(room, other, c.hands[other][c.hands[other].length - 1]);
+      if (c.turn === other) c.turn = role;
+    }
+  }
+  ev(room, 'ai', { on, role: other });
+  return true;
+}
+// The AI has something to do: its turn, or a chip to put back.
+function botDue(room) {
+  const c = room.combat;
+  if (room.phase !== 'combat' || !c || c.scout) return null;
+  const r = c.putBack || c.turn;
+  return room.players[r] && room.players[r].bot ? r : null;
+}
+// One move by the AI: put a chip back, or play / draw.
+function botAct(room) {
+  const r = botDue(room);
+  if (!r) return false;
+  const c = room.combat;
+  if (c.putBack === r) return putBack(room, r, Bot.putBackChoice(c.hands[r], room.chips, rules(room)));
+  const move = Bot.plan(c.board, c.hands[r], room.chips, rules(room));
+  if (move && endTurn(room, r, move.board)) return true;
+  return draw(room, r);
 }
 function leave(room, socketId) {
   for (const r of room.roles) {
@@ -436,12 +478,12 @@ function leave(room, socketId) {
     if (room.phase === 'combat' && c.putBack === r) putBack(room, r, c.hands[r][c.hands[r].length - 1]);
   }
   // it was their turn and their partner is still here: hand it over
-  if (room.phase === 'combat' && !room.players[room.combat.turn].socketId) {
+  if (room.phase === 'combat' && !seated(room, room.combat.turn)) {
     const here = present(room);
     if (here.length) room.combat.turn = here[0];
   }
 }
-const isEmpty = (room) => room.roles.every((r) => !room.players[r].socketId);
+const isEmpty = (room) => room.roles.every((r) => !room.players[r].socketId); // the AI alone doesn't keep a room
 
 function takeEvents(room) {
   const e = room.events;
@@ -455,7 +497,7 @@ function snapshot(room, role) {
   const chip = (id) => ({ ...room.chips[id] });
   const c = room.combat;
   const out = {
-    v: PROTOCOL, mode: room.mode, roles: room.roles, me: role, present: present(room),
+    v: PROTOCOL, mode: room.mode, roles: room.roles, me: role, present: present(room), bots: room.roles.filter((r) => room.players[r].bot),
     phase: room.phase, result: room.result, ante: room.ante, blind: room.blind, antes: Cat.TARGETS.length,
     bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length,
     bag: room.bag.map(chip), // the full bag (every chip the team owns, in play or not)
@@ -487,5 +529,5 @@ function snapshot(room, role) {
 
 module.exports = {
   PROTOCOL, ROLES, HAND, MAX_HAND, MIN_BAG, MOMENTUM, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
-  endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
+  setBot, botDue, botAct, endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
 };
