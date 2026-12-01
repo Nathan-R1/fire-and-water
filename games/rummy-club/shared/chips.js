@@ -12,12 +12,55 @@
   const COLORS = ['r', 'b', 'y', 'k'];
   const COLOR_NAME = { r: 'red', b: 'blue', y: 'yellow', k: 'black' };
 
-  // The rules in force: the team's power strings (rack: [ids]) and the boss (unless
-  // Dealer's Error cancels it).
-  function rulesFor(rack = [], bossId = null) {
+  // The meld types (the score breakdown's rows, what Level Up raises).
+  const TYPES = ['run3', 'run4', 'run5', 'set3', 'set4', 'flush', 'bigflush'];
+  const TYPE_NAME = { run3: 'Runs of 3', run4: 'Runs of 4', run5: 'Runs of 5+', set3: 'Sets of 3', set4: 'Sets of 4', flush: 'Flushes (3–4)', bigflush: 'Big flushes (5–6)' };
+  const RUNS = ['run3', 'run4', 'run5'], SETS = ['set3', 'set4'];
+  const meldType = (kind, len) => (kind === 'run' ? (len >= 5 ? 'run5' : `run${len}`) : kind === 'set' ? `set${len}` : len >= 5 ? 'bigflush' : 'flush');
+  const LEVEL = { chips: 20, mult: 1 }; // each Level Up of a meld type
+
+  // What the scoring power strings do (names and text are in the catalogue):
+  //   mult: +mult to these types · chips: +chips to these types
+  //   grow: +chips, growing by `grow` each time one of these types is played (from when you got it)
+  //   x: × the board, starting ×1 and growing by `x` each time one of these types is played
+  const EFFECTS = {
+    shorthop: { types: ['run3'], mult: 5 }, foursteps: { types: ['run4'], mult: 5 }, longroad: { types: ['run5'], mult: 5 },
+    threekind: { types: ['set3'], mult: 5 }, fourkind: { types: ['set4'], mult: 5 },
+    flushfund: { types: ['flush'], mult: 5 }, flood: { types: ['bigflush'], mult: 5 },
+    hopscotch: { types: ['run3'], x: 0.5 }, staircase: { types: ['run4'], x: 0.5 }, marathon: { types: ['run5'], x: 0.5 },
+    triplets: { types: ['set3'], x: 0.5 }, quads: { types: ['set4'], x: 0.5 },
+    tidepool: { types: ['flush'], x: 0.5 }, tsunami: { types: ['bigflush'], x: 0.5 },
+    tenner: { types: TYPES, chips: 10 }, runchips: { types: RUNS, chips: 20 }, setchips: { types: SETS, chips: 20 },
+    runner: { types: RUNS, chips: 1, grow: 5 }, collector: { types: SETS, chips: 1, grow: 5 },
+  };
+  // How many of a power string's types were played since you got it.
+  // prog: { levels: {type: n}, counts: {type: played this run}, at: {powerId: counts when bought} }
+  const playedSince = (id, prog) => EFFECTS[id].types.reduce((a, t) => a + ((prog.counts || {})[t] || 0), 0) - ((prog.at || {})[id] || 0);
+
+  // The rules in force: the team's power strings (rack: [ids]), the boss (unless Dealer's
+  // Error cancels it), and the run's progress (meld levels, what's been played).
+  function rulesFor(rack = [], bossId = null, prog = {}) {
     const has = (id) => rack.includes(id);
     const boss = has('dealerserror') ? null : bossId;
+    const addChips = {}, addMult = {};
+    for (const t of TYPES) {
+      const lv = (prog.levels || {})[t] || 0;
+      addChips[t] = lv * LEVEL.chips; addMult[t] = lv * LEVEL.mult;
+    }
+    let boardX = 1;
+    const xs = [];
+    for (const id of rack) {
+      const e = EFFECTS[id];
+      if (!e) continue;
+      const n = Math.max(0, playedSince(id, prog));
+      if (e.x) { const x = 1 + e.x * n; boardX *= x; xs.push({ id, x }); continue; }
+      for (const t of e.types) {
+        if (e.mult) addMult[t] += e.mult;
+        if (e.chips) addChips[t] += e.chips + (e.grow || 0) * n;
+      }
+    }
     return {
+      addChips, addMult, boardX, xs, levels: { ...(prog.levels || {}) },
       lucky7: has('lucky7'), wrap: has('wraparound'), colorBlind: has('colorblind'),
       longArm: has('longarm'), bigHands: has('bighands'), highRoller: has('highroller'),
       rainbow: has('rainbow'), multiplier: has('multiplier'),
@@ -93,13 +136,16 @@
     if (kind === 'flush') return len >= 5 ? 20 : 8;
     return rules.longArm && len >= 5 ? len + 2 : len;
   }
+  // A meld type's mult and extra chips with levels and power strings (before its chips' own enhancements).
+  const typeMult = (kind, len, rules) => baseMult(kind, len, rules) + ((rules.addMult || {})[meldType(kind, len)] || 0);
+  const typeChips = (kind, len, rules) => (rules.addChips || {})[meldType(kind, len)] || 0;
   const chipSum = (chips) => chips.reduce((a, c) => a + chipValue(c), 0);
 
   function value(kind, chips, info, rules) {
     const len = chips.length;
     const count = (e) => chips.filter((c) => c.enh === e).length;
     // chips × mult: Bonus +20 chips, Mult +5 mult, Glass ×2 mult (each)
-    let v = (chipSum(chips) + 20 * count('bonus')) * (baseMult(kind, len, rules) + 5 * count('mult')) * Math.pow(2, count('glass'));
+    let v = (chipSum(chips) + typeChips(kind, len, rules) + 20 * count('bonus')) * (typeMult(kind, len, rules) + 5 * count('mult')) * Math.pow(2, count('glass'));
     if (kind === 'run' && info.colour && rules.runX2[info.colour]) v *= 2;
     if (kind === 'set' && rules.rainbow && len === 4 && new Set(chips.map((c) => c.c)).size === 4 && chips.every((c) => !isWild(c, rules))) v *= 2;
     if (rules.highRoller && chips.every((c) => isWild(c, rules) || c.n >= 10)) v += 10;
@@ -123,11 +169,11 @@
     return opts.sort((a, b) => b.value - a.value)[0];
   }
 
-  // The board's score: every meld's value (× 1.25 with Multiplier). board: [[chip]]
+  // The board's score: every meld's value (× 1.25 with Multiplier, × the growing power strings). board: [[chip]]
   function scoreBoard(board, rules) {
     let total = 0;
     for (const m of board) { const a = analyse(m, rules); if (a.ok) total += a.value; }
-    return Math.round(total * (rules.multiplier ? 1.25 : 1));
+    return Math.round(total * (rules.multiplier ? 1.25 : 1) * (rules.boardX || 1));
   }
 
   // The starting bag: 1–13 in each colour, once, and 2 wilds (54 chips): small enough that
@@ -139,5 +185,5 @@
     return bag;
   }
 
-  return { COLORS, COLOR_NAME, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag };
+  return { COLORS, COLOR_NAME, TYPES, TYPE_NAME, RUNS, SETS, LEVEL, EFFECTS, meldType, playedSince, typeMult, typeChips, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag };
 });

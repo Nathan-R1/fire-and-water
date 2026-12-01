@@ -97,7 +97,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
     on('show', mine(() => game.showHand(entry.state, role)));
     on('use', mine((m) => game.useAction(entry.state, role, m)));
     on('scout-pick', mine((id) => game.scoutPick(entry.state, role, id)));
-    on('buy', mine((i) => game.buyPower(entry.state, role, i)));
+    on('buy', mine((m) => (m && typeof m === 'object' ? game.buyPower(entry.state, role, m.i, m.type) : game.buyPower(entry.state, role, m))));
     on('sell', mine((id) => game.sell(entry.state, role, id)));
     on('open-pack', mine((i) => game.openPack(entry.state, role, i)));
     on('pick-pack', mine((m) => m && game.pickPack(entry.state, role, m.i, m.k)));
@@ -124,7 +124,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
     on('dev-coins', mine(() => { if (dev) entry.state.coins += 50; }));
     on('dev-power', mine((id) => {
       const s = entry.state;
-      if (dev && Cat.POWER_BY_ID[id] && !s.rack.includes(id)) { s.rack.push(id); s.events.push({ type: 'bought', role, id }); }
+      if (dev && Cat.POWER_BY_ID[id] && !s.rack.includes(id)) { game.addPower(s, id); s.events.push({ type: 'bought', role, id }); }
     }));
 
     socket.on('disconnect', () => {

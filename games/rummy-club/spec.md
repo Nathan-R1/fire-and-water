@@ -147,7 +147,8 @@ to set later.
   - interest of +1 per 5 coins held (up to +5).
 - **Layout**, top to bottom, each offer a square box with its icon (tap to buy, hold for
   what it does):
-  1. 2 random **power strings**;
+  1. 2 random **power strings**; each slot has a 1 in 4 chance to be a **Level Up** instead
+     (pick a meld type: +1 mult and +20 chips for it for the rest of the run; stacks, no rack slot);
   2. 2 **chip packs**: open one and pick 1 of 3 chips for the bag (hold a chip to see what
      it does). Each is an action chip (1 in 4), a wild (1 in 10) or an enhanced number chip;
   3. 2 random **services**, each good once. Buying one opens the bag to pick the chip
@@ -220,6 +221,20 @@ back. Rarities: common, uncommon, rare.
 | Rainbow | rare | A set of all 4 colours is worth ×2 |
 | Multiplier | rare | The whole board is worth ×1.25 |
 | Dealer's Error | rare | Boss rules don't apply |
+| Short Hop / Four Steps / Long Road | common | Runs of 3 / 4 / 5+: +5 mult |
+| Three of a Kind / Four of a Kind | common | Sets of 3 / 4: +5 mult |
+| Flush Fund / Flood | common | Flushes (3–4) / big flushes (5–6): +5 mult |
+| Hopscotch, Staircase, Marathon, Triplets, Quads, Tidepool, Tsunami | rare | ×1 board mult, +0.5 for every meld of its type (run of 3, 4, 5+; set of 3, 4; flush; big flush) played from when you get it |
+| Tenner | common | +10 chips to every meld |
+| Fast Lane / Matching Set | common | +20 chips to every run / set |
+| Runner / Collector | uncommon | +1 chip to every run / set, growing +5 for every run / set played from when you get it |
+
+**Meld types** (the score breakdown's rows, what Level Up and these power strings name): runs
+of 3, runs of 4, runs of 5+, sets of 3, sets of 4, flushes (3–4), big flushes (5–6). A meld
+**counts as played** at an End turn that put a chip into it (so lengthening a run of 3 to 4
+plays a run of 4). A meld's value: (its chips + the type's extra chips + 20 per Bonus) ×
+(the type's mult + 5 per Mult) × 2 per Glass; then the board × Multiplier × the growing
+power strings × Momentum.
 
 ## 7. Code layout
 

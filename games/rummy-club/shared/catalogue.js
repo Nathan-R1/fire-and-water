@@ -30,6 +30,28 @@
     { id: 'rainbow', rarity: 'rare', cost: 8, icon: '🌈', name: 'Rainbow', desc: 'A set of all 4 colours is worth ×2.' },
     { id: 'multiplier', rarity: 'rare', cost: 10, icon: '✖', name: 'Multiplier', desc: 'The whole board is worth ×1.25.' },
     { id: 'dealerserror', rarity: 'rare', cost: 8, icon: '🃏', name: 'Dealer\'s Error', desc: 'Boss rules don\'t apply.' },
+    // +5 mult to one meld type
+    { id: 'shorthop', rarity: 'common', cost: 5, icon: '🐇', name: 'Short Hop', desc: 'Runs of 3: +5 mult.' },
+    { id: 'foursteps', rarity: 'common', cost: 5, icon: '🪜', name: 'Four Steps', desc: 'Runs of 4: +5 mult.' },
+    { id: 'longroad', rarity: 'common', cost: 5, icon: '🛣', name: 'Long Road', desc: 'Runs of 5 or more: +5 mult.' },
+    { id: 'threekind', rarity: 'common', cost: 5, icon: '🎲', name: 'Three of a Kind', desc: 'Sets of 3: +5 mult.' },
+    { id: 'fourkind', rarity: 'common', cost: 5, icon: '🍀', name: 'Four of a Kind', desc: 'Sets of 4: +5 mult.' },
+    { id: 'flushfund', rarity: 'common', cost: 5, icon: '💧', name: 'Flush Fund', desc: 'Flushes (3–4): +5 mult.' },
+    { id: 'flood', rarity: 'common', cost: 5, icon: '🌊', name: 'Flood', desc: 'Big flushes (5–6): +5 mult.' },
+    // × the board, growing with one meld type
+    { id: 'hopscotch', rarity: 'rare', cost: 8, icon: '🦘', name: 'Hopscotch', desc: '×1 board mult, +0.5 for every run of 3 you play from now on.' },
+    { id: 'staircase', rarity: 'rare', cost: 8, icon: '🏗', name: 'Staircase', desc: '×1 board mult, +0.5 for every run of 4 you play from now on.' },
+    { id: 'marathon', rarity: 'rare', cost: 8, icon: '🏃', name: 'Marathon', desc: '×1 board mult, +0.5 for every run of 5 or more you play from now on.' },
+    { id: 'triplets', rarity: 'rare', cost: 8, icon: '👯', name: 'Triplets', desc: '×1 board mult, +0.5 for every set of 3 you play from now on.' },
+    { id: 'quads', rarity: 'rare', cost: 8, icon: '🎯', name: 'Quads', desc: '×1 board mult, +0.5 for every set of 4 you play from now on.' },
+    { id: 'tidepool', rarity: 'rare', cost: 8, icon: '🐚', name: 'Tidepool', desc: '×1 board mult, +0.5 for every flush (3–4) you play from now on.' },
+    { id: 'tsunami', rarity: 'rare', cost: 8, icon: '🌀', name: 'Tsunami', desc: '×1 board mult, +0.5 for every big flush (5–6) you play from now on.' },
+    // chips
+    { id: 'tenner', rarity: 'common', cost: 4, icon: '🔟', name: 'Tenner', desc: '+10 chips to every meld.' },
+    { id: 'runchips', rarity: 'common', cost: 4, icon: '➡', name: 'Fast Lane', desc: '+20 chips to every run.' },
+    { id: 'setchips', rarity: 'common', cost: 4, icon: '🔢', name: 'Matching Set', desc: '+20 chips to every set.' },
+    { id: 'runner', rarity: 'uncommon', cost: 6, icon: '👟', name: 'Runner', desc: '+1 chip to every run, growing by +5 for every run you play from now on.' },
+    { id: 'collector', rarity: 'uncommon', cost: 6, icon: '🧲', name: 'Collector', desc: '+1 chip to every set, growing by +5 for every set you play from now on.' },
   ];
 
   const ENHANCEMENTS = [
@@ -66,6 +88,10 @@
     { id: 'duplicate', cost: 5, icon: '⧉', name: 'Duplicate', desc: 'Add a copy of a chip.' },
     { id: 'enhance', cost: 4, icon: '✨', name: 'Enhance', desc: 'Give a chip an enhancement (choose 1 of 2).' },
   ];
+  // Level Up: a shop offer (1 in 4 power string slots), not a power string. Pick a meld
+  // type: it's worth +1 mult and +20 chips for the rest of the run. Stacks.
+  const LEVELUP = { id: 'levelup', cost: 3, icon: '⬆', name: 'Level Up', desc: 'Pick a meld type: +1 mult and +20 chips for it, for the rest of the run. You can level the same type again and again.' };
+  const LEVELUP_CHANCE = 0.25;
   const PACK = { cost: 4, name: 'Chip Pack', icon: '🎁', desc: 'Pick 1 of 3 special chips to add to the bag.' };
   const REROLL = { cost: 2 };
 
@@ -77,7 +103,7 @@
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
-    PRICES_ON, price, POWER, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, REROLL, BLINDS, TARGETS, DRAWS, REWARD,
+    PRICES_ON, price, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, REROLL, BLINDS, TARGETS, DRAWS, REWARD,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,
   };

@@ -8,7 +8,7 @@ const Cat = require('../shared/catalogue');
 const { rng } = require('./rng');
 const Bot = require('./bot');
 
-const PROTOCOL = 6;
+const PROTOCOL = 7;
 const ROLES = ['p1', 'p2'];
 const HAND = 14;
 const MAX_HAND = 15; // draw at (or over) this and you put a chip back in the bag after
@@ -27,6 +27,9 @@ function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 
     chips: {}, bag: [], rack: [], coins: 0, ante: 0, blind: 0, bosses: [],
     phase: 'combat', result: null, combat: null, shop: null,
     seen: [], // meld kinds played this run that the breakdown only lists once seen ('flush', 'bigflush')
+    levels: {}, // meld type -> Level Ups bought (+1 mult, +20 chips each)
+    counts: {}, // meld type -> melds of that type played this run (what the growing power strings count)
+    powerAt: {}, // power string id -> its types' counts when you got it (it grows from there)
   };
   for (const ch of Chips.startingBag(() => room.nextId++)) { room.chips[ch.id] = ch; room.bag.push(ch.id); }
   // a steadier opening: a Starting wild in each player's opening hand (solo 1, co-op both)
@@ -43,7 +46,7 @@ const shuffle = (room, list) => {
 };
 const has = (room, id) => room.rack.includes(id);
 const bossNow = (room) => (room.blind === 2 ? room.bosses[room.ante] : null);
-const rules = (room) => Chips.rulesFor(room.rack, bossNow(room));
+const rules = (room) => Chips.rulesFor(room.rack, bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt });
 const bossActive = (room) => (has(room, 'dealerserror') ? null : bossNow(room));
 // a seat is taken by a player here, or by the AI partner
 const seated = (room, r) => !!(room.players[r].socketId || room.players[r].bot);
@@ -116,6 +119,13 @@ function endTurn(room, role, after) {
     c.played.add(id);
   }
   // the board is scored when a turn ends, × Momentum (which this turn has just raised)
+  // every meld with a chip played this turn counts as played (the growing power strings count them)
+  const fresh = new Set(res.played);
+  for (const m of c.board) {
+    if (!m.some((id) => fresh.has(id))) continue;
+    const a = Chips.analyse(m.map((id) => room.chips[id]), rules(room));
+    if (a.ok) { const t = Chips.meldType(a.kind, m.length); room.counts[t] = (room.counts[t] || 0) + 1; }
+  }
   const before = c.score;
   c.momentum = Math.round((c.momentum + MOMENTUM) * 10) / 10;
   c.score = Math.round(Chips.scoreBoard(c.board.map((m) => m.map((id) => room.chips[id])), rules(room)) * c.momentum);
@@ -284,9 +294,16 @@ function offerPower(room, n) {
     const tier = roll < 0.6 ? 'common' : roll < 0.9 ? 'uncommon' : 'rare';
     let pool = Cat.POWER.filter((p) => !room.rack.includes(p.id) && !out.includes(p.id) && p.rarity === tier);
     if (!pool.length) pool = Cat.POWER.filter((p) => !room.rack.includes(p.id) && !out.includes(p.id));
+    // a slot can be a Level Up instead (any number of times)
+    if (room.rand() < Cat.LEVELUP_CHANCE) { out.push(Cat.LEVELUP.id); continue; }
     if (pool.length) out.push(pool[Math.floor(room.rand() * pool.length)].id);
   }
   return out;
+}
+// A power string joins the rack; the growing ones count from now.
+function addPower(room, id) {
+  room.rack.push(id);
+  if (Chips.EFFECTS[id]) room.powerAt[id] = Chips.EFFECTS[id].types.reduce((a, t) => a + (room.counts[t] || 0), 0);
 }
 const offerEnh = (room) => shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id)).slice(0, 2);
 // Two random services, each good for one use; an Enhance comes with its 2 enhancements to choose from.
@@ -307,13 +324,23 @@ function openShop(room) {
 const canPay = (room, cost) => room.coins >= Cat.price(cost);
 const pay = (room, cost) => { room.coins -= Cat.price(cost); };
 
-function buyPower(room, role, i) {
+// Buy offer i. A Level Up needs the meld type to level (it doesn't take a rack slot).
+function buyPower(room, role, i, type) {
   const s = room.shop;
-  if (room.phase !== 'shop' || !s.power[i] || room.rack.length >= Cat.RACK_SLOTS) return false;
+  if (room.phase !== 'shop' || !s.power[i]) return false;
+  if (s.power[i] === Cat.LEVELUP.id) {
+    if (!Chips.TYPES.includes(type) || !canPay(room, Cat.LEVELUP.cost)) return false;
+    pay(room, Cat.LEVELUP.cost);
+    room.levels[type] = (room.levels[type] || 0) + 1;
+    s.power[i] = null;
+    ev(room, 'levelup', { role, meld: type, level: room.levels[type] });
+    return true;
+  }
+  if (room.rack.length >= Cat.RACK_SLOTS) return false;
   const p = Cat.POWER_BY_ID[s.power[i]];
   if (!canPay(room, p.cost)) return false;
   pay(room, p.cost);
-  room.rack.push(p.id);
+  addPower(room, p.id);
   s.power[i] = null;
   ev(room, 'bought', { role, id: p.id });
   return true;
@@ -322,6 +349,7 @@ function buyPower(room, role, i) {
 function sell(room, role, id) {
   if (room.phase !== 'shop' || !room.rack.includes(id)) return false;
   room.rack = room.rack.filter((x) => x !== id);
+  delete room.powerAt[id];
   room.coins += Math.floor(Cat.price(Cat.POWER_BY_ID[id].cost) / 2);
   ev(room, 'sold', { role, id });
   return true;
@@ -493,6 +521,7 @@ function snapshot(room, role) {
     v: PROTOCOL, mode: room.mode, roles: room.roles, me: role, present: present(room), bots: room.roles.filter((r) => room.players[r].bot),
     phase: room.phase, result: room.result, ante: room.ante, blind: room.blind, antes: Cat.TARGETS.length,
     bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length, minBag: minBag(room),
+    levels: { ...room.levels }, counts: { ...room.counts }, powerAt: { ...room.powerAt },
     bag: room.bag.map(chip), // the full bag (every chip the team owns, in play or not)
   };
   if (c) {
@@ -522,5 +551,5 @@ function snapshot(room, role) {
 
 module.exports = {
   PROTOCOL, ROLES, HAND, MAX_HAND, minBag, MOMENTUM, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
-  setBot, botDue, botAct, endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
+  addPower, setBot, botDue, botAct, endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
 };

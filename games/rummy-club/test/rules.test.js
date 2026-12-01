@@ -542,3 +542,55 @@ test('the AI\'s plan is always a legal turn', () => {
     }
   }
 });
+
+// ── Meld levels and the new power strings ──
+test('Level Up: +1 mult and +20 chips for a meld type, stacking; offered in ~1 in 4 power slots', () => {
+  const set3 = [ch(7, 'r'), ch(7, 'b'), ch(7, 'y')];
+  assert.equal(val(set3).value, 84, '21 × 4');
+  assert.equal(val(set3, Chips.rulesFor([], null, { levels: { set3: 1 } })).value, 205, '(21 + 20) × 5');
+  assert.equal(val(set3, Chips.rulesFor([], null, { levels: { set3: 3 } })).value, 567, '(21 + 60) × 7');
+  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y'), ch(7, 'k')], Chips.rulesFor([], null, { levels: { set3: 3 } })).value, 168, 'only that type: sets of 4 untouched');
+  const r = room('solo', 41);
+  g.winCombat(r);
+  r.shop.power = ['levelup', 'levelup'];
+  assert.equal(g.buyPower(r, 'p1', 0), false, 'needs a meld type');
+  assert.ok(g.buyPower(r, 'p1', 0, 'run4'));
+  assert.ok(g.buyPower(r, 'p1', 1, 'run4'), 'the same type again');
+  assert.equal(r.levels.run4, 2);
+  assert.equal(r.rack.length, 0, 'no rack slot used');
+  assert.equal(g.snapshot(r, 'p1').levels.run4, 2);
+  let levelups = 0, slots = 0;
+  for (let k = 0; k < 400; k++) { g.reroll(r, 'p1'); slots += r.shop.power.length; levelups += r.shop.power.filter((x) => x === 'levelup').length; }
+  assert.ok(levelups / slots > 0.18 && levelups / slots < 0.32, `${levelups}/${slots}`);
+});
+
+test('power strings: +5 mult for a type, chips, and the growing ones', () => {
+  const run3 = [ch(4, 'b'), ch(5, 'b'), ch(6, 'b')], set3 = [ch(7, 'r'), ch(7, 'b'), ch(7, 'y')];
+  const R = (rack, prog) => Chips.rulesFor(rack, null, prog);
+  assert.equal(val(run3, R(['shorthop'])).value, 15 * 8, 'Short Hop: 15 × (3 + 5)');
+  assert.equal(val(set3, R(['shorthop'])).value, 84, 'only runs of 3');
+  assert.equal(val(set3, R(['tenner'])).value, 31 * 4, 'Tenner: +10 chips');
+  assert.equal(val(run3, R(['runchips'])).value, 35 * 3, 'Fast Lane: +20 chips to runs');
+  assert.equal(val(set3, R(['setchips'])).value, 41 * 4, 'Matching Set: +20 chips to sets');
+  // Runner: +1, +5 per run played since you got it
+  assert.equal(val(run3, R(['runner'], { counts: { run3: 4, run4: 1 }, at: { runner: 2 } })).value, (15 + 1 + 15) * 3, '3 runs since: +16 chips');
+  // Triplets: × the board, +0.5 per set of 3 since
+  const rules = R(['triplets'], { counts: { set3: 5 }, at: { triplets: 1 } });
+  assert.equal(rules.boardX, 3, '4 sets of 3 since: ×3');
+  assert.equal(Chips.scoreBoard([set3], rules), 84 * 3);
+});
+
+test('melds played are counted for the growing power strings, from when you get one', () => {
+  const r = room('solo', 42);
+  g.addPower(r, 'triplets');
+  assert.equal(r.powerAt.triplets, 0);
+  const set = [ch(9, 'r'), ch(9, 'b'), ch(9, 'y')];
+  giveHand(r, 'p1', [...set, ch(2, 'k')]);
+  assert.ok(g.endTurn(r, 'p1', [set.map((k) => k.id)]));
+  assert.equal(r.counts.set3, 1);
+  assert.equal(r.combat.score, Math.round(27 * 4 * 1.5 * 1.1), 'it counts the set just played: ×1.5, then Momentum');
+  const r2 = room('solo', 43);
+  r2.counts.set3 = 6;
+  g.addPower(r2, 'triplets');
+  assert.equal(g.rules(r2).boardX, 1, 'bought late: starts at ×1');
+});

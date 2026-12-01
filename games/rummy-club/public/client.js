@@ -4,7 +4,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, ACTION_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
-  const PROTOCOL = 6;
+  const PROTOCOL = 7;
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
@@ -61,7 +61,14 @@
   function powerInfo(id, buy) {
     const p = POWER_BY_ID[id];
     const sell = S && S.phase === 'shop' && S.rack.includes(id) ? { label: `Sell · 🪙 ${Math.floor(RCCatalogue.price(p.cost) / 2)}`, fn: () => socket.emit('sell', id) } : null;
-    showInfo(p.icon, p.name, `${p.rarity} power string`, p.desc, p.rarity, buy || sell);
+    // the growing ones: how far they've got
+    let now = '';
+    const e = RCChips.EFFECTS[id];
+    if (e && S && S.rack.includes(id) && (e.x || e.grow)) {
+      const n = Math.max(0, RCChips.playedSince(id, { counts: S.counts, at: S.powerAt }));
+      now = e.x ? ` Now ×${1 + e.x * n}.` : ` Now +${e.chips + e.grow * n} chips.`;
+    }
+    showInfo(p.icon, p.name, `${p.rarity} power string`, p.desc + now, p.rarity, buy || sell);
   }
 
   // A list picker (debug power strings, a service's options).
@@ -124,7 +131,8 @@
 
   const who = (role) => (role === me ? 'You' : S && S.bots && S.bots.includes(role) ? 'AI' : 'Partner');
   socket.on('event', (e) => {
-    if (e.type === 'ai') flash(e.why === 'joined' ? 'A player took the AI\'s seat' : `🤖 AI partner ${e.on ? 'on' : 'off'}`, 1400);
+    if (e.type === 'levelup') flash(`⬆ ${RCChips.TYPE_NAME[e.meld]} · Lv ${e.level}<br>+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} chips`, 1600);
+    else if (e.type === 'ai') flash(e.why === 'joined' ? 'A player took the AI\'s seat' : `🤖 AI partner ${e.on ? 'on' : 'off'}`, 1400);
     else if (e.type === 'scored') {
       if (e.gained) bumpScore();
       flash(`${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b><br>Momentum ×${e.momentum.toFixed(1)}`, 1500);
@@ -197,7 +205,7 @@
     previewTimer = setTimeout(() => { if (myTurn() && work) socket.emit('preview', work.board); }, 150);
   }
 
-  const rules = () => RCChips.rulesFor(S.rack, S.boss);
+  const rules = () => RCChips.rulesFor(S.rack, S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt });
   // move the selected chips into a meld (index), a new meld (-1), or back to your hand ('hand')
   function moveSelected(to) {
     if (!myTurn() || !selected.size) return;
@@ -509,30 +517,31 @@
   function showBreakdown() {
     if (!S || !S.combat) return;
     const c = S.combat, R = rules();
-    const rows = new Map(); // key -> { label, melds, chips, mult, value, order }
-    const row = (key, label, mult, order) => { if (!rows.has(key)) rows.set(key, { label, melds: 0, chips: 0, base: 0, value: 0, mult, order }); return rows.get(key); };
-    // every type, even with none on the board, so you can see what each is worth
-    for (let n = 3; n <= 5; n++) row(`run${n}`, `Runs of ${n}`, RCChips.baseMult('run', n, R), n);
-    row('set3', 'Sets of 3', RCChips.baseMult('set', 3, R), 20);
-    row('set4', 'Sets of 4', RCChips.baseMult('set', 4, R), 21);
+    const rows = new Map(); // meld type -> { label, melds, chips, mult, value, order }
+    const lv = (t) => (R.levels[t] ? ` · Lv ${R.levels[t]}` : '');
+    const KIND = { run3: ['run', 3], run4: ['run', 4], run5: ['run', 5], set3: ['set', 3], set4: ['set', 4], flush: ['flush', 3], bigflush: ['flush', 5] };
+    const row = (t) => {
+      if (!rows.has(t)) { const [k, n] = KIND[t]; const m = RCChips.typeMult(k, n, R); rows.set(t, { label: RCChips.TYPE_NAME[t] + lv(t), melds: 0, chips: 0, value: 0, lo: m, hi: m, order: RCChips.TYPES.indexOf(t), used: false }); }
+      return rows.get(t);
+    };
+    // every type, even with none on the board, so you can see what each is worth;
     // flushes are a discovery: listed once one has been played this run
     const seen = S.seen || [];
-    if (seen.includes('flush')) row('flush', 'Flushes (3–4, one colour)', RCChips.baseMult('flush', 3, R), 22);
-    if (seen.includes('bigflush')) row('bigflush', 'Big flushes (5–6, one colour)', RCChips.baseMult('flush', 5, R), 23);
+    for (const t of RCChips.TYPES) if (!['flush', 'bigflush'].includes(t) || seen.includes(t)) row(t);
     for (const m of c.board) {
       const a = RCChips.analyse(m, R);
       if (!a.ok) continue;
       const len = m.length;
-      const key = a.kind === 'run' ? `run${len}` : a.kind === 'set' ? `set${len}` : len >= 5 ? 'bigflush' : 'flush';
-      const label = { set3: 'Sets of 3', set4: 'Sets of 4', flush: 'Flushes (3–4, one colour)', bigflush: 'Big flushes (5–6, one colour)' }[key] || `Runs of ${len}`;
-      const r = row(key, label, RCChips.baseMult(a.kind, len, R), { set3: 20, set4: 21, flush: 22, bigflush: 23 }[key] || len);
-      const chipsTotal = RCChips.chipSum(m);
-      r.melds++; r.chips += chipsTotal; r.base += chipsTotal * r.mult; r.value += a.value;
+      const r = row(RCChips.meldType(a.kind, len));
+      const mult = RCChips.typeMult(a.kind, len, R);
+      const chipsTotal = RCChips.chipSum(m) + RCChips.typeChips(a.kind, len, R);
+      if (!r.used) { r.lo = r.hi = mult; r.used = true; } else { r.lo = Math.min(r.lo, mult); r.hi = Math.max(r.hi, mult); }
+      r.melds++; r.chips += chipsTotal; r.value += a.value;
       // what moved it off chips × mult: enhanced chips (*), and/or power strings or the boss (**)
       if (m.some((ch) => ['bonus', 'mult', 'glass'].includes(ch.enh))) r.byChips = true;
       // the same meld without what Bonus, Mult and Glass add (Glass still fits any colour)
       const plain = RCChips.analyse(m.map((ch) => ({ ...ch, enh: ch.enh === 'glass' ? 'plastic' : ['bonus', 'mult'].includes(ch.enh) ? null : ch.enh })), R);
-      if (plain.ok && plain.value !== chipsTotal * r.mult) r.byPowers = true;
+      if (plain.ok && plain.value !== chipsTotal * mult) r.byPowers = true;
     }
     const t = $('bdtable'); t.innerHTML = '';
     const tr = (cells, cls) => { const x = document.createElement('tr'); if (cls) x.className = cls; for (const [v, k] of cells) { const td = document.createElement(cls === 'head' ? 'th' : 'td'); td.textContent = v; if (k) td.className = k; x.append(td); } t.append(x); };
@@ -543,12 +552,15 @@
     for (const r of [...rows.values()].sort((a, b) => a.order - b.order)) {
       const marks = [r.byChips ? '*' : '', r.byPowers ? '**' : ''].filter(Boolean).join(' ');
       anyChips = anyChips || !!r.byChips; anyPowers = anyPowers || !!r.byPowers;
-      tr([[r.label], [r.melds], [r.chips, 'chips'], [`×${r.mult}`, 'mult'], [`${r.value}${marks ? ` ${marks}` : ''}`]], r.melds ? null : 'none');
+      tr([[r.label], [r.melds], [r.chips, 'chips'], [r.lo === r.hi ? `×${r.lo}` : `×${r.lo}–${r.hi}`, 'mult'], [`${r.value}${marks ? ` ${marks}` : ''}`]], r.melds ? null : 'none');
       value += r.value;
     }
     tr([['Board'], [''], [''], [''], [value]], 'sum');
     let board = value;
-    if (R.multiplier) { board = Math.round(value * 1.25); tr([['✖ Multiplier power string'], [''], [''], ['×1.25', 'mult'], [board]]); }
+    if (R.multiplier) { board = value * 1.25; tr([['✖ Multiplier'], [''], [''], ['×1.25', 'mult'], [Math.round(board)]]); }
+    // the growing power strings: × the board
+    for (const { id, x } of R.xs) { board *= x; tr([[`${POWER_BY_ID[id].icon} ${POWER_BY_ID[id].name}`], [''], [''], [`×${x}`, 'mult'], [Math.round(board)]]); }
+    board = Math.round(board);
     tr([['Momentum'], [''], [''], [`×${c.momentum.toFixed(1)}`, 'mult'], [Math.round(board * c.momentum)]]);
     tr([['Score'], [''], [''], [''], [c.score]], 'total');
     if (Math.round(board * c.momentum) !== c.score) tr([['(a draw reset Momentum: the score updates at the next End turn)'], [''], [''], [''], ['']], 'none');
@@ -639,6 +651,13 @@
     const pr = section(`Power strings · ${S.rack.length}/${RCCatalogue.RACK_SLOTS}`);
     sh.power.forEach((id, i) => {
       if (!id) return offer(pr, '✓', 'Bought', '', { done: 'Sold', hold: () => {} });
+      if (id === RCCatalogue.LEVELUP.id) {
+        const L = RCCatalogue.LEVELUP;
+        const pick = () => pickFrom(`${L.icon} Level up which meld type? (+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} chips)`,
+          RCChips.TYPES.map((t) => ({ label: `${RCChips.TYPE_NAME[t]} · Lv ${S.levels[t] || 0} → ${(S.levels[t] || 0) + 1}`, value: t })),
+          (type) => socket.emit('buy', { i, type }));
+        return offer(pr, L.icon, L.name, cost(L.cost), { tier: 'uncommon', tap: pick, hold: () => showInfo(L.icon, L.name, 'meld level', L.desc, 'uncommon', { label: `Pick a meld type · ${cost(L.cost)}`, fn: pick }) });
+      }
       const p = POWER_BY_ID[id];
       const buy = () => (full ? flash(`Your power strings are full (${RCCatalogue.RACK_SLOTS}): open the bag and tap one to sell it`, 2500) : socket.emit('buy', i));
       offer(pr, p.icon, p.name, cost(p.cost), { tier: p.rarity, tap: buy, hold: () => powerInfo(id, { label: `Buy · ${cost(p.cost)}`, fn: buy }) });
