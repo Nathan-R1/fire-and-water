@@ -13,19 +13,20 @@ const W = (extra = {}) => ({ id: id++, n: null, c: null, wild: true, enh: null, 
 const R0 = Chips.rulesFor([], null);
 const val = (chips, rules = R0) => Chips.analyse(chips, rules);
 
-test('sets: 3 or 4 of a number in different colours, worth the sum × 4 (or × 6 for 4)', () => {
+test('sets: 3 or 4 of a number in different colours, worth the sum × 4 (or × 10 for 4)', () => {
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')]).value, 84);
-  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')]).value, 312);
+  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')]).value, 520, '52 × 10');
   assert.equal(val([ch(7, 'r'), ch(7, 'r'), ch(7, 'y')]).ok, false, 'repeated colour');
   assert.equal(val([ch(7, 'r'), ch(8, 'b'), ch(7, 'y')]).ok, false, 'mixed numbers');
   assert.equal(val([ch(7, 'r'), W(), ch(7, 'y')]).value, 60, 'a wild is worth 1: 15 × 4');
   assert.equal(val([ch(7, 'r'), ch(7, 'b')]).ok, false, 'too few');
 });
 
-test('runs: 3+ in a row in one colour, worth the sum × length', () => {
+test('runs: 3+ in a row in one colour, worth the sum × 3, 6, 10, 15… (the triangular numbers)', () => {
   assert.equal(val([ch(10, 'r'), ch(11, 'r'), ch(12, 'r')]).value, 99);
-  assert.equal(val([ch(9, 'b'), ch(10, 'b'), ch(11, 'b'), ch(12, 'b')]).value, 168);
-  assert.equal(val([ch(2, 'y'), ch(3, 'y'), ch(4, 'y'), ch(5, 'y')]).value, 56);
+  assert.equal(val([ch(9, 'b'), ch(10, 'b'), ch(11, 'b'), ch(12, 'b')]).value, 252, '42 × 6');
+  assert.equal(val([ch(2, 'y'), ch(3, 'y'), ch(4, 'y'), ch(5, 'y')]).value, 84, '14 × 6');
+  assert.equal(val([1, 2, 3, 4, 5, 6].map((n) => ch(n, 'k'))).value, 315, '21 × 15');
   assert.equal(val([ch(4, 'r'), ch(5, 'b'), ch(6, 'r')]).ok, false, 'one colour');
   assert.equal(val([ch(4, 'r'), ch(6, 'r'), ch(7, 'r')]).ok, false, 'a gap');
   const w = val([ch(4, 'r'), W(), ch(6, 'r')]);
@@ -35,7 +36,7 @@ test('runs: 3+ in a row in one colour, worth the sum × length', () => {
   assert.equal(val([ch(12, 'k'), ch(13, 'k'), ch(1, 'k')]).ok, false, 'no wrapping');
   // splitting a long run loses points; extending gains
   const long = [5, 6, 7, 8, 9, 10].map((n) => ch(n, 'r'));
-  assert.equal(val(long).value, 270);
+  assert.equal(val(long).value, 675, '45 × 15');
   assert.equal(val(long.slice(0, 3)).value + val(long.slice(3)).value, 135);
 });
 
@@ -45,18 +46,18 @@ test('power chips and bosses bend the rules', () => {
   assert.ok(val([ch(5, 'r'), ch(5, 'r'), ch(5, 'b')], R(['colorblind'])).ok, 'Colour Blind');
   assert.ok(val([ch(5, 'r'), ch(7, 'b'), ch(5, 'k')], R(['lucky7'])).ok, 'Lucky Seven: a 7 stands in');
   assert.equal(val([ch(10, 'r'), ch(11, 'r'), ch(12, 'r')], R(['redhot'])).value, 198, 'Red Hot');
-  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], R(['rainbow'])).value, 624, 'Rainbow');
-  assert.equal(val([4, 5, 7, 8].map((n) => ch(n, 'y')), R(['longarm'])).value, 96, 'Long Arm: 4-5-7-8 is a run of 4, 24 × 4');
+  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], R(['rainbow'])).value, 1040, 'Rainbow');
+  assert.equal(val([4, 5, 7, 8].map((n) => ch(n, 'y')), R(['longarm'])).value, 144, 'Long Arm: 4-5-7-8 is a run of 4, 24 × 6');
   assert.equal(val([4, 5, 7, 8].map((n) => ch(n, 'y'))).ok, false, 'not without it');
   assert.equal(val([4, 6, 8].map((n) => ch(n, 'y')), R(['longarm'])).ok, false, 'only one gap');
-  assert.equal(val([3, 5, 6, 7].map((n) => ch(n, 'b')), R(['longarm'])).value, 84, 'the gap can be anywhere inside: 21 × 4');
+  assert.equal(val([3, 5, 6, 7].map((n) => ch(n, 'b')), R(['longarm'])).value, 126, 'the gap can be anywhere inside: 21 × 6');
   assert.equal(val([ch(4, 'y'), ch(6, 'y'), W()], R(['longarm'])).ok, true, 'wilds still fill in as usual');
-  assert.equal(val([1, 2, 3, 4, 5].map((n) => ch(n, 'y')), R(['longarm'])).value, 75, 'a plain run is still × its length');
+  assert.equal(val([1, 2, 3, 4, 5].map((n) => ch(n, 'y')), R(['longarm'])).value, 150, 'a plain run of 5 is still × 10');
   assert.equal(val([ch(4, 'r'), ch(5, 'r'), ch(6, 'r')], R([], 'longway')).ok, false, 'The Long Way');
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R([], 'splitter')).ok, false, 'The Splitter');
   assert.equal(val([ch(7, 'r'), W(), ch(7, 'y')], R([], 'purist')).ok, false, 'The Purist');
   const lev = (cap) => Chips.rulesFor([], 'leveller', { levellerCap: cap });
-  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], lev(2)).value, 104, 'The Leveller: 52 chips × (6 capped at 2)');
+  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], lev(2)).value, 104, 'The Leveller: 52 points × (10 capped at 2)');
   assert.equal(val([ch(2, 'r'), ch(3, 'r'), ch(4, 'r')], lev(5)).value, 27, 'under the cap: unchanged (9 × 3)');
   assert.equal(val([ch(13, 'r', { enh: 'bonus' }), ch(13, 'b'), ch(13, 'y')], lev(2)).value, 118, 'chips still count in full: 59 × 2');
   assert.deepEqual([600, 1350, 2550, 4500].map(Cat.levellerCap), [2, 5, 9, 15], 'the cap grows with the ante: target ÷ 300');
@@ -401,16 +402,16 @@ test('every player sees the full bag in the snapshot', () => {
   assert.equal(s.combat.left.length, r.combat.pile.length);
 });
 
-test('flushes: 3–4 of a number in one colour × 8; 5–6 × 20', () => {
-  assert.equal(val([ch(8, 'b'), ch(8, 'b'), ch(8, 'b')]).value, 192, '24 × 8');
-  assert.equal(val([ch(8, 'b'), ch(8, 'b'), ch(8, 'b'), ch(8, 'b')]).value, 256, '32 × 8');
+test('flushes: 3–4 of a number in one colour × 12; 5–6 × 30', () => {
+  assert.equal(val([ch(8, 'b'), ch(8, 'b'), ch(8, 'b')]).value, 288, '24 × 12');
+  assert.equal(val([ch(8, 'b'), ch(8, 'b'), ch(8, 'b'), ch(8, 'b')]).value, 384, '32 × 12');
   const five = val([ch(8, 'b'), ch(8, 'b'), ch(8, 'b'), ch(8, 'b'), ch(8, 'b')]);
   assert.ok(five.ok && five.kind === 'flush');
-  assert.equal(five.value, 800, '40 × 20');
-  assert.equal(val(Array.from({ length: 6 }, () => ch(13, 'r'))).value, 1560, '78 × 20');
+  assert.equal(five.value, 1200, '40 × 30');
+  assert.equal(val(Array.from({ length: 6 }, () => ch(13, 'r'))).value, 2340, '78 × 30');
   assert.equal(val(Array.from({ length: 7 }, () => ch(13, 'r'))).ok, false, 'at most 6');
   assert.equal(val([ch(8, 'b'), ch(8, 'b'), ch(8, 'r'), ch(8, 'b'), ch(8, 'b')]).ok, false, 'one colour');
-  assert.equal(val([ch(8, 'b'), W(), ch(8, 'b')]).value, 136, 'a wild fits: 17 × 8');
+  assert.equal(val([ch(8, 'b'), W(), ch(8, 'b')]).value, 204, 'a wild fits: 17 × 12');
   assert.equal(val([ch(8, 'b'), ch(8, 'b', { enh: 'glass' }), ch(8, 'r', { enh: 'glass' })]).ok, true, 'glass is any colour');
   assert.equal(val([ch(8, 'b'), ch(8, 'b'), ch(8, 'b')], Chips.rulesFor([], 'splitter')).ok, false, 'The Splitter: no sets of any kind');
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')]).kind, 'set', 'mixed colours are still a set');
@@ -515,6 +516,7 @@ test('AI partner plays its turns: melds when it can, else draws; and puts back w
   // give it a sure set
   const set = [ch(9, 'r'), ch(9, 'b'), ch(9, 'y')];
   for (const k of set) { r.chips[k.id] = k; r.bag.push(k.id); c.hands.p2.push(k.id); }
+  c.target = 1e9; // keep the combat going
   assert.ok(g.botAct(r));
   assert.ok(c.board.length >= 1, 'it laid melds');
   assert.ok(c.board.flat().length >= 3);
@@ -557,7 +559,7 @@ test('Level Up: +1 mult and +20 chips for a meld type, stacking; offered in ~1 i
   assert.equal(val(set3).value, 84, '21 × 4');
   assert.equal(val(set3, Chips.rulesFor([], null, { levels: { set3: 1 } })).value, 205, '(21 + 20) × 5');
   assert.equal(val(set3, Chips.rulesFor([], null, { levels: { set3: 3 } })).value, 567, '(21 + 60) × 7');
-  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y'), ch(7, 'k')], Chips.rulesFor([], null, { levels: { set3: 3 } })).value, 168, 'only that type: sets of 4 untouched');
+  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y'), ch(7, 'k')], Chips.rulesFor([], null, { levels: { set3: 3 } })).value, 280, 'only that type: sets of 4 untouched');
   const r = room('solo', 41);
   g.winCombat(r);
   r.shop.power = ['levelup', 'levelup'];

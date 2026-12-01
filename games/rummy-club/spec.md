@@ -8,8 +8,9 @@ Decided so far:
 - **One shared bag** for the team.
 - **Draws** reset each combat. Running out of draws **loses the run**.
 - **Score** is the total value of everything on the board, shown top left, Balatro-style.
-  A meld's value is the **sum of its chips** × 4 for a set of 3, × 6 for a set of 4, or
-  × its length for a run. A **wild is worth 1**.
+  A meld's value is its **points** (the chips' numbers) × its mult, steeper for harder melds:
+  set of 3 × 4, set of 4 × 10, flush × 12, big flush × 30, run × 3 / 6 / 10 / 15 / 21… by
+  length (the triangular numbers). A **wild is worth 1**.
 - **Scoring happens at End turn**: points are only counted when a turn is ended, and a
   combat is won when, at the end of a turn, the board's score reaches the target.
 - **Run length**: 12 combats (4 antes).
@@ -75,15 +76,15 @@ A meld's value is the **sum of its chips**, multiplied:
 | Meld | Value | Examples |
 |---|---|---|
 | Set of 3 | its points × 4 | three 7s → 21 × 4 = 84 |
-| Set of 4 | its points × 6 | four 7s → 28 × 6 = 168 · four 13s → 52 × 6 = 312 |
-| Flush (3–4 of a number, **one colour**) | its points × 8 | three blue 8s → 24 × 8 = 192 |
-| Big flush (5–6 of a number, one colour) | its points × 20 | five blue 8s → 40 × 20 = 800 |
-| Run | its points × its length | 10-11-12 → 33 × 3 = 99 · 9-10-11-12 → 42 × 4 = 168 · 2-3-4-5 → 14 × 4 = 56 |
+| Set of 4 | its points × 10 | four 7s → 28 × 10 = 280 · four 13s → 52 × 10 = 520 |
+| Flush (3–4 of a number, **one colour**) | its points × 12 | three blue 8s → 24 × 12 = 288 |
+| Big flush (5–6 of a number, one colour) | its points × 30 | five blue 8s → 40 × 30 = 1200 |
+| Run | its points × 3 / 6 / 10 / 15 / 21… (length × (length − 1) ÷ 2) | 10-11-12 → 33 × 3 = 99 · 9-10-11-12 → 42 × 6 = 252 · 4-5-6-7-8 → 30 × 10 = 300 |
 
 - A **wild is worth 1**, whatever it stands in for: 7-wild-7 as a set is 15 × 4 = 60.
 - Because it's the **board's** value that counts, not points per play, edits matter:
   - a long run is worth more than the same chips split up, so splitting costs points
-    (5-6-7-8-9-10 is 45 × 6 = 270; 5-6-7 + 8-9-10 is 54 + 81 = 135);
+    (5-6-7-8-9-10 is 45 × 15 = 675; 5-6-7 + 8-9-10 is 54 + 81 = 135);
   - extending a run raises it, more so at the high end;
   - taking a chip out of a long run to complete a set, or using a wild in place of a
     high chip, can cost more than it gains, so every rearrangement is a trade-off.
