@@ -107,6 +107,7 @@
   const LEVELUP = { id: 'levelup', cost: 3, icon: '⬆', name: 'Level Up', desc: 'Pick a meld type: +1 mult and +20 chips for it, for the rest of the run. You can level the same type again and again.' };
   const LEVELUP_CHANCE = 0.25;
   const PACK = { cost: 4, name: 'Chip Pack', icon: '🎁', desc: 'Pick 1 of 3 special chips to add to the bag.' };
+  const POWERBAG = { cost: 6, chance: 0.2, name: 'Power Bag', icon: '🧿', desc: 'Pick 1 of 3 power strings (rolled like the shop\'s: common, uncommon, rare). Needs a free slot.' };
   const REROLL = { cost: 2 };
 
   // 4 antes × (Small, Big, Boss): target scores and draws per combat.
@@ -131,7 +132,7 @@
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
-    PRICES_ON, price, levellerCap, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD,
+    PRICES_ON, price, levellerCap, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,
   };

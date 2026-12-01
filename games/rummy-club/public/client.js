@@ -4,7 +4,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, ACTION_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
-  const PROTOCOL = 9;
+  const PROTOCOL = 10;
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
@@ -741,10 +741,13 @@
     });
     if (!sh.power.length) h('div', 'Nothing left to offer.', pr, 'none');
 
-    const pk = section('Chip packs');
-    const P = RCCatalogue.PACK;
+    const pk = section('Packs');
     sh.packs.forEach((p, i) => {
-      const info = () => showInfo(P.icon, P.name, 'chip pack', 'Open it and pick 1 of 3 chips to add to your bag: enhanced chips, wilds or action chips. Hold a chip inside to see what it does.', 'uncommon');
+      const power = p.kind === 'power';
+      const P = power ? RCCatalogue.POWERBAG : RCCatalogue.PACK;
+      const info = () => (power
+        ? showInfo(P.icon, P.name, 'power bag', P.desc, 'rare')
+        : showInfo(P.icon, P.name, 'chip pack', 'Open it and pick 1 of 3 chips to add to your bag: enhanced chips, wilds or action chips. Hold a chip inside to see what it does.', 'uncommon'));
       if (p.taken) return offer(pk, P.icon, P.name, '', { done: 'Opened', hold: info, key: `pack${i}` });
       if (p.options) return offer(pk, P.icon, P.name, 'Open: pick one', { tap: () => showPack(i), hold: info, key: `pack${i}` });
       offer(pk, P.icon, P.name, cost(P.cost), { tap: () => { myPack = i; socket.emit('open-pack', i); }, hold: info, key: `pack${i}` });
@@ -771,6 +774,15 @@
   function showPack(i) {
     const p = S.shop.packs[i];
     if (!p || !p.options || p.taken) return;
+    if (p.kind === 'power') {
+      const B = RCCatalogue.POWERBAG;
+      return pickFrom(`${B.icon} Power Bag: pick one power string`, p.options.map((o, k) => {
+        const x = POWER_BY_ID[o.power];
+        return { label: `${x.icon} ${x.name} · ${x.rarity}: ${x.desc}`, value: k };
+      }), (k) => (S.rack.length >= RCCatalogue.RACK_SLOTS
+        ? flash(`Your power strings are full (${RCCatalogue.RACK_SLOTS}): sell one first (open the bag and tap it), then open this again`, 3000)
+        : socket.emit('pick-pack', { i, k })));
+    }
     pickChip(`${RCCatalogue.PACK.icon} Pick one for your bag · hold to see what it does`, p.options.map((o, k) => ({ id: -1 - k, ...o })), (id) => socket.emit('pick-pack', { i, k: -1 - id }));
   }
   // A service: pick the chip from the bag, then (for some) what to do to it.

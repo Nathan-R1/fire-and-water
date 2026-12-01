@@ -8,7 +8,7 @@ const Cat = require('../shared/catalogue');
 const { rng } = require('./rng');
 const Bot = require('./bot');
 
-const PROTOCOL = 9;
+const PROTOCOL = 10;
 const ROLES = ['p1', 'p2'];
 const HAND = 14;
 const MAX_HAND = 15; // draw at (or over) this and you put a chip back in the bag after
@@ -315,19 +315,26 @@ function winCombat(room) {
 
 // ── The shop ──
 
+// A random power string you don't have (and not in `not`): common 60%, uncommon 30%, rare 10%.
+function rollPower(room, not = []) {
+  const roll = room.rand();
+  const tier = roll < 0.6 ? 'common' : roll < 0.9 ? 'uncommon' : 'rare';
+  let pool = Cat.POWER.filter((p) => !room.rack.includes(p.id) && !not.includes(p.id) && p.rarity === tier);
+  if (!pool.length) pool = Cat.POWER.filter((p) => !room.rack.includes(p.id) && !not.includes(p.id));
+  return pool.length ? pool[Math.floor(room.rand() * pool.length)].id : null;
+}
 function offerPower(room, n) {
   const out = [];
   for (let k = 0; k < n; k++) {
-    const roll = room.rand();
-    const tier = roll < 0.6 ? 'common' : roll < 0.9 ? 'uncommon' : 'rare';
-    let pool = Cat.POWER.filter((p) => !room.rack.includes(p.id) && !out.includes(p.id) && p.rarity === tier);
-    if (!pool.length) pool = Cat.POWER.filter((p) => !room.rack.includes(p.id) && !out.includes(p.id));
     // a slot can be a Level Up instead (any number of times)
     if (room.rand() < Cat.LEVELUP_CHANCE) { out.push(Cat.LEVELUP.id); continue; }
-    if (pool.length) out.push(pool[Math.floor(room.rand() * pool.length)].id);
+    const id = rollPower(room, out);
+    if (id) out.push(id);
   }
   return out;
 }
+// The shop's 2 packs: each a chip pack, or (1 in 5) a power bag.
+const offerPacks = (room) => [0, 1].map(() => ({ kind: room.rand() < Cat.POWERBAG.chance ? 'power' : 'chip', options: null, taken: false }));
 // A power string joins the rack; the growing ones count from now.
 function addPower(room, id) {
   room.rack.push(id);
@@ -341,7 +348,7 @@ const offerServices = (room) => shuffle(room, Cat.SERVICES.map((x) => x.id)).sli
 function openShop(room) {
   room.shop = {
     power: offerPower(room, 2),
-    packs: [{ options: null, taken: false }, { options: null, taken: false }],
+    packs: offerPacks(room),
     services: offerServices(room),
     rerolls: 0, ready: {},
   };
@@ -391,8 +398,16 @@ function newChip(room, props) {
 
 function openPack(room, role, i) {
   const pk = room.shop && room.shop.packs[i];
-  if (room.phase !== 'shop' || !pk || pk.options || !canPay(room, Cat.PACK.cost)) return false;
-  pay(room, Cat.PACK.cost);
+  const P = pk && pk.kind === 'power' ? Cat.POWERBAG : Cat.PACK;
+  if (room.phase !== 'shop' || !pk || pk.options || !canPay(room, P.cost)) return false;
+  pay(room, P.cost);
+  // a power bag: 3 power strings, rolled like the shop's
+  if (pk.kind === 'power') {
+    const ids = [];
+    for (let k = 0; k < 3; k++) { const id = rollPower(room, ids); if (id) ids.push(id); }
+    pk.options = ids.map((id) => ({ power: id }));
+    return true;
+  }
   // each of the 3: an action chip (1 in 4), a wild (1 in 10), or an enhanced number chip
   const enh = shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id));
   const pick = (list) => list[Math.floor(room.rand() * list.length)];
@@ -408,6 +423,14 @@ function openPack(room, role, i) {
 function pickPack(room, role, i, k) {
   const pk = room.shop && room.shop.packs[i];
   if (room.phase !== 'shop' || !pk || !pk.options || pk.taken || !pk.options[k]) return false;
+  if (pk.options[k].power) {
+    const id = pk.options[k].power;
+    if (room.rack.length >= Cat.RACK_SLOTS || room.rack.includes(id)) return false;
+    addPower(room, id);
+    pk.taken = true;
+    ev(room, 'bought', { role, id });
+    return true;
+  }
   const ch = newChip(room, pk.options[k]);
   room.bag.push(ch.id);
   pk.taken = true;

@@ -155,7 +155,8 @@ to set later.
   what it does):
   1. 2 random **power strings**; each slot has a 1 in 4 chance to be a **Level Up** instead
      (pick a meld type: +1 mult and +20 chips for it for the rest of the run; stacks, no rack slot);
-  2. 2 **chip packs**: open one and pick 1 of 3 chips for the bag (hold a chip to see what
+  2. 2 **packs**, each a **Power Bag** 1 in 5 (pick 1 of 3 power strings rolled like the shop's;
+     needs a free slot) or otherwise a **chip pack**: open one and pick 1 of 3 chips for the bag (hold a chip to see what
      it does). Each is an action chip (1 in 4), a wild (1 in 10) or an enhanced number chip;
   3. 2 random **services**, each good once. Buying one opens the bag to pick the chip
      (then the colour, ±1 or enhancement where it needs one).

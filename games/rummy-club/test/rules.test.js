@@ -713,3 +713,25 @@ test('Crowd, Polisher, Tempered, Big Grip, Encore, Steady Hands, Spotlight', () 
   g.startCombat(sp);
   for (const id of marked) assert.ok(sp.combat.hands.p1.includes(id), 'dealt');
 });
+
+test('power bag: 1 in 5 pack slots; pick 1 of 3 power strings (needs a free slot)', () => {
+  // count over fresh shops
+  let bags = 0, packs = 0;
+  const fresh = () => { const rr = room('solo', 1000 + bags + packs); g.winCombat(rr); return rr.shop.packs; };
+  for (let k = 0; k < 150; k++) for (const p of fresh()) { packs++; if (p.kind === 'power') bags++; }
+  assert.ok(bags / packs > 0.12 && bags / packs < 0.28, `${bags}/${packs}`);
+  const b = room('solo', 53);
+  g.winCombat(b);
+  b.shop.packs = [{ kind: 'power', options: null, taken: false }];
+  assert.ok(g.openPack(b, 'p1', 0));
+  const opts = b.shop.packs[0].options;
+  assert.equal(opts.length, 3);
+  assert.equal(new Set(opts.map((o) => o.power)).size, 3, 'three different power strings');
+  assert.ok(opts.every((o) => Cat.POWER_BY_ID[o.power]));
+  b.rack.push('peek', 'banker', 'generous', 'rainbow', 'tenner');
+  assert.equal(g.pickPack(b, 'p1', 0, 0), false, 'rack full');
+  b.rack.pop();
+  assert.ok(g.pickPack(b, 'p1', 0, 1));
+  assert.ok(b.rack.includes(opts[1].power));
+  assert.equal(g.pickPack(b, 'p1', 0, 2), false, 'one per bag');
+});
