@@ -37,7 +37,7 @@
     { id: 'flushfund', rarity: 'common', cost: 5, icon: '💧', name: 'Flush Fund', desc: 'Flushes (3–4): +5 mult.' },
     { id: 'flood', rarity: 'common', cost: 5, icon: '🌊', name: 'Flood', desc: 'Big flushes (5–6): +5 mult.' },
     // × the board, growing with one meld type
-    { id: 'hopscotch', rarity: 'rare', cost: 8, icon: '🦘', name: 'Hopscotch', desc: '×1 board mult, +0.5 for every run of 3 you play from now on.' },
+    { id: 'hopscotch', rarity: 'rare', cost: 8, icon: '🦘', name: 'Hopscotch', desc: '×1 board mult, +0.1 for every run of 3 you play from now on.' },
     { id: 'staircase', rarity: 'rare', cost: 8, icon: '🏗', name: 'Staircase', desc: '×1 board mult, +0.5 for every run of 4 you play from now on.' },
     { id: 'marathon', rarity: 'rare', cost: 8, icon: '🏃', name: 'Marathon', desc: '×1 board mult, +0.5 for every run of 5 or more you play from now on.' },
     { id: 'triplets', rarity: 'rare', cost: 8, icon: '👯', name: 'Triplets', desc: '×1 board mult, +0.5 for every set of 3 you play from now on.' },

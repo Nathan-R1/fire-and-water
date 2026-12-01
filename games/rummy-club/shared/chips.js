@@ -27,7 +27,7 @@
     shorthop: { types: ['run3'], mult: 5 }, foursteps: { types: ['run4'], mult: 5 }, longroad: { types: ['run5'], mult: 5 },
     threekind: { types: ['set3'], mult: 5 }, fourkind: { types: ['set4'], mult: 5 },
     flushfund: { types: ['flush'], mult: 5 }, flood: { types: ['bigflush'], mult: 5 },
-    hopscotch: { types: ['run3'], x: 0.5 }, staircase: { types: ['run4'], x: 0.5 }, marathon: { types: ['run5'], x: 0.5 },
+    hopscotch: { types: ['run3'], x: 0.1 }, staircase: { types: ['run4'], x: 0.5 }, marathon: { types: ['run5'], x: 0.5 },
     triplets: { types: ['set3'], x: 0.5 }, quads: { types: ['set4'], x: 0.5 },
     tidepool: { types: ['flush'], x: 0.5 }, tsunami: { types: ['bigflush'], x: 0.5 },
     tenner: { types: TYPES, chips: 10 }, runchips: { types: RUNS, chips: 20 }, setchips: { types: SETS, chips: 20 },
