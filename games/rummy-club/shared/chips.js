@@ -62,7 +62,7 @@
     return {
       addChips, addMult, boardX, xs, levels: { ...(prog.levels || {}) },
       lucky7: has('lucky7'), wrap: has('wraparound'), colorBlind: has('colorblind'),
-      longArm: has('longarm'), bigHands: has('bighands'), highRoller: has('highroller'),
+      longArm: has('longarm'), highRoller: has('highroller'),
       rainbow: has('rainbow'), multiplier: has('multiplier'),
       runX2: { r: has('redhot'), b: has('bluemoon'), y: has('yellowbelly'), k: has('blacktie') },
       minRun: boss === 'longway' ? 4 : 3,
@@ -117,8 +117,18 @@
       if (!rules.wrap && s + len - 1 > 13) break;
       if (nums.every((n) => (n - s + 13) % 13 < len)) start = s;
     }
+    // Long Arm: the chips can span one more number, leaving one gap inside (4-5-7-8)
+    let gap = null;
+    if (start === null && rules.longArm && len + 1 <= 13) {
+      for (let s = 1; s <= 13 && gap === null; s++) {
+        if (!rules.wrap && s + len > 13) break;
+        if (!nums.every((n) => (n - s + 13) % 13 <= len)) continue;
+        const at = (i) => ((s - 1 + i) % 13) + 1;
+        for (let i = 1; i < len && gap === null; i++) if (!nums.includes(at(i))) { start = s; gap = at(i); }
+      }
+    }
     if (start === null) return { ok: false, reason: 'A run is consecutive numbers' };
-    const slots = Array.from({ length: len }, (_, i) => ((start - 1 + i) % 13) + 1);
+    const slots = Array.from({ length: len + (gap ? 1 : 0) }, (_, i) => ((start - 1 + i) % 13) + 1).filter((n) => n !== gap);
     const wilds = chips.filter((c) => isWild(c, rules));
     const display = slots.map((n) => {
       const at = nat.find((c) => c.n === n);
@@ -129,12 +139,12 @@
 
   // What a meld is worth (sum of its chips × 4 for a set of 3, × 6 for a set of 4,
   // × length for a run), with enhancements and power strings.
-  // A meld type's multiplier: set of 3 × 4, of 4 × 6 (× 8 with Big Hands), flush × 8,
-  // big flush (5–6) × 20, run × its length (× length + 2 from 5 up with Long Arm).
+  // A meld type's multiplier: set of 3 × 4, of 4 × 6, flush × 8, big flush (5–6) × 20,
+  // run × its length (its chips, so a Long Arm run with a gap counts what's there).
   function baseMult(kind, len, rules) {
-    if (kind === 'set') return len === 4 ? (rules.bigHands ? 8 : 6) : 4;
+    if (kind === 'set') return len === 4 ? 6 : 4;
     if (kind === 'flush') return len >= 5 ? 20 : 8;
-    return rules.longArm && len >= 5 ? len + 2 : len;
+    return len;
   }
   // A meld type's mult and extra chips with levels and power strings (before its chips' own enhancements).
   const typeMult = (kind, len, rules) => baseMult(kind, len, rules) + ((rules.addMult || {})[meldType(kind, len)] || 0);

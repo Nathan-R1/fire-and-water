@@ -45,9 +45,13 @@ test('power chips and bosses bend the rules', () => {
   assert.ok(val([ch(5, 'r'), ch(5, 'r'), ch(5, 'b')], R(['colorblind'])).ok, 'Colour Blind');
   assert.ok(val([ch(5, 'r'), ch(7, 'b'), ch(5, 'k')], R(['lucky7'])).ok, 'Lucky Seven: a 7 stands in');
   assert.equal(val([ch(10, 'r'), ch(11, 'r'), ch(12, 'r')], R(['redhot'])).value, 198, 'Red Hot');
-  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], R(['bighands'])).value, 416, 'Big Hands × 8');
   assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], R(['rainbow'])).value, 624, 'Rainbow');
-  assert.equal(val([1, 2, 3, 4, 5].map((n) => ch(n, 'y')), R(['longarm'])).value, 105, 'Long Arm: 15 × 7');
+  assert.equal(val([4, 5, 7, 8].map((n) => ch(n, 'y')), R(['longarm'])).value, 96, 'Long Arm: 4-5-7-8 is a run of 4, 24 × 4');
+  assert.equal(val([4, 5, 7, 8].map((n) => ch(n, 'y'))).ok, false, 'not without it');
+  assert.equal(val([4, 6, 8].map((n) => ch(n, 'y')), R(['longarm'])).ok, false, 'only one gap');
+  assert.equal(val([3, 5, 6, 7].map((n) => ch(n, 'b')), R(['longarm'])).value, 84, 'the gap can be anywhere inside: 21 × 4');
+  assert.equal(val([ch(4, 'y'), ch(6, 'y'), W()], R(['longarm'])).ok, true, 'wilds still fill in as usual');
+  assert.equal(val([1, 2, 3, 4, 5].map((n) => ch(n, 'y')), R(['longarm'])).value, 75, 'a plain run is still × its length');
   assert.equal(val([ch(4, 'r'), ch(5, 'r'), ch(6, 'r')], R([], 'longway')).ok, false, 'The Long Way');
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R([], 'splitter')).ok, false, 'The Splitter');
   assert.equal(val([ch(7, 'r'), W(), ch(7, 'y')], R([], 'purist')).ok, false, 'The Purist');

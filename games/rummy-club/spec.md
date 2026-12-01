@@ -205,19 +205,17 @@ back. Rarities: common, uncommon, rare.
 | Power string | Rarity | Ability |
 |---|---|---|
 | Red Hot | common | Red runs are worth ×2 (and the same for each colour: Blue Moon, Yellow Belly, Black Tie) |
-| Big Hands | common | Sets of 4 are worth × 8 instead of × 6 |
 | High Roller | common | Melds of 10 or higher are worth +10 |
 | Hot Hand | common | Your first draw each combat: draw 2, keep 1, put the other back |
 | Banker | common | +1 extra coin per unused draw |
 | Peek | common | See the top 3 chips of the bag |
 | Generous | common | Passing a chip is unlimited |
-| Long Arm | uncommon | Runs of 5 or more are worth × (length + 2) instead of × length |
+| Long Arm | uncommon | Runs can skip one number inside: 4-5-7-8 is a run of 4 (× 4, by its chips) |
 | Lucky Seven | uncommon | 7s are wild |
 | Wraparound | uncommon | Runs can wrap 13 → 1 |
 | Colour Blind | uncommon | Sets may repeat one colour |
 | Recycler | uncommon | Once per combat, swap a chip in your hand for the top of the bag (no draw spent) |
 | Second Wind | uncommon | The first time you'd run out of draws, get 2 more |
-| Mirror Hands | rare | At the start of each combat you both see each other's hands |
 | Rainbow | rare | A set of all 4 colours is worth ×2 |
 | Multiplier | rare | The whole board is worth ×1.25 |
 | Dealer's Error | rare | Boss rules don't apply |
