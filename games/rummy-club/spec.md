@@ -250,7 +250,9 @@ back. Rarities: common, uncommon, rare.
 
 **Meld types** (the score breakdown's rows, what Level Up and these power strings name): runs
 of 3, runs of 4, runs of 5+, sets of 3, sets of 4, flushes (3–4), big flushes (5–6). A meld
-**counts as played** at an End turn that put a chip into it (so lengthening a run of 3 to 4
+**counts as played** at an End turn that put a chip into it, but **each chip counts toward a
+meld type only once a combat**: a meld whose chips already counted for that type this combat
+(the same wilds re-formed around a new chip) isn't new. It counts as played (so lengthening a run of 3 to 4
 plays a run of 4). A meld's value: (its points + the type's extra points + 20 per Bonus) ×
 (the type's mult + 5 per Mult) × 2 per Glass; then the board × Multiplier × the growing
 power strings × Momentum.

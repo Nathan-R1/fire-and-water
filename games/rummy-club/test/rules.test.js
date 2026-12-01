@@ -764,3 +764,44 @@ test('High Roller: +10 points for a meld of only 11s, 12s and 13s', () => {
   assert.equal(val([ch(11, 'k'), W(), ch(13, 'k')], R).value, (25 + 10) * 3, 'a wild fits');
   assert.equal(val([ch(10, 'r'), ch(10, 'b'), ch(10, 'y')], R).value, 120, 'not 10s');
 });
+
+test('each chip counts toward a meld type only once a combat (no re-forming the same wilds)', () => {
+  const r = room('solo', 55);
+  g.addPower(r, 'tsunami');
+  r.combat.target = 1e9;
+  const wilds = [W(), W(), W(), W()];
+  for (const w of wilds) { r.chips[w.id] = w; r.bag.push(w.id); }
+  const a = ch(7, 'r'), b = ch(9, 'b'), s7b = ch(7, 'b'), s7y = ch(7, 'y');
+  const flush4 = [ch(4, 'k'), ch(4, 'k'), ch(4, 'k'), ch(4, 'k')], f5 = ch(4, 'k');
+  giveHand(r, 'p1', [...wilds, a, b, s7b, s7y, ...flush4, f5, ch(13, 'r')]);
+  const ids = (l) => l.map((k) => k.id);
+  assert.ok(g.endTurn(r, 'p1', [ids([...wilds, a])]));
+  assert.equal(r.combat.counts.bigflush, 1, 'a big flush');
+  r.combat.turn = 'p1';
+  // the same 4 wilds moved onto a fresh 9 (the old 7 goes into a set): not a new big flush
+  assert.ok(g.endTurn(r, 'p1', [ids([...wilds, b]), ids([a, s7b, s7y])]));
+  assert.equal(r.combat.counts.bigflush, 1, 'still 1: those wilds already counted');
+  assert.equal(r.combat.counts.set3, 1, 'the set is new');
+  assert.equal(g.rules(r).boardX, 1.5, 'Tsunami grew once');
+  r.combat.turn = 'p1';
+  // growing a flush of 4 into a big flush is new for big flushes
+  assert.ok(g.endTurn(r, 'p1', [ids([...wilds, b]), ids([a, s7b, s7y]), ids(flush4)]));
+  assert.equal(r.combat.counts.flush, 1);
+  r.combat.turn = 'p1';
+  assert.ok(g.endTurn(r, 'p1', [ids([...wilds, b]), ids([a, s7b, s7y]), ids([...flush4, f5])]));
+  assert.equal(r.combat.counts.bigflush, 2, 'a flush grown into a big flush counts');
+});
+
+test('Clone and Duplicate copy Polisher\'s extra points', () => {
+  const r = room('solo', 56);
+  const t = withAction(r, 'p1', 'clone');
+  const src = r.chips[r.combat.hands.p1.find((id) => !r.chips[id].action && !r.chips[id].wild)];
+  src.plus = 20;
+  assert.ok(g.useAction(r, 'p1', { id: t.id, target: src.id }));
+  const copy = r.chips[r.combat.hands.p1[r.combat.hands.p1.length - 1]];
+  assert.equal(copy.plus, 20, 'Clone');
+  g.winCombat(r);
+  r.shop.services = [{ id: 'duplicate', used: false }];
+  assert.ok(g.service(r, 'p1', { i: 0, id: src.id }));
+  assert.equal(r.chips[r.bag[r.bag.length - 1]].plus, 20, 'Duplicate');
+});

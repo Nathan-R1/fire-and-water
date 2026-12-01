@@ -78,6 +78,7 @@ function startCombat(room) {
     used: [],    // action chips used up this combat (back in the bag next combat)
     scout: null, // { role, ids }: Scout's top 5, waiting for its player to take one
     counts: {},  // meld type -> played this combat (the power strings that grow within a combat)
+    counted: {}, // meld type -> chip ids already in a counted meld of that type this combat (each chip counts once)
     putBack: null, // role: drew at the max hand size, must put a chip back before the turn passes
   };
   room.phase = 'combat';
@@ -133,6 +134,11 @@ function endTurn(room, role, after) {
     const a = Chips.analyse(m.map((id) => room.chips[id]), rules(room));
     if (a.ok) {
       const t = Chips.meldType(a.kind, m.length);
+      // a new meld of its type only if none of its chips already counted for that type this
+      // combat (so the same wilds can't be re-formed into "new" big flushes turn after turn)
+      const used = (c.counted[t] = c.counted[t] || []);
+      if (m.some((id) => used.includes(id))) continue;
+      used.push(...m);
       room.counts[t] = (room.counts[t] || 0) + 1;
       c.counts[t] = (c.counts[t] || 0) + 1;
       playedTypes.push(t);
@@ -262,7 +268,7 @@ function useAction(room, role, msg) {
     case 'clone': {
       const t = room.chips[msg.target];
       if (!others([msg.target]) || t.action) return false;
-      const copy = newChip(room, { n: t.n, c: t.c, wild: t.wild, enh: t.enh, temp: true });
+      const copy = newChip(room, { n: t.n, c: t.c, wild: t.wild, enh: t.enh, plus: t.plus || 0, temp: true });
       hand.push(copy.id);
       break;
     }
@@ -457,7 +463,7 @@ function service(room, role, msg) {
       if (room.bag.length <= minBag(room)) return false;
       room.bag = room.bag.filter((x) => x !== ch.id);
       break;
-    case 'duplicate': room.bag.push(newChip(room, { n: ch.n, c: ch.c, wild: ch.wild, enh: ch.enh, action: ch.action }).id); break;
+    case 'duplicate': room.bag.push(newChip(room, { n: ch.n, c: ch.c, wild: ch.wild, enh: ch.enh, action: ch.action, plus: ch.plus || 0 }).id); break;
     case 'enhance':
       if (!offer.enh.includes(msg.arg)) return false;
       if (ch.action && msg.arg !== 'starting') return false; // an action chip can only be made Starting
