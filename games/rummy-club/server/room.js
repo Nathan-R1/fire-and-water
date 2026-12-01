@@ -46,7 +46,7 @@ const shuffle = (room, list) => {
 };
 const has = (room, id) => room.rack.includes(id);
 const bossNow = (room) => (room.blind === 2 ? room.bosses[room.ante] : null);
-const rules = (room) => Chips.rulesFor(room.rack, bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt });
+const rules = (room) => Chips.rulesFor(room.rack, bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, levellerCap: Cat.levellerCap(Cat.TARGETS[room.ante][room.blind]) });
 const bossActive = (room) => (has(room, 'dealerserror') ? null : bossNow(room));
 // a seat is taken by a player here, or by the AI partner
 const seated = (room, r) => !!(room.players[r].socketId || room.players[r].bot);
@@ -143,6 +143,12 @@ function endTurn(room, role, after) {
   }
   ev(room, 'scored', { role, score: c.score, gained: c.score - before, played: res.played.length, momentum: c.momentum, grew });
   if (c.score >= c.target) return winCombat(room), true;
+  // played out your whole hand: a fresh one (free: no draw spent, Momentum kept)
+  if (!c.hands[role].length && c.pile.length) {
+    const got = c.pile.splice(0, HAND);
+    c.hands[role].push(...got);
+    ev(room, 'refilled', { role, count: got.length });
+  }
   nextTurn(room);
   return true;
 }

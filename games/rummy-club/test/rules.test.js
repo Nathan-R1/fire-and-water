@@ -55,7 +55,11 @@ test('power chips and bosses bend the rules', () => {
   assert.equal(val([ch(4, 'r'), ch(5, 'r'), ch(6, 'r')], R([], 'longway')).ok, false, 'The Long Way');
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R([], 'splitter')).ok, false, 'The Splitter');
   assert.equal(val([ch(7, 'r'), W(), ch(7, 'y')], R([], 'purist')).ok, false, 'The Purist');
-  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], R([], 'leveller')).value, 100, 'The Leveller');
+  const lev = (cap) => Chips.rulesFor([], 'leveller', { levellerCap: cap });
+  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], lev(2)).value, 104, 'The Leveller: 52 chips × (6 capped at 2)');
+  assert.equal(val([ch(2, 'r'), ch(3, 'r'), ch(4, 'r')], lev(5)).value, 27, 'under the cap: unchanged (9 × 3)');
+  assert.equal(val([ch(13, 'r', { enh: 'bonus' }), ch(13, 'b'), ch(13, 'y')], lev(2)).value, 118, 'chips still count in full: 59 × 2');
+  assert.deepEqual([600, 1350, 2550, 4500].map(Cat.levellerCap), [2, 5, 9, 15], 'the cap grows with the ante: target ÷ 300');
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R(['dealerserror'], 'splitter')).ok, true, 'Dealer\'s Error');
   assert.equal(val([ch(5, 'r', { enh: 'glass' }), ch(5, 'r'), ch(5, 'b')]).ok, true, 'Glass counts as any colour');
   assert.equal(val([ch(7, 'r', { enh: 'bonus' }), ch(7, 'b'), ch(7, 'y')]).value, 164, 'Bonus: (21 + 20 chips) × 4');
@@ -597,4 +601,18 @@ test('melds played are counted for the growing power strings, from when you get 
   r2.counts.set3 = 6;
   g.addPower(r2, 'triplets');
   assert.equal(g.rules(r2).boardX, 1, 'bought late: starts at ×1');
+});
+
+test('playing out your whole hand draws a fresh 14, free', () => {
+  const r = room('solo', 44);
+  const set = [ch(9, 'r'), ch(9, 'b'), ch(9, 'y')];
+  giveHand(r, 'p1', set);
+  const draws = r.combat.drawsLeft, pile = r.combat.pile.length;
+  r.combat.momentum = 1.3;
+  assert.ok(g.endTurn(r, 'p1', [set.map((k) => k.id)]));
+  assert.equal(r.combat.hands.p1.length, g.HAND, 'a full hand again');
+  assert.equal(r.combat.pile.length, pile - g.HAND);
+  assert.equal(r.combat.drawsLeft, draws, 'no draw spent');
+  assert.equal(r.combat.momentum, 1.4, 'Momentum kept (and raised by the play)');
+  assert.ok(g.takeEvents(r).some((e) => e.type === 'refilled' && e.count === g.HAND));
 });

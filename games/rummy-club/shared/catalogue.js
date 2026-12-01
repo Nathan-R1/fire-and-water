@@ -78,7 +78,7 @@
     { id: 'longway', icon: '🛤', name: 'The Long Way', desc: 'Runs must be 4 or more.' },
     { id: 'splitter', icon: '✂', name: 'The Splitter', desc: 'No sets: runs only.' },
     { id: 'tax', icon: '🧾', name: 'The Tax', desc: 'Every 3rd turn costs a draw, even if you play.' },
-    { id: 'leveller', icon: '📉', name: 'The Leveller', desc: 'Every meld is worth at most 100.' },
+    { id: 'leveller', icon: '📉', name: 'The Leveller', desc: 'Every meld\'s mult is at most ×N, N growing with the ante (the target ÷ 300: ×2, ×5, ×9, ×15).' },
   ];
 
   const SERVICES = [
@@ -95,13 +95,15 @@
 
   // 4 antes × (Small, Big, Boss): target scores and draws per combat.
   const BLINDS = ['Small', 'Big', 'Boss'];
+  // The Leveller's mult cap: about 10 melds of ~30 chips to reach the target
+  const levellerCap = (target) => Math.max(1, Math.round(target / 300));
   const TARGETS = [[300, 450, 600], [750, 1050, 1350], [1650, 2100, 2550], [3000, 3750, 4500]];
   const DRAWS = [12, 11, 10, 8];
   const REWARD = [3, 4, 5];
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
-    PRICES_ON, price, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, REROLL, BLINDS, TARGETS, DRAWS, REWARD,
+    PRICES_ON, price, levellerCap, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, REROLL, BLINDS, TARGETS, DRAWS, REWARD,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,
   };

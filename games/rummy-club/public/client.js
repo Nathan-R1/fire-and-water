@@ -130,29 +130,34 @@
   });
   // hold (or tap) the boss name at the top for what this ante's boss does
   tapHold($('bossinfo'), () => bossCard(), () => bossCard());
+  // A boss's rule for an ante (The Leveller's cap depends on it).
+  const bossText = (b, ante) => (b.id === 'leveller' ? `Every meld's mult is at most ×${RCCatalogue.levellerCap(TARGETS[ante][2])}.` : b.desc);
   function bossCard() {
     if (!S || !S.bosses) return;
     const b = BOSS_BY_ID[S.bosses[S.ante]];
     if (!b) return;
     const when = S.blind < 2 ? `ante ${S.ante + 1} boss · up in ${2 - S.blind} combat${S.blind === 1 ? '' : 's'}` : S.boss ? 'this combat\'s boss' : 'this combat\'s boss · cancelled by Dealer\'s Error';
-    showInfo(b.icon, b.name, when, b.desc, 'rare');
+    showInfo(b.icon, b.name, when, b.id === 'leveller' ? `${bossText(b, S.ante)} (The cap grows with the ante: the target ÷ 300.)` : b.desc, 'rare');
   }
   $('devwin').addEventListener('click', () => socket.emit('dev-win'));
   $('devcoins').addEventListener('click', () => socket.emit('dev-coins'));
   $('devpower').addEventListener('click', () => pickFrom('Give a power string (debug)', RCCatalogue.POWER.map((p) => ({ label: `${p.icon} ${p.name} · ${p.rarity}`, value: p.id })), (id) => socket.emit('dev-power', id)));
 
   const who = (role) => (role === me ? 'You' : S && S.bots && S.bots.includes(role) ? 'AI' : 'Partner');
+  let lastScored = '';
   socket.on('event', (e) => {
     if (e.role && e.role !== me && ['bought', 'levelup', 'sold', 'added', 'service'].includes(e.type)) partnerBought(e);
     if (e.type === 'levelup' && e.role === me) flash(`⬆ ${RCChips.TYPE_NAME[e.meld]} · Lv ${e.level}<br>+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} chips`, 1600);
     else if (e.type === 'ai') flash(e.why === 'joined' ? 'A player took the AI\'s seat' : `🤖 AI partner ${e.on ? 'on' : 'off'}`, 1400);
     else if (e.type === 'scored') {
       if (e.gained) bumpScore();
+      lastScored = `${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b>`;
       flash(`${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b><br>Momentum ×${e.momentum.toFixed(1)}${(e.grew || []).map((x) => `<br>${POWER_BY_ID[x.id].icon} ${POWER_BY_ID[x.id].name} grew: ${x.x ? `×${x.x}` : `+${x.chips} chips`}`).join('')}`, e.grew && e.grew.length ? 2200 : 1500);
     } else if (e.type === 'rejected' && e.role === me) showMsg(e.reason);
     else if (e.type === 'drew') { if (e.lostMomentum) flash(`${who(e.role)} drew: momentum back to ×1.0`, 1300); else if (e.role !== me) flash(`${who(e.role)} drew a chip`, 900); }
     else if (e.type === 'won') flash(`<b>Target beaten!</b> ${e.score} / ${e.target}<br>🪙 +${e.income.base + e.income.draws + e.income.interest + e.income.gold}${e.shattered ? `<br>${e.shattered} glass chip${e.shattered > 1 ? 's' : ''} shattered` : ''}`, 2800);
-    else if (e.type === 'combat') flash(`<b>Ante ${e.ante + 1} · ${BLINDS[e.blind]}</b><br>Target ${e.target}${e.boss ? `<br>${BOSS_BY_ID[e.boss].icon} ${BOSS_BY_ID[e.boss].name}: ${BOSS_BY_ID[e.boss].desc}` : ''}`, 2600);
+    else if (e.type === 'combat') flash(`<b>Ante ${e.ante + 1} · ${BLINDS[e.blind]}</b><br>Target ${e.target}${e.boss ? `<br>${BOSS_BY_ID[e.boss].icon} ${BOSS_BY_ID[e.boss].name}: ${bossText(BOSS_BY_ID[e.boss], e.ante)}` : ''}`, 2600);
+    else if (e.type === 'refilled') flash(`${lastScored}<br>🎉 ${who(e.role)} played out the whole hand: ${e.count} fresh chips`, 2600);
     else if (e.type === 'tax') flash('🧾 The Tax takes a draw', 1200);
     else if (e.type === 'secondwind') flash('💨 Second Wind: 2 more draws', 1500);
     else if (e.type === 'passed') flash(e.to === me ? 'Your partner passed you a chip' : 'Chip passed', 1000);
@@ -236,7 +241,7 @@
     previewTimer = setTimeout(() => { if (myTurn() && work) socket.emit('preview', work.board); }, 150);
   }
 
-  const rules = () => RCChips.rulesFor(S.rack, S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt });
+  const rules = () => RCChips.rulesFor(S.rack, S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt, levellerCap: RCCatalogue.levellerCap(TARGETS[S.ante][S.blind]) });
   // move the selected chips into a meld (index), a new meld (-1), or back to your hand ('hand')
   function moveSelected(to) {
     if (!myTurn() || !selected.size) return;
@@ -438,7 +443,7 @@
     $('aibtn').title = aiOn() ? 'Turn the AI off (you\'ll play alone until a partner joins)' : S.present.includes(partnerRole()) ? 'Your partner\'s seat is taken by a player' : 'Let the AI play your partner\'s seat until someone joins';
     $('blindname').textContent = `Ante ${S.ante + 1}/${S.antes} · ${BLINDS[S.blind]}`;
     const boss = S.boss && BOSS_BY_ID[S.boss];
-    $('bossinfo').textContent = boss ? `${boss.icon} ${boss.name}: ${boss.desc}` : S.blind < 2 ? `Boss: ${BOSS_BY_ID[S.bosses[S.ante]].name}` : '';
+    $('bossinfo').textContent = boss ? `${boss.icon} ${boss.name}: ${bossText(boss, S.ante)}` : S.blind < 2 ? `Boss: ${BOSS_BY_ID[S.bosses[S.ante]].name}` : '';
     $('coins').textContent = `🪙 ${S.coins}`;
     const rack = $('rack'); rack.innerHTML = '';
     for (const id of S.rack) {
@@ -699,7 +704,7 @@
     const h = (tag, text, parent = el, cls) => { const x = document.createElement(tag); if (text !== undefined) x.textContent = text; if (cls) x.className = cls; parent.append(x); return x; };
     const head = h('div', undefined, el, 'shophead');
     h('h2', 'Shop', head); h('span', `🪙 ${S.coins}`, head, 'coins');
-    h('div', `Next: ${BLINDS[nextBlind]} · target ${TARGETS[nextAnte][nextBlind]}${nb ? ` · ${nb.icon} ${nb.name}: ${nb.desc}` : ''}`, el, 'nextup');
+    h('div', `Next: ${BLINDS[nextBlind]} · target ${TARGETS[nextAnte][nextBlind]}${nb ? ` · ${nb.icon} ${nb.name}: ${bossText(nb, nextAnte)}` : ''}`, el, 'nextup');
     h('div', `Tap to buy · hold for details${RCCatalogue.PRICES_ON ? '' : ' · everything is free for now'}`, el, 'hint');
     const cost = (n) => `🪙 ${RCCatalogue.price(n)}`;
     // a square offer: icon, name, price (or "Sold" / "Used")

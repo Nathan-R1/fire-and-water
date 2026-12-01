@@ -66,7 +66,9 @@
       rainbow: has('rainbow'), multiplier: has('multiplier'),
       runX2: { r: has('redhot'), b: has('bluemoon'), y: has('yellowbelly'), k: has('blacktie') },
       minRun: boss === 'longway' ? 4 : 3,
-      noSets: boss === 'splitter', purist: boss === 'purist', cap: boss === 'leveller' ? 100 : Infinity,
+      noSets: boss === 'splitter', purist: boss === 'purist',
+      // The Leveller: every meld's mult is at most ×N (N from the combat's target, see the catalogue)
+      multCap: boss === 'leveller' ? (prog.levellerCap || Infinity) : Infinity,
     };
   }
 
@@ -154,12 +156,16 @@
   function value(kind, chips, info, rules) {
     const len = chips.length;
     const count = (e) => chips.filter((c) => c.enh === e).length;
-    // chips × mult: Bonus +20 chips, Mult +5 mult, Glass ×2 mult (each)
-    let v = (chipSum(chips) + typeChips(kind, len, rules) + 20 * count('bonus')) * (typeMult(kind, len, rules) + 5 * count('mult')) * Math.pow(2, count('glass'));
-    if (kind === 'run' && info.colour && rules.runX2[info.colour]) v *= 2;
-    if (kind === 'set' && rules.rainbow && len === 4 && new Set(chips.map((c) => c.c)).size === 4 && chips.every((c) => !isWild(c, rules))) v *= 2;
+    // chips × mult: Bonus +20 chips; Mult +5 mult, Glass ×2 mult (each), the colour and
+    // Rainbow power strings ×2 mult; then The Leveller's cap on the mult
+    const chipsTotal = chipSum(chips) + typeChips(kind, len, rules) + 20 * count('bonus');
+    let mult = (typeMult(kind, len, rules) + 5 * count('mult')) * Math.pow(2, count('glass'));
+    if (kind === 'run' && info.colour && rules.runX2[info.colour]) mult *= 2;
+    if (kind === 'set' && rules.rainbow && len === 4 && new Set(chips.map((c) => c.c)).size === 4 && chips.every((c) => !isWild(c, rules))) mult *= 2;
+    mult = Math.min(mult, rules.multCap === undefined ? Infinity : rules.multCap);
+    let v = chipsTotal * mult;
     if (rules.highRoller && chips.every((c) => isWild(c, rules) || c.n >= 10)) v += 10;
-    return Math.round(Math.min(v, rules.cap));
+    return Math.round(v);
   }
 
   // A meld: valid as a set or a run (the better one if both)? { ok, kind, value, display, reason }

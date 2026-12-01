@@ -97,6 +97,7 @@ A meld's value is the **sum of its chips**, multiplied:
 | Hands | 14 chips each, from the shared bag |
 | Turns | Alternate: player 1, player 2, player 1… (solo: every turn is yours) |
 | On your turn | Play (see §2), **or** draw 1 chip from the bag (spending one of the team's draws) |
+| Empty hand | Play out your whole hand and you draw a fresh 14 at the End turn: free (no draw spent, Momentum kept) |
 | Max hand | 15 chips. Draw with 15 or more and you put one chip from your hand (the new one too) back in the bag, anywhere, before the turn passes |
 | Draws | A shared budget per combat (e.g. 10), shown as pips. **It resets every combat.** |
 | Win | At **End turn**, the board is scored; if it reaches the target, you win the combat. |
@@ -133,7 +134,7 @@ These are placeholders to tune by playing. The draw budget also tightens with th
 | The Fog | Your partner's melds are face down until you add to them |
 | The Tax | Every 3rd turn costs a draw, even if you play |
 | The Mirror | You can only add to melds your partner laid, and the other way round |
-| The Leveller | Every meld is worth at most 30 |
+| The Leveller | Every meld's mult is at most ×N, N = the target ÷ 300 (×2, ×5, ×9, ×15 by ante): about 10 melds of ~30 chips to win |
 
 ## 5. The shop
 
