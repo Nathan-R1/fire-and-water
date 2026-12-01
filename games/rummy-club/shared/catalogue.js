@@ -47,7 +47,7 @@
     // grow during a combat, back to the start for the next
     { id: 'pogo', rarity: 'uncommon', cost: 5, icon: '🪀', name: 'Pogo', desc: '×1 board mult, +0.2 for every run of 3 you play this combat (back to ×1 each combat).' },
     { id: 'escalator', rarity: 'uncommon', cost: 5, icon: '🛗', name: 'Escalator', desc: '×1 board mult, +0.2 for every run of 4 you play this combat (back to ×1 each combat).' },
-    { id: 'express', rarity: 'uncommon', cost: 5, icon: '🚄', name: 'Express', desc: '×1 board mult, +0.2 for every run of 5 or more you play this combat (back to ×1 each combat).' },
+    { id: 'express', rarity: 'uncommon', cost: 5, icon: '🚄', name: 'Express', desc: '×1 board mult, +0.5 for every run of 5 or more you play this combat (back to ×1 each combat).' },
     { id: 'triad', rarity: 'uncommon', cost: 5, icon: '🔺', name: 'Triad', desc: 'Sets of 3: +20 points, +10 more for every set of 3 you play this combat (back to +20 each combat).' },
     { id: 'quartet', rarity: 'uncommon', cost: 5, icon: '🎻', name: 'Quartet', desc: 'Sets of 4: +20 points, +10 more for every set of 4 you play this combat (back to +20 each combat).' },
     { id: 'ripple', rarity: 'uncommon', cost: 5, icon: '🫧', name: 'Ripple', desc: 'Flushes (3–4): +20 points, +10 more for every flush you play this combat (back to +20 each combat).' },

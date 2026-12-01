@@ -25,7 +25,7 @@
   //   x: × the board, starting ×1 and growing by `x` each time one of these types is played
   //   cx / cgrow: like x / grow, but counting only this combat (back to the start each combat)
   const EFFECTS = {
-    pogo: { types: ['run3'], cx: 0.2 }, escalator: { types: ['run4'], cx: 0.2 }, express: { types: ['run5'], cx: 0.2 },
+    pogo: { types: ['run3'], cx: 0.2 }, escalator: { types: ['run4'], cx: 0.2 }, express: { types: ['run5'], cx: 0.5 },
     triad: { types: ['set3'], chips: 20, cgrow: 10 }, quartet: { types: ['set4'], chips: 20, cgrow: 10 },
     ripple: { types: ['flush'], chips: 20, cgrow: 10 }, deluge: { types: ['bigflush'], chips: 20, cgrow: 10 },
     shorthop: { types: ['run3'], mult: 5 }, foursteps: { types: ['run4'], mult: 5 }, longroad: { types: ['run5'], mult: 5 },
