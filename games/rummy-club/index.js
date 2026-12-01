@@ -113,6 +113,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
       const old = entry.state;
       entry.state = game.createRoom(old.code, { mode: old.mode });
       for (const r of entry.state.roles) if (old.players[r]) Object.assign(entry.state.players[r], { socketId: old.players[r].socketId, token: old.players[r].token, bot: old.players[r].bot });
+      entry.state.watching = { ...old.watching }; // a new run in the same lobby keeps your choices
     }));
     // In the shop: the offer you're looking at ('power0', 'pack1', 'svc0'… or null), for your
     // partner to see (view only).

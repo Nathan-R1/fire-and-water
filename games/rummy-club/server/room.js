@@ -27,6 +27,7 @@ function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 
     chips: {}, bag: [], rack: [], coins: 0, ante: 0, blind: 0, bosses: [],
     phase: 'combat', result: null, combat: null, shop: null,
     seen: [], // meld kinds played this run that the breakdown only lists once seen ('flush', 'bigflush')
+    watching: {}, // role -> they've chosen to see their partner's hand (until they tap again)
     levels: {}, // meld type -> Level Ups bought (+1 mult, +20 chips each)
     counts: {}, // meld type -> melds of that type played this run (what the growing power strings count)
     powerAt: {}, // power string id -> its types' counts when you got it (it grows from there)
@@ -68,7 +69,7 @@ function startCombat(room) {
   room.combat = {
     target: Cat.TARGETS[room.ante][room.blind], drawsLeft: draws, drawsMax: draws,
     pile, hands, board: [], score: 0, momentum: 1, turn: room.roles[0], turnNo: 0,
-    passesLeft: PASSES, shown: {}, freeDraw: has(room, 'hothand'), recycled: false,
+    passesLeft: PASSES, freeDraw: has(room, 'hothand'), recycled: false,
     secondWind: has(room, 'secondwind'), played: new Set(),
     used: [],    // action chips used up this combat (back in the bag next combat)
     scout: null, // { role, ids }: Scout's top 5, waiting for its player to take one
@@ -272,7 +273,7 @@ function scoutPick(room, role, id) {
 
 function showHand(room, role) {
   if (room.phase !== 'combat' || !room.roles.includes(role)) return false;
-  room.combat.shown[role] = !room.combat.shown[role];
+  room.watching[role] = !room.watching[role]; // kept for the whole lobby, every combat
   return true;
 }
 
@@ -543,13 +544,13 @@ function snapshot(room, role) {
   if (c) {
     const partner = room.roles.find((r) => r !== role);
     // tap the Partner line to see their hand (or hide it again)
-    const seePartner = partner && c.shown[role];
+    const seePartner = partner && room.watching[role];
     out.combat = {
       target: c.target, score: c.score, momentum: c.momentum, drawsLeft: c.drawsLeft, drawsMax: c.drawsMax, turn: c.turn, turnNo: c.turnNo,
       passesLeft: has(room, 'generous') ? null : c.passesLeft, pileCount: c.pile.length,
       board: c.board.map((m) => m.map(chip)),
       hand: role && c.hands[role] ? c.hands[role].map(chip) : [],
-      shown: !!(role && c.shown[role]),
+      shown: !!(role && room.watching[role]),
       partner: partner ? { role: partner, count: c.hands[partner].length, hand: seePartner ? c.hands[partner].map(chip) : null } : null,
       peek: has(room, 'peek') ? c.pile.slice(0, 3).map(chip) : null,
       // what's left in the bag (sorted, never in order): for Tutor, and to plan with

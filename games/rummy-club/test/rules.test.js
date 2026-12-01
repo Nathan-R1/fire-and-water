@@ -616,3 +616,15 @@ test('playing out your whole hand draws a fresh 14, free', () => {
   assert.equal(r.combat.momentum, 1.4, 'Momentum kept (and raised by the play)');
   assert.ok(g.takeEvents(r).some((e) => e.type === 'refilled' && e.count === g.HAND));
 });
+
+test('choosing to see your partner\'s hand lasts the whole lobby, not just the combat', () => {
+  const r = room();
+  g.showHand(r, 'p1');
+  assert.ok(g.snapshot(r, 'p1').combat.partner.hand);
+  g.winCombat(r); g.next(r, 'p1'); g.next(r, 'p2');
+  assert.equal(r.phase, 'combat');
+  assert.ok(g.snapshot(r, 'p1').combat.partner.hand, 'still shown in the next combat');
+  assert.equal(g.snapshot(r, 'p2').combat.partner.hand, null, 'p2 never asked');
+  g.showHand(r, 'p1');
+  assert.equal(g.snapshot(r, 'p1').combat.partner.hand, null, 'until you tap again');
+});
