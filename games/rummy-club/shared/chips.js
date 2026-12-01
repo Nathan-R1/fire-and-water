@@ -224,6 +224,7 @@
       big: { copies: 2, colours: COLORS, from: 1, wilds: 2 },
       wild: { copies: 1, colours: COLORS, from: 1, wilds: 6 },
       twotone: { copies: 2, colours: ['r', 'b'], from: 1, wilds: 2 },
+      black: { copies: 2, colours: ['k', 'b'], from: 1, wilds: 2 },
       court: { copies: 2, colours: COLORS, from: 7, wilds: 2 },
     }[type] || { copies: 1, colours: COLORS, from: 1, wilds: 2 };
     const bag = [];

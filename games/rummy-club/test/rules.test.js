@@ -839,6 +839,8 @@ test('starting bags: picked when hosting, kept for a new run', () => {
   assert.equal(wild.length, 58); assert.equal(wild.filter((c) => c.wild).length, 6);
   const two = chipsOf(make('twotone'));
   assert.equal(two.length, 54); assert.ok(two.every((c) => c.wild || ['r', 'b'].includes(c.c)), 'red and blue only');
+  const black = chipsOf(make('black'));
+  assert.equal(black.length, 54); assert.ok(black.every((c) => c.wild || ['k', 'b'].includes(c.c)), 'black and blue only');
   const court = chipsOf(make('court'));
   assert.equal(court.length, 58); assert.ok(court.every((c) => c.wild || c.n >= 7), '7–13 only');
   const gilded = chipsOf(make('gilded'));

@@ -113,6 +113,7 @@
     { id: 'big', icon: '🧳', name: 'Big Bag', desc: 'Two of everything, and 2 wilds (106 chips): flushes possible, each chip rarer.' },
     { id: 'wild', icon: '🃏', name: 'Wild Bag', desc: 'Classic and 4 more wilds (58 chips): easy melds, but a wild is only 1 point.' },
     { id: 'twotone', icon: '🎨', name: 'Two-Tone', desc: 'Red and blue only, two of each, and 2 wilds (54 chips): no sets, runs and flushes only.' },
+    { id: 'black', icon: '🖤', name: 'Black Bag', desc: 'Black and blue only, two of each, and 2 wilds (54 chips): no sets, runs and flushes only.' },
     { id: 'court', icon: '👑', name: 'Court', desc: '7–13 only, two of each colour, and 2 wilds (58 chips): big points, fewer runs.' },
     { id: 'gilded', icon: '✨', name: 'Gilded', desc: 'Classic, with 8 random chips already enhanced.' },
   ];

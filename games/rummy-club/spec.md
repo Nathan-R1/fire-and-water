@@ -48,7 +48,8 @@ scores **points × mult**; the board's total is the **score**.
   **Starting** enhancement: one in solo, both in co-op (so each player opens with one). Both players draw from it, and the shop changes it.
 - **Starting bags** (picked when hosting, after co-op or solo; a new run keeps it): **Classic**
   (above), **Big Bag** (two of everything, 106), **Wild Bag** (Classic + 4 more wilds),
-  **Two-Tone** (red and blue only, two of each: no sets), **Court** (7–13 only, two of each
+  **Two-Tone** (red and blue only, two of each: no sets), **Black Bag** (black and blue only,
+  two of each), **Court** (7–13 only, two of each
   colour), **Gilded** (Classic with 8 random chips enhanced). Each has 2+ wilds, one per
   player Starting.
 - **Melds**:
