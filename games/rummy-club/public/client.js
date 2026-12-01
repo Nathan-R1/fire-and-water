@@ -128,6 +128,15 @@
     if (!aiOn() && S.present.includes(p)) return flash('Your partner\'s seat is taken by a player', 1800);
     socket.emit('ai', !aiOn());
   });
+  // hold (or tap) the boss name at the top for what this ante's boss does
+  tapHold($('bossinfo'), () => bossCard(), () => bossCard());
+  function bossCard() {
+    if (!S || !S.bosses) return;
+    const b = BOSS_BY_ID[S.bosses[S.ante]];
+    if (!b) return;
+    const when = S.blind < 2 ? `ante ${S.ante + 1} boss · up in ${2 - S.blind} combat${S.blind === 1 ? '' : 's'}` : S.boss ? 'this combat\'s boss' : 'this combat\'s boss · cancelled by Dealer\'s Error';
+    showInfo(b.icon, b.name, when, b.desc, 'rare');
+  }
   $('devwin').addEventListener('click', () => socket.emit('dev-win'));
   $('devcoins').addEventListener('click', () => socket.emit('dev-coins'));
   $('devpower').addEventListener('click', () => pickFrom('Give a power string (debug)', RCCatalogue.POWER.map((p) => ({ label: `${p.icon} ${p.name} · ${p.rarity}`, value: p.id })), (id) => socket.emit('dev-power', id)));
