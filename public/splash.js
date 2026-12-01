@@ -4,8 +4,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const CODE_RE = /^[A-Z0-9]{4,8}$/;
-  const PANELS = { '#host': 'host', '#fw': 'fw', '#bb': 'bb', '#rc': 'rc' };
-  const PARENT = { host: '', fw: '#host', bb: '#host', rc: '#host' };
+  const PANELS = { '#host': 'host', '#fw': 'fw', '#bb': 'bb', '#rc': 'rc', '#rcbag': 'rcbag' };
+  const PARENT = { host: '', fw: '#host', bb: '#host', rc: '#host', rcbag: '#rc' };
 
   const showPanel = () => {
     const want = PANELS[location.hash] || 'home';
@@ -25,20 +25,41 @@
     });
   }
 
-  // Host: reserve a code for the game, then open it.
-  for (const b of document.querySelectorAll('[data-start]')) {
-    b.addEventListener('click', async () => {
-      b.disabled = true;
-      try {
-        const res = await fetch('/api/room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: b.dataset.start }) });
-        const { code, game } = await res.json();
-        const p = new URLSearchParams({ room: code });
-        if (b.dataset.mode) p.set('mode', b.dataset.mode);
-        location.href = `/${game}/?${p}`;
-      } catch {
-        b.disabled = false;
-        alert('Could not reach the server. Try again.');
+  // Host: reserve a code for the game, then open it (with its options: mode, bag).
+  const start = (b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try {
+      const res = await fetch('/api/room', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: b.dataset.start }) });
+      const { code, game } = await res.json();
+      const p = new URLSearchParams({ room: code });
+      if (b.dataset.mode) p.set('mode', b.dataset.mode);
+      if (b.dataset.bag) p.set('bag', b.dataset.bag);
+      location.href = `/${game}/?${p}`;
+    } catch {
+      b.disabled = false;
+      alert('Could not reach the server. Try again.');
+    }
+  });
+  for (const b of document.querySelectorAll('[data-start]')) start(b);
+
+  // Rummy Club: co-op or solo, then the starting bag (the list is the game's own catalogue).
+  for (const b of document.querySelectorAll('[data-rcmode]')) {
+    b.addEventListener('click', () => {
+      const list = $('rcbags');
+      list.innerHTML = '';
+      const bags = (self.RCCatalogue && RCCatalogue.BAGS) || [{ id: 'classic', icon: '🎒', name: 'Classic', desc: '' }];
+      for (const bag of bags) {
+        const x = document.createElement('button');
+        x.type = 'button'; x.className = 'bag-option';
+        Object.assign(x.dataset, { start: 'rummy', mode: b.dataset.rcmode, bag: bag.id });
+        x.innerHTML = '<span class="bag-icon"></span><span class="bag-text"><b></b><small></small></span>';
+        x.querySelector('.bag-icon').textContent = bag.icon;
+        x.querySelector('b').textContent = bag.name;
+        x.querySelector('small').textContent = bag.desc;
+        start(x);
+        list.append(x);
       }
+      location.hash = 'rcbag';
     });
   }
 

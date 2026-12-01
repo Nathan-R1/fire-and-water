@@ -829,3 +829,21 @@ test('solo: every turn you play draws a free chip (the first one in a run says s
   g.endTurn(co, 'p1', [s3.map((k) => k.id)]);
   assert.equal(co.combat.hands.p1.length, 1, 'not in co-op');
 });
+
+test('starting bags: picked when hosting, kept for a new run', () => {
+  const make = (bag, mode = 'solo') => { const r = g.createRoom('BAGS', { mode, seed: 3, bag }); return r; };
+  const chipsOf = (r) => r.bag.map((id) => r.chips[id]);
+  assert.equal(make('classic').bag.length, 54);
+  assert.equal(make('big').bag.length, 106);
+  const wild = chipsOf(make('wild'));
+  assert.equal(wild.length, 58); assert.equal(wild.filter((c) => c.wild).length, 6);
+  const two = chipsOf(make('twotone'));
+  assert.equal(two.length, 54); assert.ok(two.every((c) => c.wild || ['r', 'b'].includes(c.c)), 'red and blue only');
+  const court = chipsOf(make('court'));
+  assert.equal(court.length, 58); assert.ok(court.every((c) => c.wild || c.n >= 7), '7–13 only');
+  const gilded = chipsOf(make('gilded'));
+  assert.equal(gilded.filter((c) => !c.wild && c.enh).length, 8, '8 enhanced chips');
+  assert.equal(make('nonsense').bagType, 'classic', 'unknown: classic');
+  assert.equal(chipsOf(make('wild', 'coop')).filter((c) => c.wild && c.enh === 'starting').length, 2, 'still a Starting wild each');
+  assert.equal(g.snapshot(make('court'), 'p1').bagType, 'court');
+});

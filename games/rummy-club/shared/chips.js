@@ -215,10 +215,20 @@
 
   // The starting bag: 1–13 in each colour, once, and 2 wilds (54 chips): small enough that
   // a chip you change turns up often.
-  function startingBag(nextId) {
+  // type: the starting bag picked when hosting (see the catalogue's BAGS); Gilded's
+  // enhancements are added by the room (it has the random numbers).
+  function startingBag(nextId, type = 'classic') {
+    const shape = {
+      classic: { copies: 1, colours: COLORS, from: 1, wilds: 2 },
+      gilded: { copies: 1, colours: COLORS, from: 1, wilds: 2 },
+      big: { copies: 2, colours: COLORS, from: 1, wilds: 2 },
+      wild: { copies: 1, colours: COLORS, from: 1, wilds: 6 },
+      twotone: { copies: 2, colours: ['r', 'b'], from: 1, wilds: 2 },
+      court: { copies: 2, colours: COLORS, from: 7, wilds: 2 },
+    }[type] || { copies: 1, colours: COLORS, from: 1, wilds: 2 };
     const bag = [];
-    for (let k = 0; k < 1; k++) for (const c of COLORS) for (let n = 1; n <= 13; n++) bag.push({ id: nextId(), n, c, wild: false, enh: null });
-    for (let k = 0; k < 2; k++) bag.push({ id: nextId(), n: null, c: null, wild: true, enh: null });
+    for (let k = 0; k < shape.copies; k++) for (const c of shape.colours) for (let n = shape.from; n <= 13; n++) bag.push({ id: nextId(), n, c, wild: false, enh: null });
+    for (let k = 0; k < shape.wilds; k++) bag.push({ id: nextId(), n: null, c: null, wild: true, enh: null });
     return bag;
   }
 

@@ -49,11 +49,18 @@
     <div class="menu-card" data-panel="rc" hidden>
       <h1>🀄 Rummy Club</h1>
       <p class="menu-sub">Lay sets and runs on a shared board to beat each target before your draws run out.</p>
-      <button type="button" class="menu-primary" data-start="rummy" data-mode="coop">Co-op (2 players)</button>
-      <button type="button" class="menu-rc" data-start="rummy" data-mode="solo">Solo</button>
+      <button type="button" class="menu-primary" data-rcmode="coop">Co-op (2 players)</button>
+      <button type="button" class="menu-rc" data-rcmode="solo">Solo</button>
+      <button type="button" class="menu-back" data-back>← Back</button>
+    </div>
+    <div class="menu-card" data-panel="rcbag" hidden>
+      <h1>🎒 Starting bag</h1>
+      <p class="menu-sub">The chips your run starts with. The shop changes them as you go.</p>
+      <div id="rcbags" class="bag-list"></div>
       <button type="button" class="menu-back" data-back>← Back</button>
     </div>
   </main>
+  <script src="/rummy/shared/catalogue.js"></script>
   <script src="splash.js"></script>
 </body>
 </html>

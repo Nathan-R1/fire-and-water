@@ -112,7 +112,8 @@
     token = (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : `t${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
     try { sessionStorage.setItem('rc-token', token); } catch {}
   }
-  socket.on('connect', () => socket.emit('join', { code, mode: startMode, v: PROTOCOL, token }));
+  const startBag = params.get('bag') || 'classic';
+  socket.on('connect', () => socket.emit('join', { code, mode: startMode, bag: startBag, v: PROTOCOL, token }));
   socket.on('reload', () => { $('over').hidden = false; $('overtitle').textContent = 'New version'; $('overtext').textContent = 'Reload to keep playing.'; $('newrun').textContent = 'Reload'; $('newrun').onclick = () => location.reload(); });
   socket.on('error-msg', (m) => flash(esc(m), 4000));
   socket.on('joined', (m) => {
@@ -664,7 +665,7 @@
     $('bagtitle').classList.toggle('toggle', inCombat);
     $('bagtitle').innerHTML = '';
     const t = document.createElement('b');
-    t.textContent = inCombat ? (bagFull ? `👜 Full bag · ${S.bag.length} chips` : `👜 ${list.length} left in the bag`) : `👜 Your bag · ${S.bag.length} chips`;
+    t.textContent = inCombat ? (bagFull ? `👜 Full bag · ${S.bag.length} chips` : `👜 ${list.length} left in the bag`) : `👜 Your bag · ${S.bag.length} chips${S.bagType && RCCatalogue.BAG_BY_ID[S.bagType] ? ` · started as ${RCCatalogue.BAG_BY_ID[S.bagType].icon} ${RCCatalogue.BAG_BY_ID[S.bagType].name}` : ''}`;
     $('bagtitle').append(t);
     const k = document.createElement('small');
     k.textContent = `${inCombat ? (bagFull ? 'every chip, in play or not · tap for what\'s left · ' : 'tap for the full bag · ') : ''}swipe to sort by ${sortBy === 'colour' ? 'number →' : '← colour'}`;

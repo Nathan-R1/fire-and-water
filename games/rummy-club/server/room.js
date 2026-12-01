@@ -20,7 +20,7 @@ const minBag = (room) => HAND * room.roles.length + Cat.DRAWS[0];
 // score; drawing resets it to ×1. Steady play pays; hoarding with draws costs.
 const MOMENTUM = 0.1;
 
-function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 0 } = {}) {
+function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 0, bag = 'classic' } = {}) {
   const roles = mode === 'solo' ? ['p1'] : ROLES.slice();
   const room = {
     code, mode, roles, seed, rand: rng(seed), nextId: 1, events: [],
@@ -34,7 +34,13 @@ function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 
     scored: {}, // meld type -> what melds of that type scored on the winning boards, this run
     powerAt: {}, // power string id -> its types' counts when you got it (it grows from there)
   };
-  for (const ch of Chips.startingBag(() => room.nextId++)) { room.chips[ch.id] = ch; room.bag.push(ch.id); }
+  room.bagType = Cat.BAG_BY_ID[bag] ? bag : 'classic';
+  for (const ch of Chips.startingBag(() => room.nextId++, room.bagType)) { room.chips[ch.id] = ch; room.bag.push(ch.id); }
+  // Gilded: 8 random number chips start enhanced (not Starting: that's the wilds' job)
+  if (room.bagType === 'gilded') {
+    const enh = Cat.ENHANCEMENTS.map((e) => e.id).filter((e) => e !== 'starting');
+    shuffle(room, room.bag.filter((id) => !room.chips[id].wild)).slice(0, 8).forEach((id) => { room.chips[id].enh = enh[Math.floor(room.rand() * enh.length)]; });
+  }
   // a steadier opening: a Starting wild in each player's opening hand (solo 1, co-op both)
   room.bag.filter((id) => room.chips[id].wild).slice(0, roles.length).forEach((id) => { room.chips[id].enh = 'starting'; });
   room.bosses = Array.from({ length: Cat.TARGETS.length }, () => Cat.BOSSES[Math.floor(room.rand() * Cat.BOSSES.length)].id);
@@ -600,7 +606,7 @@ function snapshot(room, role) {
   const out = {
     v: PROTOCOL, mode: room.mode, roles: room.roles, me: role, present: present(room), bots: room.roles.filter((r) => room.players[r].bot),
     phase: room.phase, result: room.result, ante: room.ante, blind: room.blind, antes: Cat.TARGETS.length, endless: !!room.endless,
-    bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length, minBag: minBag(room),
+    bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length, bagType: room.bagType, minBag: minBag(room),
     levels: { ...room.levels }, counts: { ...room.counts }, scored: { ...room.scored }, powerAt: { ...room.powerAt },
     last: room.phase !== 'combat' ? room.lastCombat || null : null,
     bag: room.bag.map(chip), // the full bag (every chip the team owns, in play or not)

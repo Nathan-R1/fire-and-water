@@ -107,6 +107,15 @@
   const LEVELUP = { id: 'levelup', cost: 3, icon: '⬆', name: 'Level Up', desc: 'Pick a meld type: +1 mult and +20 points for it, for the rest of the run. You can level the same type again and again.' };
   const LEVELUP_CHANCE = 0.25;
   const PACK = { cost: 4, name: 'Chip Pack', icon: '🎁', desc: 'Pick 1 of 3 special chips to add to the bag.' };
+  // Starting bags, picked when hosting. Contents are built in chips.js (startingBag).
+  const BAGS = [
+    { id: 'classic', icon: '🎒', name: 'Classic', desc: '1–13 in each of 4 colours, and 2 wilds (54 chips).' },
+    { id: 'big', icon: '🧳', name: 'Big Bag', desc: 'Two of everything, and 2 wilds (106 chips): flushes possible, each chip rarer.' },
+    { id: 'wild', icon: '🃏', name: 'Wild Bag', desc: 'Classic and 4 more wilds (58 chips): easy melds, but a wild is only 1 point.' },
+    { id: 'twotone', icon: '🎨', name: 'Two-Tone', desc: 'Red and blue only, two of each, and 2 wilds (54 chips): no sets, runs and flushes only.' },
+    { id: 'court', icon: '👑', name: 'Court', desc: '7–13 only, two of each colour, and 2 wilds (58 chips): big points, fewer runs.' },
+    { id: 'gilded', icon: '✨', name: 'Gilded', desc: 'Classic, with 8 random chips already enhanced.' },
+  ];
   const POWERBAG = { cost: 6, chance: 0.2, name: 'Power Bag', icon: '🧿', desc: 'Pick 1 of 3 power strings (rolled like the shop\'s: common, uncommon, rare). Needs a free slot.' };
   const REROLL = { cost: 2 };
 
@@ -132,7 +141,7 @@
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
-    PRICES_ON, price, levellerCap, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD,
+    PRICES_ON, price, levellerCap, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BAGS, BAG_BY_ID: byId(BAGS), REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,
   };
