@@ -35,6 +35,9 @@ every edit is a choice.
 
 ## 2. Chips, melds and the board
 
+**Words**: a **chip** is a tile; its **points** are its value (its number; a wild is 1). A meld
+scores **points × mult**; the board's total is the **score**.
+
 - **A chip** has a number (1–13) and a colour (red, blue, yellow, black), or is a **wild**
   (any number and colour, decided by where it's played). Chips can carry an
   **enhancement** from the shop (§5).
@@ -71,11 +74,11 @@ A meld's value is the **sum of its chips**, multiplied:
 
 | Meld | Value | Examples |
 |---|---|---|
-| Set of 3 | sum of its chips × 4 | three 7s → 21 × 4 = 84 |
-| Set of 4 | sum of its chips × 6 | four 7s → 28 × 6 = 168 · four 13s → 52 × 6 = 312 |
-| Flush (3–4 of a number, **one colour**) | sum of its chips × 8 | three blue 8s → 24 × 8 = 192 |
-| Big flush (5–6 of a number, one colour) | sum of its chips × 20 | five blue 8s → 40 × 20 = 800 |
-| Run | sum of its chips × its length | 10-11-12 → 33 × 3 = 99 · 9-10-11-12 → 42 × 4 = 168 · 2-3-4-5 → 14 × 4 = 56 |
+| Set of 3 | its points × 4 | three 7s → 21 × 4 = 84 |
+| Set of 4 | its points × 6 | four 7s → 28 × 6 = 168 · four 13s → 52 × 6 = 312 |
+| Flush (3–4 of a number, **one colour**) | its points × 8 | three blue 8s → 24 × 8 = 192 |
+| Big flush (5–6 of a number, one colour) | its points × 20 | five blue 8s → 40 × 20 = 800 |
+| Run | its points × its length | 10-11-12 → 33 × 3 = 99 · 9-10-11-12 → 42 × 4 = 168 · 2-3-4-5 → 14 × 4 = 56 |
 
 - A **wild is worth 1**, whatever it stands in for: 7-wild-7 as a set is 15 × 4 = 60.
 - Because it's the **board's** value that counts, not points per play, edits matter:
@@ -154,7 +157,7 @@ to set later.
 - **Layout**, top to bottom, each offer a square box with its icon (tap to buy, hold for
   what it does):
   1. 2 random **power strings**; each slot has a 1 in 4 chance to be a **Level Up** instead
-     (pick a meld type: +1 mult and +20 chips for it for the rest of the run; stacks, no rack slot);
+     (pick a meld type: +1 mult and +20 points for it for the rest of the run; stacks, no rack slot);
   2. 2 **packs**, each a **Power Bag** 1 in 5 (pick 1 of 3 power strings rolled like the shop's;
      needs a free slot) or otherwise a **chip pack**: open one and pick 1 of 3 chips for the bag (hold a chip to see what
      it does). Each is an action chip (1 in 4), a wild (1 in 10) or an enhanced number chip;
@@ -173,11 +176,11 @@ to set later.
 | Duplicate | 0 (later ~5) | Add a copy of a chip |
 | Enhance | 0 (later ~4) | Give a chip an enhancement (choose 1 of 2 offered) |
 
-- **Enhancements** (a meld is worth (chips + 20 per Bonus) × (its mult + 5 per Mult) × 2 per Glass, then power strings):
+- **Enhancements** (a meld is worth (points + 20 per Bonus) × (its mult + 5 per Mult) × 2 per Glass, then power strings):
 
 | Enhancement | Effect |
 |---|---|
-| Bonus | +20 chips in the meld it's in |
+| Bonus | +20 points in the meld it's in |
 | Mult | +5 mult for the meld it's in |
 | Gold | +2 coins when the combat is won with it on the board |
 | Glass | Counts as any colour, and ×2 mult for its meld; 1 in 4 chance it shatters (leaves the bag) after the combat |
@@ -230,14 +233,14 @@ back. Rarities: common, uncommon, rare.
 | Three of a Kind / Four of a Kind | common | Sets of 3 / 4: +5 mult |
 | Flush Fund / Flood | common | Flushes (3–4) / big flushes (5–6): +5 mult |
 | Hopscotch, Staircase, Marathon, Triplets, Quads, Tidepool, Tsunami | rare | ×1 board mult, +0.1 for every meld of its type (Tidepool +0.2, Tsunami +0.5: flushes are rarer) (run of 3, 4, 5+; set of 3, 4; flush; big flush) played from when you get it |
-| Tenner | common | +10 chips to every meld |
-| Fast Lane / Matching Set | common | +20 chips to every run / set |
-| Runner / Collector | uncommon | +1 chip to every run / set, growing +5 for every run / set played from when you get it |
+| Tenner | common | +10 points to every meld |
+| Fast Lane / Matching Set | common | +20 points to every run / set |
+| Runner / Collector | uncommon | +1 point to every run / set, growing +5 for every run / set played from when you get it |
 
 | Pogo / Escalator / Express | uncommon | ×1 board mult, +0.2 per run of 3 / 4 / 5+ played this combat (back to ×1 each combat) |
-| Triad / Quartet / Ripple / Deluge | uncommon | Sets of 3 / sets of 4 / flushes / big flushes: +20 chips, +10 per one played this combat (back to +20 each combat) |
+| Triad / Quartet / Ripple / Deluge | uncommon | Sets of 3 / sets of 4 / flushes / big flushes: +20 points, +10 per one played this combat (back to +20 each combat) |
 | Spotlight | rare | Every enhanced chip counts as Starting |
-| Polisher | uncommon | Each chip you play: 1 in 5 chance to gain +10 chips for good |
+| Polisher | uncommon | Each chip you play: 1 in 5 chance to gain +10 points for good |
 | Tempered | common | Glass never shatters |
 | Big Grip | uncommon | Max hand +2 (17) |
 | Encore | uncommon | The free fresh hand comes at 2 chips or fewer, not just 0 |
@@ -247,7 +250,7 @@ back. Rarities: common, uncommon, rare.
 **Meld types** (the score breakdown's rows, what Level Up and these power strings name): runs
 of 3, runs of 4, runs of 5+, sets of 3, sets of 4, flushes (3–4), big flushes (5–6). A meld
 **counts as played** at an End turn that put a chip into it (so lengthening a run of 3 to 4
-plays a run of 4). A meld's value: (its chips + the type's extra chips + 20 per Bonus) ×
+plays a run of 4). A meld's value: (its points + the type's extra points + 20 per Bonus) ×
 (the type's mult + 5 per Mult) × 2 per Glass; then the board × Multiplier × the growing
 power strings × Momentum.
 

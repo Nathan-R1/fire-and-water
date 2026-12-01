@@ -53,17 +53,17 @@
   function chipInfo(ch) {
     const act = ch.action && ACTION_BY_ID[ch.action];
     const enh = ch.enh && ENH_BY_ID[ch.enh];
-    const extra = (enh ? ` ${enh.icon} ${enh.name}: ${enh.desc}` : '') + (ch.plus ? ` Polished: +${ch.plus} chips.` : '');
+    const extra = (enh ? ` ${enh.icon} ${enh.name}: ${enh.desc}` : '') + (ch.plus ? ` Polished: +${ch.plus} points.` : '');
     if (act) return showInfo(act.icon, act.name, 'action chip', `${act.desc} Play it on its own (tap it, then Use); used up for that combat.${extra}`, 'action');
-    if (ch.wild) return showInfo('★', 'Wild', 'wild chip', `Stands in for any chip in a meld. Worth ${1 + (ch.plus || 0)}.${extra}`, 'wild');
-    showInfo(String(ch.n), `${RCChips.COLOR_NAME[ch.c]} ${ch.n}`, enh ? `${enh.name} chip` : 'chip', `Worth ${ch.n + (ch.plus || 0)}.${extra}`, enh ? 'uncommon' : '');
+    if (ch.wild) return showInfo('★', 'Wild', 'wild chip', `Stands in for any chip in a meld. Worth ${1 + (ch.plus || 0)} points.${extra}`, 'wild');
+    showInfo(String(ch.n), `${RCChips.COLOR_NAME[ch.c]} ${ch.n}`, enh ? `${enh.name} chip` : 'chip', `Worth ${ch.n + (ch.plus || 0)} points.${extra}`, enh ? 'uncommon' : '');
   }
   // A growing power string's value now: "×2.5" or "+16 chips" (null for the others).
   function growthText(id) {
     if (!S) return null;
     const v = RCChips.powerValue(id, { counts: S.counts, at: S.powerAt, combatCounts: S.combat ? S.combat.counts : {} });
     if (!v || !v.grows) return null;
-    return v.x !== undefined ? `×${v.x}` : `+${v.chips} chips`;
+    return v.x !== undefined ? `×${v.x}` : `+${v.chips} points`;
   }
   // A power string's card (in the shop you can sell it from here).
   function powerInfo(id, buy) {
@@ -148,12 +148,12 @@
   let lastScored = '';
   socket.on('event', (e) => {
     if (e.role && e.role !== me && ['bought', 'levelup', 'sold', 'added', 'service'].includes(e.type)) partnerBought(e);
-    if (e.type === 'levelup' && e.role === me) flash(`⬆ ${RCChips.TYPE_NAME[e.meld]} · Lv ${e.level}<br>+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} chips`, 1600);
+    if (e.type === 'levelup' && e.role === me) flash(`⬆ ${RCChips.TYPE_NAME[e.meld]} · Lv ${e.level}<br>+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} points`, 1600);
     else if (e.type === 'ai') flash(e.why === 'joined' ? 'A player took the AI\'s seat' : `🤖 AI partner ${e.on ? 'on' : 'off'}`, 1400);
     else if (e.type === 'scored') {
       if (e.gained) bumpScore();
       lastScored = `${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b>`;
-      flash(`${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b><br>Momentum ×${e.momentum.toFixed(1)}${(e.grew || []).map((x) => `<br>${POWER_BY_ID[x.id].icon} ${POWER_BY_ID[x.id].name} grew: ${x.x ? `×${x.x}` : `+${x.chips} chips`}`).join('')}${e.polished ? `<br>🧽 ${e.polished} chip${e.polished > 1 ? 's' : ''} polished: +10 for good` : ''}`, (e.grew && e.grew.length) || e.polished ? 2200 : 1500);
+      flash(`${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b><br>Momentum ×${e.momentum.toFixed(1)}${(e.grew || []).map((x) => `<br>${POWER_BY_ID[x.id].icon} ${POWER_BY_ID[x.id].name} grew: ${x.x ? `×${x.x}` : `+${x.chips} points`}`).join('')}${e.polished ? `<br>🧽 ${e.polished} chip${e.polished > 1 ? 's' : ''} polished: +10 for good` : ''}`, (e.grew && e.grew.length) || e.polished ? 2200 : 1500);
     } else if (e.type === 'rejected' && e.role === me) showMsg(e.reason);
     else if (e.type === 'drew') { if (e.lostMomentum) flash(`${who(e.role)} drew: momentum ${e.momentum > 1 ? 'halved' : 'back'} to ×${(e.momentum || 1).toFixed(1)}`, 1300); else if (e.role !== me) flash(`${who(e.role)} drew a chip`, 900); }
     else if (e.type === 'won') flash(`<b>Target beaten!</b> ${e.score} / ${e.target}<br>🪙 +${e.income.base + e.income.draws + e.income.interest + e.income.gold}${e.shattered ? `<br>${e.shattered} glass chip${e.shattered > 1 ? 's' : ''} shattered` : ''}`, 2800);
@@ -452,7 +452,7 @@
       const p = POWER_BY_ID[id];
       const d = document.createElement('div'); d.className = 'pchip'; d.textContent = p.icon; d.title = `${p.name}: ${p.desc}`;
       const gt = growthText(id);
-      if (gt) { const b = document.createElement('span'); b.className = 'grow'; b.textContent = gt.replace(' chips', ''); d.append(b); }
+      if (gt) { const b = document.createElement('span'); b.className = 'grow'; b.textContent = gt.replace(' points', ''); d.append(b); }
       d.addEventListener('click', () => powerInfo(id));
       rack.append(d);
     }
@@ -589,7 +589,7 @@
     }
     const t = $('bdtable'); t.innerHTML = '';
     const tr = (cells, cls) => { const x = document.createElement('tr'); if (cls) x.className = cls; for (const [v, k] of cells) { const td = document.createElement(cls === 'head' ? 'th' : 'td'); td.textContent = v; if (k) td.className = k; x.append(td); } t.append(x); };
-    tr([['Meld'], ['Melds'], ['Chips'], ['Mult'], ['Points']], 'head');
+    tr([['Meld'], ['Melds'], ['Points'], ['Mult'], ['Score']], 'head');
     // Points are what the melds are really worth; * marks a row where that isn't just
     // chips × mult (an enhanced chip, a power string or the boss changed it)
     let value = 0, anyChips = false, anyPowers = false;
@@ -687,7 +687,7 @@
     const chipText = (ch) => (ch.action ? `${ACTION_BY_ID[ch.action].icon} ${ACTION_BY_ID[ch.action].name}` : ch.wild ? '★ Wild' : `${RCChips.COLOR_NAME[ch.c]} ${ch.n}`) + (ch.enh ? ` ${ENH_BY_ID[ch.enh].icon} ${ENH_BY_ID[ch.enh].name}` : '');
     let html = null;
     if (e.type === 'bought') { const p = POWER_BY_ID[e.id]; html = `${name} bought<br><b>${p.icon} ${p.name}</b><br><small>${esc(p.desc)}</small>`; }
-    else if (e.type === 'levelup') html = `${name} levelled up<br><b>⬆ ${RCChips.TYPE_NAME[e.meld]} · Lv ${e.level}</b><br><small>+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} chips</small>`;
+    else if (e.type === 'levelup') html = `${name} levelled up<br><b>⬆ ${RCChips.TYPE_NAME[e.meld]} · Lv ${e.level}</b><br><small>+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} points</small>`;
     else if (e.type === 'sold') { const p = POWER_BY_ID[e.id]; html = `${name} sold<br><b>${p.icon} ${p.name}</b>`; }
     else if (e.type === 'added') html = `${name} added to the bag<br><b>${chipText(e.chip)}</b>`;
     else if (e.type === 'service') {
@@ -730,7 +730,7 @@
       if (!id) return offer(pr, '✓', 'Bought', '', { done: 'Sold', hold: () => {}, key: `power${i}` });
       if (id === RCCatalogue.LEVELUP.id) {
         const L = RCCatalogue.LEVELUP;
-        const pick = () => pickFrom(`${L.icon} Level up which meld type? (+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} chips)`,
+        const pick = () => pickFrom(`${L.icon} Level up which meld type? (+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} points)`,
           RCChips.TYPES.map((t) => ({ label: `${RCChips.TYPE_NAME[t]} · Lv ${S.levels[t] || 0} → ${(S.levels[t] || 0) + 1}`, value: t })),
           (type) => socket.emit('buy', { i, type }));
         return offer(pr, L.icon, L.name, cost(L.cost), { key: `power${i}`, tier: 'uncommon', tap: pick, hold: () => showInfo(L.icon, L.name, 'meld level', L.desc, 'uncommon', { label: `Pick a meld type · ${cost(L.cost)}`, fn: pick }) });

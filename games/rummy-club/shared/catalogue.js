@@ -48,28 +48,28 @@
     { id: 'pogo', rarity: 'uncommon', cost: 5, icon: '🪀', name: 'Pogo', desc: '×1 board mult, +0.2 for every run of 3 you play this combat (back to ×1 each combat).' },
     { id: 'escalator', rarity: 'uncommon', cost: 5, icon: '🛗', name: 'Escalator', desc: '×1 board mult, +0.2 for every run of 4 you play this combat (back to ×1 each combat).' },
     { id: 'express', rarity: 'uncommon', cost: 5, icon: '🚄', name: 'Express', desc: '×1 board mult, +0.2 for every run of 5 or more you play this combat (back to ×1 each combat).' },
-    { id: 'triad', rarity: 'uncommon', cost: 5, icon: '🔺', name: 'Triad', desc: 'Sets of 3: +20 chips, +10 more for every set of 3 you play this combat (back to +20 each combat).' },
-    { id: 'quartet', rarity: 'uncommon', cost: 5, icon: '🎻', name: 'Quartet', desc: 'Sets of 4: +20 chips, +10 more for every set of 4 you play this combat (back to +20 each combat).' },
-    { id: 'ripple', rarity: 'uncommon', cost: 5, icon: '🫧', name: 'Ripple', desc: 'Flushes (3–4): +20 chips, +10 more for every flush you play this combat (back to +20 each combat).' },
-    { id: 'deluge', rarity: 'uncommon', cost: 5, icon: '⛈', name: 'Deluge', desc: 'Big flushes (5–6): +20 chips, +10 more for every big flush you play this combat (back to +20 each combat).' },
+    { id: 'triad', rarity: 'uncommon', cost: 5, icon: '🔺', name: 'Triad', desc: 'Sets of 3: +20 points, +10 more for every set of 3 you play this combat (back to +20 each combat).' },
+    { id: 'quartet', rarity: 'uncommon', cost: 5, icon: '🎻', name: 'Quartet', desc: 'Sets of 4: +20 points, +10 more for every set of 4 you play this combat (back to +20 each combat).' },
+    { id: 'ripple', rarity: 'uncommon', cost: 5, icon: '🫧', name: 'Ripple', desc: 'Flushes (3–4): +20 points, +10 more for every flush you play this combat (back to +20 each combat).' },
+    { id: 'deluge', rarity: 'uncommon', cost: 5, icon: '⛈', name: 'Deluge', desc: 'Big flushes (5–6): +20 points, +10 more for every big flush you play this combat (back to +20 each combat).' },
     // getting more out of the bag and the hand
     { id: 'spotlight', rarity: 'rare', cost: 8, icon: '🔦', name: 'Spotlight', desc: 'Every enhanced chip counts as Starting: dealt into the opening hands.' },
-    { id: 'polisher', rarity: 'uncommon', cost: 6, icon: '🧽', name: 'Polisher', desc: 'Each chip you play has a 1 in 5 chance to gain +10 chips for good.' },
+    { id: 'polisher', rarity: 'uncommon', cost: 6, icon: '🧽', name: 'Polisher', desc: 'Each chip you play has a 1 in 5 chance to gain +10 points for good.' },
     { id: 'tempered', rarity: 'common', cost: 4, icon: '🧱', name: 'Tempered', desc: 'Glass never shatters.' },
     { id: 'biggrip', rarity: 'uncommon', cost: 5, icon: '🧤', name: 'Big Grip', desc: 'Your max hand is 2 bigger (17).' },
     { id: 'encore', rarity: 'uncommon', cost: 6, icon: '🎤', name: 'Encore', desc: 'The free fresh hand comes when you\'re down to 2 chips or fewer, not just 0.' },
     { id: 'crowd', rarity: 'uncommon', cost: 6, icon: '👥', name: 'Crowd', desc: '×1 board mult, +0.1 for every meld on the board.' },
     { id: 'steadyhands', rarity: 'uncommon', cost: 5, icon: '🧘', name: 'Steady Hands', desc: 'A draw halves your Momentum\'s gain instead of resetting it.' },
     // chips
-    { id: 'tenner', rarity: 'common', cost: 4, icon: '🔟', name: 'Tenner', desc: '+10 chips to every meld.' },
-    { id: 'runchips', rarity: 'common', cost: 4, icon: '➡', name: 'Fast Lane', desc: '+20 chips to every run.' },
-    { id: 'setchips', rarity: 'common', cost: 4, icon: '🔢', name: 'Matching Set', desc: '+20 chips to every set.' },
-    { id: 'runner', rarity: 'uncommon', cost: 6, icon: '👟', name: 'Runner', desc: '+1 chip to every run, growing by +5 for every run you play from now on.' },
-    { id: 'collector', rarity: 'uncommon', cost: 6, icon: '🧲', name: 'Collector', desc: '+1 chip to every set, growing by +5 for every set you play from now on.' },
+    { id: 'tenner', rarity: 'common', cost: 4, icon: '🔟', name: 'Tenner', desc: '+10 points to every meld.' },
+    { id: 'runchips', rarity: 'common', cost: 4, icon: '➡', name: 'Fast Lane', desc: '+20 points to every run.' },
+    { id: 'setchips', rarity: 'common', cost: 4, icon: '🔢', name: 'Matching Set', desc: '+20 points to every set.' },
+    { id: 'runner', rarity: 'uncommon', cost: 6, icon: '👟', name: 'Runner', desc: '+1 point to every run, growing by +5 for every run you play from now on.' },
+    { id: 'collector', rarity: 'uncommon', cost: 6, icon: '🧲', name: 'Collector', desc: '+1 point to every set, growing by +5 for every set you play from now on.' },
   ];
 
   const ENHANCEMENTS = [
-    { id: 'bonus', icon: '+', name: 'Bonus', desc: '+20 chips in the meld it\'s in.' },
+    { id: 'bonus', icon: '+', name: 'Bonus', desc: '+20 points in the meld it\'s in.' },
     { id: 'mult', icon: '×', name: 'Mult', desc: '+5 mult for the meld it\'s in.' },
     { id: 'gold', icon: '$', name: 'Gold', desc: '+2 coins if it\'s on the board when you win the combat.' },
     { id: 'glass', icon: '◇', name: 'Glass', desc: 'Counts as any colour, and ×2 mult for the meld it\'s in. 1 in 4 chance it shatters after a combat it was played in.' },
@@ -103,8 +103,8 @@
     { id: 'enhance', cost: 4, icon: '✨', name: 'Enhance', desc: 'Give a chip an enhancement (choose 1 of 2).' },
   ];
   // Level Up: a shop offer (1 in 4 power string slots), not a power string. Pick a meld
-  // type: it's worth +1 mult and +20 chips for the rest of the run. Stacks.
-  const LEVELUP = { id: 'levelup', cost: 3, icon: '⬆', name: 'Level Up', desc: 'Pick a meld type: +1 mult and +20 chips for it, for the rest of the run. You can level the same type again and again.' };
+  // type: it's worth +1 mult and +20 points for the rest of the run. Stacks.
+  const LEVELUP = { id: 'levelup', cost: 3, icon: '⬆', name: 'Level Up', desc: 'Pick a meld type: +1 mult and +20 points for it, for the rest of the run. You can level the same type again and again.' };
   const LEVELUP_CHANCE = 0.25;
   const PACK = { cost: 4, name: 'Chip Pack', icon: '🎁', desc: 'Pick 1 of 3 special chips to add to the bag.' };
   const POWERBAG = { cost: 6, chance: 0.2, name: 'Power Bag', icon: '🧿', desc: 'Pick 1 of 3 power strings (rolled like the shop\'s: common, uncommon, rare). Needs a free slot.' };
