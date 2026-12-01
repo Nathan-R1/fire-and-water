@@ -652,3 +652,64 @@ test('endless: after the final boss you can keep going, the targets growing ×10
   assert.equal(r.phase, 'shop', 'no end in endless');
   assert.equal(g.snapshot(r, 'p1').endless, true);
 });
+
+test('per-combat power strings: grow within a combat, back to the start the next', () => {
+  const R = (rack, combatCounts) => Chips.rulesFor(rack, null, { combatCounts });
+  assert.equal(R(['pogo'], { run3: 3 }).boardX, 1.6, 'Pogo: +0.2 per run of 3 this combat');
+  assert.equal(R(['pogo'], {}).boardX, 1, 'and ×1 with none');
+  const set3 = [ch(7, 'r'), ch(7, 'b'), ch(7, 'y')];
+  assert.equal(val(set3, R(['triad'], {})).value, (21 + 20) * 4, 'Triad: +20 chips to start');
+  assert.equal(val(set3, R(['triad'], { set3: 2 })).value, (21 + 40) * 4, '+10 per set of 3 this combat');
+  const r = room('solo', 45);
+  g.addPower(r, 'pogo');
+  const run = [ch(3, 'b'), ch(4, 'b'), ch(5, 'b')];
+  giveHand(r, 'p1', [...run, ch(9, 'k')]);
+  g.endTurn(r, 'p1', [run.map((k) => k.id)]);
+  assert.equal(r.combat.counts.run3, 1);
+  assert.equal(g.rules(r).boardX, 1.2);
+  g.winCombat(r); g.next(r, 'p1');
+  assert.equal(g.rules(r).boardX, 1, 'a new combat: back to ×1');
+});
+
+test('Crowd, Polisher, Tempered, Big Grip, Encore, Steady Hands, Spotlight', () => {
+  const two = [[ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], [ch(2, 'k'), ch(3, 'k'), ch(4, 'k')]];
+  assert.equal(Chips.scoreBoard(two, Chips.rulesFor(['crowd'])), Math.round((84 + 27) * 1.2), 'Crowd: ×1.2 for 2 melds');
+  assert.equal(Chips.chipValue({ n: 7, plus: 20 }), 27, 'a polished chip counts its +chips');
+  // Polisher: some played chips gain +10
+  const r = room('solo', 46); g.addPower(r, 'polisher');
+  let polished = 0;
+  for (let k = 0; k < 20; k++) {
+    const set = [ch(9, 'r'), ch(9, 'b'), ch(9, 'y')];
+    giveHand(r, 'p1', [...set, ch(1, 'k')]); r.combat.board = []; r.combat.score = 0; r.combat.target = 1e9;
+    g.endTurn(r, 'p1', [set.map((x) => x.id)]); r.combat.turn = 'p1';
+    polished += set.filter((x) => r.chips[x.id].plus === 10).length;
+  }
+  assert.ok(polished > 4 && polished < 24, `about 1 in 5 of 60: ${polished}`);
+  // Tempered
+  const t = room('solo', 47); g.addPower(t, 'tempered');
+  const glass = [ch(5, 'r', { enh: 'glass' }), ch(5, 'b', { enh: 'glass' }), ch(5, 'y', { enh: 'glass' })];
+  for (const k of glass) { t.chips[k.id] = k; t.bag.push(k.id); t.combat.played.add(k.id); }
+  g.winCombat(t);
+  assert.ok(glass.every((k) => t.bag.includes(k.id)), 'no glass shattered');
+  // Big Grip
+  const b = room('solo', 48); g.addPower(b, 'biggrip');
+  assert.equal(g.snapshot(b, 'p1').combat.maxHand, 17);
+  while (b.combat.hands.p1.length < 16) b.combat.hands.p1.push(b.combat.pile.shift());
+  g.draw(b, 'p1'); assert.equal(b.combat.putBack, null, '16 → 17: no put-back');
+  // Encore: down to 2 → a fresh hand
+  const e = room('solo', 49); g.addPower(e, 'encore');
+  const set = [ch(8, 'r'), ch(8, 'b'), ch(8, 'y')];
+  giveHand(e, 'p1', [...set, ch(1, 'k'), ch(13, 'b')]);
+  g.endTurn(e, 'p1', [set.map((x) => x.id)]);
+  assert.equal(e.combat.hands.p1.length, g.HAND, '2 left, refilled to 14');
+  // Steady Hands: a draw halves the gain
+  const s = room('solo', 50); g.addPower(s, 'steadyhands');
+  s.combat.momentum = 1.6; g.draw(s, 'p1');
+  assert.equal(s.combat.momentum, 1.3);
+  // Spotlight: enhanced chips dealt into the opening hand
+  const sp = room('solo', 51); g.addPower(sp, 'spotlight');
+  const marked = sp.bag.filter((id) => !sp.chips[id].wild).slice(0, 6);
+  for (const id of marked) sp.chips[id].enh = 'bonus';
+  g.startCombat(sp);
+  for (const id of marked) assert.ok(sp.combat.hands.p1.includes(id), 'dealt');
+});

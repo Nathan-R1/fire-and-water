@@ -233,6 +233,16 @@ back. Rarities: common, uncommon, rare.
 | Fast Lane / Matching Set | common | +20 chips to every run / set |
 | Runner / Collector | uncommon | +1 chip to every run / set, growing +5 for every run / set played from when you get it |
 
+| Pogo / Escalator / Express | uncommon | ×1 board mult, +0.2 per run of 3 / 4 / 5+ played this combat (back to ×1 each combat) |
+| Triad / Quartet / Ripple / Deluge | uncommon | Sets of 3 / sets of 4 / flushes / big flushes: +20 chips, +10 per one played this combat (back to +20 each combat) |
+| Spotlight | rare | Every enhanced chip counts as Starting |
+| Polisher | uncommon | Each chip you play: 1 in 5 chance to gain +10 chips for good |
+| Tempered | common | Glass never shatters |
+| Big Grip | uncommon | Max hand +2 (17) |
+| Encore | uncommon | The free fresh hand comes at 2 chips or fewer, not just 0 |
+| Crowd | uncommon | ×1 board mult, +0.1 per meld on the board |
+| Steady Hands | uncommon | A draw halves Momentum's gain instead of resetting it |
+
 **Meld types** (the score breakdown's rows, what Level Up and these power strings name): runs
 of 3, runs of 4, runs of 5+, sets of 3, sets of 4, flushes (3–4), big flushes (5–6). A meld
 **counts as played** at an End turn that put a chip into it (so lengthening a run of 3 to 4

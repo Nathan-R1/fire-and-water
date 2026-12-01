@@ -44,6 +44,22 @@
     { id: 'quads', rarity: 'rare', cost: 8, icon: '🎯', name: 'Quads', desc: '×1 board mult, +0.1 for every set of 4 you play from now on.' },
     { id: 'tidepool', rarity: 'rare', cost: 8, icon: '🐚', name: 'Tidepool', desc: '×1 board mult, +0.2 for every flush (3–4) you play from now on.' },
     { id: 'tsunami', rarity: 'rare', cost: 8, icon: '🌀', name: 'Tsunami', desc: '×1 board mult, +0.5 for every big flush (5–6) you play from now on.' },
+    // grow during a combat, back to the start for the next
+    { id: 'pogo', rarity: 'uncommon', cost: 5, icon: '🪀', name: 'Pogo', desc: '×1 board mult, +0.2 for every run of 3 you play this combat (back to ×1 each combat).' },
+    { id: 'escalator', rarity: 'uncommon', cost: 5, icon: '🛗', name: 'Escalator', desc: '×1 board mult, +0.2 for every run of 4 you play this combat (back to ×1 each combat).' },
+    { id: 'express', rarity: 'uncommon', cost: 5, icon: '🚄', name: 'Express', desc: '×1 board mult, +0.2 for every run of 5 or more you play this combat (back to ×1 each combat).' },
+    { id: 'triad', rarity: 'uncommon', cost: 5, icon: '🔺', name: 'Triad', desc: 'Sets of 3: +20 chips, +10 more for every set of 3 you play this combat (back to +20 each combat).' },
+    { id: 'quartet', rarity: 'uncommon', cost: 5, icon: '🎻', name: 'Quartet', desc: 'Sets of 4: +20 chips, +10 more for every set of 4 you play this combat (back to +20 each combat).' },
+    { id: 'ripple', rarity: 'uncommon', cost: 5, icon: '🫧', name: 'Ripple', desc: 'Flushes (3–4): +20 chips, +10 more for every flush you play this combat (back to +20 each combat).' },
+    { id: 'deluge', rarity: 'uncommon', cost: 5, icon: '⛈', name: 'Deluge', desc: 'Big flushes (5–6): +20 chips, +10 more for every big flush you play this combat (back to +20 each combat).' },
+    // getting more out of the bag and the hand
+    { id: 'spotlight', rarity: 'rare', cost: 8, icon: '🔦', name: 'Spotlight', desc: 'Every enhanced chip counts as Starting: dealt into the opening hands.' },
+    { id: 'polisher', rarity: 'uncommon', cost: 6, icon: '🧽', name: 'Polisher', desc: 'Each chip you play has a 1 in 5 chance to gain +10 chips for good.' },
+    { id: 'tempered', rarity: 'common', cost: 4, icon: '🧱', name: 'Tempered', desc: 'Glass never shatters.' },
+    { id: 'biggrip', rarity: 'uncommon', cost: 5, icon: '🧤', name: 'Big Grip', desc: 'Your max hand is 2 bigger (17).' },
+    { id: 'encore', rarity: 'uncommon', cost: 6, icon: '🎤', name: 'Encore', desc: 'The free fresh hand comes when you\'re down to 2 chips or fewer, not just 0.' },
+    { id: 'crowd', rarity: 'uncommon', cost: 6, icon: '👥', name: 'Crowd', desc: '×1 board mult, +0.1 for every meld on the board.' },
+    { id: 'steadyhands', rarity: 'uncommon', cost: 5, icon: '🧘', name: 'Steady Hands', desc: 'A draw halves your Momentum\'s gain instead of resetting it.' },
     // chips
     { id: 'tenner', rarity: 'common', cost: 4, icon: '🔟', name: 'Tenner', desc: '+10 chips to every meld.' },
     { id: 'runchips', rarity: 'common', cost: 4, icon: '➡', name: 'Fast Lane', desc: '+20 chips to every run.' },

@@ -4,7 +4,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, ACTION_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
-  const PROTOCOL = 8;
+  const PROTOCOL = 9;
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
@@ -53,17 +53,17 @@
   function chipInfo(ch) {
     const act = ch.action && ACTION_BY_ID[ch.action];
     const enh = ch.enh && ENH_BY_ID[ch.enh];
-    const extra = enh ? ` ${enh.icon} ${enh.name}: ${enh.desc}` : '';
+    const extra = (enh ? ` ${enh.icon} ${enh.name}: ${enh.desc}` : '') + (ch.plus ? ` Polished: +${ch.plus} chips.` : '');
     if (act) return showInfo(act.icon, act.name, 'action chip', `${act.desc} Play it on its own (tap it, then Use); used up for that combat.${extra}`, 'action');
-    if (ch.wild) return showInfo('★', 'Wild', 'wild chip', `Stands in for any chip in a meld. Worth 1.${extra}`, 'wild');
-    showInfo(String(ch.n), `${RCChips.COLOR_NAME[ch.c]} ${ch.n}`, enh ? `${enh.name} chip` : 'chip', `Worth ${ch.n}.${extra}`, enh ? 'uncommon' : '');
+    if (ch.wild) return showInfo('★', 'Wild', 'wild chip', `Stands in for any chip in a meld. Worth ${1 + (ch.plus || 0)}.${extra}`, 'wild');
+    showInfo(String(ch.n), `${RCChips.COLOR_NAME[ch.c]} ${ch.n}`, enh ? `${enh.name} chip` : 'chip', `Worth ${ch.n + (ch.plus || 0)}.${extra}`, enh ? 'uncommon' : '');
   }
   // A growing power string's value now: "×2.5" or "+16 chips" (null for the others).
   function growthText(id) {
-    const e = RCChips.EFFECTS[id];
-    if (!e || !(e.x || e.grow) || !S) return null;
-    const n = Math.max(0, RCChips.playedSince(id, { counts: S.counts, at: S.powerAt }));
-    return e.x ? `×${RCChips.growX(e, n)}` : `+${e.chips + e.grow * n} chips`;
+    if (!S) return null;
+    const v = RCChips.powerValue(id, { counts: S.counts, at: S.powerAt, combatCounts: S.combat ? S.combat.counts : {} });
+    if (!v || !v.grows) return null;
+    return v.x !== undefined ? `×${v.x}` : `+${v.chips} chips`;
   }
   // A power string's card (in the shop you can sell it from here).
   function powerInfo(id, buy) {
@@ -153,9 +153,9 @@
     else if (e.type === 'scored') {
       if (e.gained) bumpScore();
       lastScored = `${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b>`;
-      flash(`${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b><br>Momentum ×${e.momentum.toFixed(1)}${(e.grew || []).map((x) => `<br>${POWER_BY_ID[x.id].icon} ${POWER_BY_ID[x.id].name} grew: ${x.x ? `×${x.x}` : `+${x.chips} chips`}`).join('')}`, e.grew && e.grew.length ? 2200 : 1500);
+      flash(`${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b><br>Momentum ×${e.momentum.toFixed(1)}${(e.grew || []).map((x) => `<br>${POWER_BY_ID[x.id].icon} ${POWER_BY_ID[x.id].name} grew: ${x.x ? `×${x.x}` : `+${x.chips} chips`}`).join('')}${e.polished ? `<br>🧽 ${e.polished} chip${e.polished > 1 ? 's' : ''} polished: +10 for good` : ''}`, (e.grew && e.grew.length) || e.polished ? 2200 : 1500);
     } else if (e.type === 'rejected' && e.role === me) showMsg(e.reason);
-    else if (e.type === 'drew') { if (e.lostMomentum) flash(`${who(e.role)} drew: momentum back to ×1.0`, 1300); else if (e.role !== me) flash(`${who(e.role)} drew a chip`, 900); }
+    else if (e.type === 'drew') { if (e.lostMomentum) flash(`${who(e.role)} drew: momentum ${e.momentum > 1 ? 'halved' : 'back'} to ×${(e.momentum || 1).toFixed(1)}`, 1300); else if (e.role !== me) flash(`${who(e.role)} drew a chip`, 900); }
     else if (e.type === 'won') flash(`<b>Target beaten!</b> ${e.score} / ${e.target}<br>🪙 +${e.income.base + e.income.draws + e.income.interest + e.income.gold}${e.shattered ? `<br>${e.shattered} glass chip${e.shattered > 1 ? 's' : ''} shattered` : ''}`, 2800);
     else if (e.type === 'combat') flash(`<b>Ante ${e.ante + 1} · ${BLINDS[e.blind]}</b><br>Target ${e.target}${e.boss ? `<br>${BOSS_BY_ID[e.boss].icon} ${BOSS_BY_ID[e.boss].name}: ${bossText(BOSS_BY_ID[e.boss], e.ante)}` : ''}`, 2600);
     else if (e.type === 'refilled') flash(`${lastScored}<br>🎉 ${who(e.role)} played out the whole hand: ${e.count} fresh chips`, 2600);
@@ -242,7 +242,7 @@
     previewTimer = setTimeout(() => { if (myTurn() && work) socket.emit('preview', work.board); }, 150);
   }
 
-  const rules = () => RCChips.rulesFor(S.rack, S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt, levellerCap: RCCatalogue.levellerCap(RCCatalogue.target(S.ante, S.blind)) });
+  const rules = () => RCChips.rulesFor(S.rack, S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt, levellerCap: RCCatalogue.levellerCap(RCCatalogue.target(S.ante, S.blind)), combatCounts: S.combat ? S.combat.counts : {} });
   // move the selected chips into a meld (index), a new meld (-1), or back to your hand ('hand')
   function moveSelected(to) {
     if (!myTurn() || !selected.size) return;
@@ -416,6 +416,7 @@
     d.textContent = act ? act.icon : ch.wild ? '★' : ch.n;
     if (act) d.title = `${act.name}: ${act.desc}`;
     if (opts.as && ch.wild) { const a = document.createElement('span'); a.className = 'as'; a.textContent = opts.as; d.append(a); }
+    if (ch.plus) { const p = document.createElement('span'); p.className = 'plus'; p.textContent = `+${ch.plus}`; d.append(p); }
     if (ch.enh) { const e = document.createElement('span'); e.className = 'enh'; e.textContent = ENH_BY_ID[ch.enh].icon; e.title = `${ENH_BY_ID[ch.enh].name}: ${ENH_BY_ID[ch.enh].desc}`; d.append(e); }
     if (opts.sel) d.classList.add('sel');
     if (opts.isNew) d.classList.add('new');
@@ -603,6 +604,7 @@
     if (R.multiplier) { board = value * 1.25; tr([['✖ Multiplier'], [''], [''], ['×1.25', 'mult'], [Math.round(board)]]); }
     // the growing power strings: × the board
     for (const { id, x } of R.xs) { board *= x; tr([[`${POWER_BY_ID[id].icon} ${POWER_BY_ID[id].name}`], [''], [''], [`×${x}`, 'mult'], [Math.round(board)]]); }
+    if (R.crowd) { const n = [...rows.values()].reduce((a, r) => a + r.melds, 0), x = RCChips.crowdX(R, n); board *= x; tr([[`👥 Crowd (${n} melds)`], [''], [''], [`×${x}`, 'mult'], [Math.round(board)]]); }
     board = Math.round(board);
     tr([['Momentum'], [''], [''], [`×${c.momentum.toFixed(1)}`, 'mult'], [Math.round(board * c.momentum)]]);
     tr([['Score'], [''], [''], [''], [c.score]], 'total');

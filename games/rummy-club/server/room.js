@@ -8,10 +8,11 @@ const Cat = require('../shared/catalogue');
 const { rng } = require('./rng');
 const Bot = require('./bot');
 
-const PROTOCOL = 8;
+const PROTOCOL = 9;
 const ROLES = ['p1', 'p2'];
 const HAND = 14;
 const MAX_HAND = 15; // draw at (or over) this and you put a chip back in the bag after
+const maxHand = (room) => MAX_HAND + (has(room, 'biggrip') ? 2 : 0); // Big Grip: +2
 const PASSES = 2;
 // Remove can't thin the bag below the opening hands plus a full combat's draws
 const minBag = (room) => HAND * room.roles.length + Cat.DRAWS[0];
@@ -47,7 +48,7 @@ const shuffle = (room, list) => {
 };
 const has = (room, id) => room.rack.includes(id);
 const bossNow = (room) => (room.blind === 2 ? room.bosses[room.ante] : null);
-const rules = (room) => Chips.rulesFor(room.rack, bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, levellerCap: Cat.levellerCap(Cat.target(room.ante, room.blind)) });
+const rules = (room) => Chips.rulesFor(room.rack, bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, levellerCap: Cat.levellerCap(Cat.target(room.ante, room.blind)), combatCounts: room.combat ? room.combat.counts : {} });
 const bossActive = (room) => (has(room, 'dealerserror') ? null : bossNow(room));
 // a seat is taken by a player here, or by the AI partner
 const seated = (room, r) => !!(room.players[r].socketId || room.players[r].bot);
@@ -60,7 +61,9 @@ function startCombat(room) {
   const hands = Object.fromEntries(room.roles.map((r) => [r, []]));
   // Starting chips are dealt first, shared out between the hands (more than fit: a
   // random pick, as the pile is already shuffled); the rest of each hand from the pile.
-  const starters = pile.filter((id) => room.chips[id].enh === 'starting').slice(0, HAND * room.roles.length);
+  // (Spotlight: every enhanced chip counts as Starting)
+  const isStarter = (ch) => ch.enh === 'starting' || (has(room, 'spotlight') && !!ch.enh);
+  const starters = pile.filter((id) => isStarter(room.chips[id])).slice(0, HAND * room.roles.length);
   const offset = Math.floor(room.rand() * room.roles.length);
   starters.forEach((id, i) => hands[room.roles[(i + offset) % room.roles.length]].push(id));
   for (const id of starters) pile.splice(pile.indexOf(id), 1);
@@ -73,6 +76,7 @@ function startCombat(room) {
     secondWind: has(room, 'secondwind'), played: new Set(),
     used: [],    // action chips used up this combat (back in the bag next combat)
     scout: null, // { role, ids }: Scout's top 5, waiting for its player to take one
+    counts: {},  // meld type -> played this combat (the power strings that grow within a combat)
     putBack: null, // role: drew at the max hand size, must put a chip back before the turn passes
   };
   room.phase = 'combat';
@@ -126,14 +130,18 @@ function endTurn(room, role, after) {
   for (const m of c.board) {
     if (!m.some((id) => fresh.has(id))) continue;
     const a = Chips.analyse(m.map((id) => room.chips[id]), rules(room));
-    if (a.ok) { const t = Chips.meldType(a.kind, m.length); room.counts[t] = (room.counts[t] || 0) + 1; playedTypes.push(t); }
+    if (a.ok) {
+      const t = Chips.meldType(a.kind, m.length);
+      room.counts[t] = (room.counts[t] || 0) + 1;
+      c.counts[t] = (c.counts[t] || 0) + 1;
+      playedTypes.push(t);
+    }
   }
   // the growing power strings that just grew
-  const grown = room.rack.filter((id) => { const e = Chips.EFFECTS[id]; return e && (e.x || e.grow) && e.types.some((t) => playedTypes.includes(t)); });
-  const grew = grown.map((id) => {
-    const e = Chips.EFFECTS[id], n = Math.max(0, Chips.playedSince(id, { counts: room.counts, at: room.powerAt }));
-    return e.x ? { id, x: Chips.growX(e, n) } : { id, chips: e.chips + e.grow * n };
-  });
+  const prog = { counts: room.counts, at: room.powerAt, combatCounts: c.counts };
+  const grew = room.rack
+    .filter((id) => { const v = Chips.powerValue(id, prog); return v && v.grows && Chips.EFFECTS[id].types.some((t) => playedTypes.includes(t)); })
+    .map((id) => { const v = Chips.powerValue(id, prog); return v.x !== undefined ? { id, x: v.x } : { id, chips: v.chips }; });
   const before = c.score;
   c.momentum = Math.round((c.momentum + MOMENTUM) * 10) / 10;
   c.score = Math.round(Chips.scoreBoard(c.board.map((m) => m.map((id) => room.chips[id])), rules(room)) * c.momentum);
@@ -142,11 +150,14 @@ function endTurn(room, role, after) {
     const kind = a.kind === 'flush' ? (m.length >= 5 ? 'bigflush' : 'flush') : null;
     if (kind && !room.seen.includes(kind)) room.seen.push(kind);
   }
-  ev(room, 'scored', { role, score: c.score, gained: c.score - before, played: res.played.length, momentum: c.momentum, grew });
+  // Polisher: each chip just played may gain +10 chips for good (counted from the next score)
+  let polished = 0;
+  if (has(room, 'polisher')) for (const id of res.played) if (room.rand() < 0.2) { room.chips[id].plus = (room.chips[id].plus || 0) + 10; polished++; }
+  ev(room, 'scored', { role, score: c.score, gained: c.score - before, played: res.played.length, momentum: c.momentum, grew, polished });
   if (c.score >= c.target) return winCombat(room), true;
-  // played out your whole hand: a fresh one (free: no draw spent, Momentum kept)
-  if (!c.hands[role].length && c.pile.length) {
-    const got = c.pile.splice(0, HAND);
+  // played out your hand (down to 2 or fewer with Encore): a fresh 14 (free: no draw spent, Momentum kept)
+  if (c.hands[role].length <= (has(room, 'encore') ? 2 : 0) && c.pile.length) {
+    const got = c.pile.splice(0, HAND - c.hands[role].length);
     c.hands[role].push(...got);
     ev(room, 'refilled', { role, count: got.length });
   }
@@ -164,13 +175,14 @@ function draw(room, role) {
     // The Miser: a draw costs 2 (with just 1 left, it takes the last one)
     if (bossActive(room) === 'miser' && c.drawsLeft > 0) c.drawsLeft--;
   }
-  const full = c.hands[role].length >= MAX_HAND;
+  const full = c.hands[role].length >= maxHand(room);
   c.hands[role].push(c.pile.shift());
   const lost = c.momentum > 1;
-  c.momentum = 1;
-  // the score shown drops with the Momentum: the board as it stands, × 1.0
+  // a draw resets Momentum to ×1 (Steady Hands: halves what it had gained)
+  c.momentum = has(room, 'steadyhands') ? Math.round((1 + (c.momentum - 1) / 2) * 10) / 10 : 1;
+  // the score shown drops with the Momentum: the board as it stands
   if (lost) c.score = Math.round(Chips.scoreBoard(c.board.map((m) => m.map((id) => room.chips[id])), rules(room)) * c.momentum);
-  ev(room, 'drew', { role, lostMomentum: lost, putBack: full, score: c.score });
+  ev(room, 'drew', { role, lostMomentum: lost, momentum: c.momentum, putBack: full, score: c.score });
   if (full) c.putBack = role; // the turn passes once they've put one back
   else nextTurn(room);
   return true;
@@ -288,7 +300,7 @@ function winCombat(room) {
   };
   room.coins += income.base + income.draws + income.interest + income.gold;
   // glass chips played this combat may shatter
-  const shattered = [...c.played].filter((id) => room.chips[id].enh === 'glass' && room.rand() < 0.25);
+  const shattered = has(room, 'tempered') ? [] : [...c.played].filter((id) => room.chips[id].enh === 'glass' && room.rand() < 0.25); // Tempered: never
   if (shattered.length) room.bag = room.bag.filter((id) => !shattered.includes(id));
   ev(room, 'won', { score: c.score, target: c.target, income, shattered: shattered.length });
   // the winning board, for the clients to show for a moment before the shop
@@ -568,7 +580,7 @@ function snapshot(room, role) {
       // what's left in the bag (sorted, never in order): for Tutor, and to plan with
       left: c.pile.map(chip).sort((a, b) => (a.action ? 1 : 0) - (b.action ? 1 : 0) || (a.wild - b.wild) || String(a.c).localeCompare(String(b.c)) || (a.n - b.n)),
       scout: c.scout && c.scout.role === role ? c.scout.ids.map(chip) : null,
-      putBack: c.putBack, maxHand: MAX_HAND,
+      putBack: c.putBack, maxHand: maxHand(room), counts: { ...c.counts },
       freeDraw: c.freeDraw, drawCost: bossActive(room) === 'miser' ? 2 : 1, canRecycle: has(room, 'recycler') && !c.recycled,
     };
   }

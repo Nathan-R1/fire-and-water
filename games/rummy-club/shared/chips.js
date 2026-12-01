@@ -23,7 +23,11 @@
   //   mult: +mult to these types · chips: +chips to these types
   //   grow: +chips, growing by `grow` each time one of these types is played (from when you got it)
   //   x: × the board, starting ×1 and growing by `x` each time one of these types is played
+  //   cx / cgrow: like x / grow, but counting only this combat (back to the start each combat)
   const EFFECTS = {
+    pogo: { types: ['run3'], cx: 0.2 }, escalator: { types: ['run4'], cx: 0.2 }, express: { types: ['run5'], cx: 0.2 },
+    triad: { types: ['set3'], chips: 20, cgrow: 10 }, quartet: { types: ['set4'], chips: 20, cgrow: 10 },
+    ripple: { types: ['flush'], chips: 20, cgrow: 10 }, deluge: { types: ['bigflush'], chips: 20, cgrow: 10 },
     shorthop: { types: ['run3'], mult: 5 }, foursteps: { types: ['run4'], mult: 5 }, longroad: { types: ['run5'], mult: 5 },
     threekind: { types: ['set3'], mult: 5 }, fourkind: { types: ['set4'], mult: 5 },
     flushfund: { types: ['flush'], mult: 5 }, flood: { types: ['bigflush'], mult: 5 },
@@ -34,10 +38,23 @@
     runner: { types: RUNS, chips: 1, grow: 5 }, collector: { types: SETS, chips: 1, grow: 5 },
   };
   // How many of a power string's types were played since you got it.
-  // prog: { levels: {type: n}, counts: {type: played this run}, at: {powerId: counts when bought} }
-  // a growing × power string's value after n of its melds (rounded: 1 + 0.1 × 3 is 1.3, not 1.30000004)
-  const growX = (e, n) => Math.round((1 + e.x * n) * 100) / 100;
+  // prog: { levels: {type: n}, counts: {type: played this run}, at: {powerId: counts when bought},
+  //         combatCounts: {type: played this combat}, levellerCap }
+  const round2 = (x) => Math.round(x * 100) / 100; // 1 + 0.1 × 3 is 1.3, not 1.30000004
   const playedSince = (id, prog) => EFFECTS[id].types.reduce((a, t) => a + ((prog.counts || {})[t] || 0), 0) - ((prog.at || {})[id] || 0);
+  // A scoring power string's value now: { x } (× the board) or { chips, mult } (on its types);
+  // grows: it changes as you play (combat: only within the combat).
+  function powerValue(id, prog = {}) {
+    const e = EFFECTS[id];
+    if (!e) return null;
+    const run = Math.max(0, playedSince(id, prog));
+    const now = e.types.reduce((a, t) => a + ((prog.combatCounts || {})[t] || 0), 0);
+    if (e.x) return { x: round2(1 + e.x * run), grows: true };
+    if (e.cx) return { x: round2(1 + e.cx * now), grows: true, combat: true };
+    if (e.grow) return { chips: e.chips + e.grow * run, mult: 0, grows: true };
+    if (e.cgrow) return { chips: e.chips + e.cgrow * now, mult: 0, grows: true, combat: true };
+    return { chips: e.chips || 0, mult: e.mult || 0 };
+  }
 
   // The rules in force: the team's power strings (rack: [ids]), the boss (unless Dealer's
   // Error cancels it), and the run's progress (meld levels, what's been played).
@@ -52,21 +69,17 @@
     let boardX = 1;
     const xs = [];
     for (const id of rack) {
-      const e = EFFECTS[id];
-      if (!e) continue;
-      const n = Math.max(0, playedSince(id, prog));
-      if (e.x) { const x = growX(e, n); boardX *= x; xs.push({ id, x }); continue; }
-      for (const t of e.types) {
-        if (e.mult) addMult[t] += e.mult;
-        if (e.chips) addChips[t] += e.chips + (e.grow || 0) * n;
-      }
+      const v = powerValue(id, prog);
+      if (!v) continue;
+      if (v.x !== undefined) { boardX *= v.x; xs.push({ id, x: v.x }); continue; }
+      for (const t of EFFECTS[id].types) { addMult[t] += v.mult; addChips[t] += v.chips; }
     }
     boardX = Math.round(boardX * 10000) / 10000; // 1.3 × 1.3 is 1.69
     return {
       addChips, addMult, boardX, xs, levels: { ...(prog.levels || {}) },
       lucky7: has('lucky7'), wrap: has('wraparound'), colorBlind: has('colorblind'),
       longArm: has('longarm'), highRoller: has('highroller'),
-      rainbow: has('rainbow'), multiplier: has('multiplier'),
+      rainbow: has('rainbow'), multiplier: has('multiplier'), crowd: has('crowd'),
       runX2: { r: has('redhot'), b: has('bluemoon'), y: has('yellowbelly'), k: has('blacktie') },
       minRun: boss === 'longway' ? 4 : 3,
       noSets: boss === 'splitter', purist: boss === 'purist',
@@ -77,7 +90,8 @@
 
   const isWild = (ch, rules) => ch.wild || (rules.lucky7 && ch.n === 7);
   const anyColour = (ch) => ch.enh === 'glass' || ch.enh === 'plastic';
-  const chipValue = (ch) => (ch.wild ? 1 : ch.n); // a wild is worth 1; a Lucky Seven 7 still 7
+  // a wild is worth 1; a Lucky Seven 7 still 7; plus what Polisher has added to it
+  const chipValue = (ch) => (ch.wild ? 1 : ch.n) + (ch.plus || 0);
 
   // Is this a valid set? Returns { ok, reason, display } (display: [{ chip, n, c }]).
   function asSet(chips, rules) {
@@ -188,11 +202,14 @@
     return opts.sort((a, b) => b.value - a.value)[0];
   }
 
+  // Crowd: × 1 + 0.1 per meld on the board.
+  const crowdX = (rules, melds) => (rules.crowd ? round2(1 + 0.1 * melds) : 1);
   // The board's score: every meld's value (× 1.25 with Multiplier, × the growing power strings). board: [[chip]]
   function scoreBoard(board, rules) {
     let total = 0;
-    for (const m of board) { const a = analyse(m, rules); if (a.ok) total += a.value; }
-    return Math.round(total * (rules.multiplier ? 1.25 : 1) * (rules.boardX || 1));
+    let melds = 0;
+    for (const m of board) { const a = analyse(m, rules); if (a.ok) { total += a.value; melds++; } }
+    return Math.round(total * (rules.multiplier ? 1.25 : 1) * (rules.boardX || 1) * crowdX(rules, melds));
   }
 
   // The starting bag: 1–13 in each colour, once, and 2 wilds (54 chips): small enough that
@@ -204,5 +221,5 @@
     return bag;
   }
 
-  return { COLORS, COLOR_NAME, growX, TYPES, TYPE_NAME, RUNS, SETS, LEVEL, EFFECTS, meldType, playedSince, typeMult, typeChips, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag };
+  return { COLORS, COLOR_NAME, powerValue, crowdX, TYPES, TYPE_NAME, RUNS, SETS, LEVEL, EFFECTS, meldType, playedSince, typeMult, typeChips, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag };
 });
