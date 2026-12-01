@@ -582,10 +582,13 @@ test('power strings: +5 mult for a type, chips, and the growing ones', () => {
   assert.equal(val(set3, R(['setchips'])).value, 41 * 4, 'Matching Set: +20 chips to sets');
   // Runner: +1, +5 per run played since you got it
   assert.equal(val(run3, R(['runner'], { counts: { run3: 4, run4: 1 }, at: { runner: 2 } })).value, (15 + 1 + 15) * 3, '3 runs since: +16 chips');
-  // Triplets: × the board, +0.5 per set of 3 since
+  // Triplets: × the board, +0.1 per set of 3 since (Tidepool +0.2, Tsunami +0.5)
   const rules = R(['triplets'], { counts: { set3: 5 }, at: { triplets: 1 } });
-  assert.equal(rules.boardX, 3, '4 sets of 3 since: ×3');
-  assert.equal(Chips.scoreBoard([set3], rules), 84 * 3);
+  assert.equal(rules.boardX, 1.4, '4 sets of 3 since: ×1.4 (no float fuzz)');
+  assert.equal(Chips.scoreBoard([set3], rules), Math.round(84 * 1.4));
+  assert.equal(R(['tidepool'], { counts: { flush: 3 } }).boardX, 1.6, 'Tidepool +0.2 each');
+  assert.equal(R(['tsunami'], { counts: { bigflush: 3 } }).boardX, 2.5, 'Tsunami +0.5 each');
+  assert.equal(R(['hopscotch', 'triplets'], { counts: { run3: 3, set3: 3 } }).boardX, 1.69, 'two of them multiply: 1.3 × 1.3');
 });
 
 test('melds played are counted for the growing power strings, from when you get one', () => {
@@ -596,7 +599,7 @@ test('melds played are counted for the growing power strings, from when you get 
   giveHand(r, 'p1', [...set, ch(2, 'k')]);
   assert.ok(g.endTurn(r, 'p1', [set.map((k) => k.id)]));
   assert.equal(r.counts.set3, 1);
-  assert.equal(r.combat.score, Math.round(27 * 4 * 1.5 * 1.1), 'it counts the set just played: ×1.5, then Momentum');
+  assert.equal(r.combat.score, Math.round(27 * 4 * 1.1 * 1.1), 'it counts the set just played: ×1.1, then Momentum');
   const r2 = room('solo', 43);
   r2.counts.set3 = 6;
   g.addPower(r2, 'triplets');

@@ -223,7 +223,7 @@ back. Rarities: common, uncommon, rare.
 | Short Hop / Four Steps / Long Road | common | Runs of 3 / 4 / 5+: +5 mult |
 | Three of a Kind / Four of a Kind | common | Sets of 3 / 4: +5 mult |
 | Flush Fund / Flood | common | Flushes (3–4) / big flushes (5–6): +5 mult |
-| Hopscotch, Staircase, Marathon, Triplets, Quads, Tidepool, Tsunami | rare | ×1 board mult, +0.5 (Hopscotch +0.1) for every meld of its type (run of 3, 4, 5+; set of 3, 4; flush; big flush) played from when you get it |
+| Hopscotch, Staircase, Marathon, Triplets, Quads, Tidepool, Tsunami | rare | ×1 board mult, +0.1 for every meld of its type (Tidepool +0.2, Tsunami +0.5: flushes are rarer) (run of 3, 4, 5+; set of 3, 4; flush; big flush) played from when you get it |
 | Tenner | common | +10 chips to every meld |
 | Fast Lane / Matching Set | common | +20 chips to every run / set |
 | Runner / Collector | uncommon | +1 chip to every run / set, growing +5 for every run / set played from when you get it |

@@ -62,7 +62,7 @@
     const e = RCChips.EFFECTS[id];
     if (!e || !(e.x || e.grow) || !S) return null;
     const n = Math.max(0, RCChips.playedSince(id, { counts: S.counts, at: S.powerAt }));
-    return e.x ? `×${1 + e.x * n}` : `+${e.chips + e.grow * n} chips`;
+    return e.x ? `×${RCChips.growX(e, n)}` : `+${e.chips + e.grow * n} chips`;
   }
   // A power string's card (in the shop you can sell it from here).
   function powerInfo(id, buy) {

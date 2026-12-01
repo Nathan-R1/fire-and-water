@@ -132,7 +132,7 @@ function endTurn(room, role, after) {
   const grown = room.rack.filter((id) => { const e = Chips.EFFECTS[id]; return e && (e.x || e.grow) && e.types.some((t) => playedTypes.includes(t)); });
   const grew = grown.map((id) => {
     const e = Chips.EFFECTS[id], n = Math.max(0, Chips.playedSince(id, { counts: room.counts, at: room.powerAt }));
-    return e.x ? { id, x: 1 + e.x * n } : { id, chips: e.chips + e.grow * n };
+    return e.x ? { id, x: Chips.growX(e, n) } : { id, chips: e.chips + e.grow * n };
   });
   const before = c.score;
   c.momentum = Math.round((c.momentum + MOMENTUM) * 10) / 10;

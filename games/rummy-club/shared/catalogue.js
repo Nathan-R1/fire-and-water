@@ -38,11 +38,11 @@
     { id: 'flood', rarity: 'common', cost: 5, icon: '🌊', name: 'Flood', desc: 'Big flushes (5–6): +5 mult.' },
     // × the board, growing with one meld type
     { id: 'hopscotch', rarity: 'rare', cost: 8, icon: '🦘', name: 'Hopscotch', desc: '×1 board mult, +0.1 for every run of 3 you play from now on.' },
-    { id: 'staircase', rarity: 'rare', cost: 8, icon: '🏗', name: 'Staircase', desc: '×1 board mult, +0.5 for every run of 4 you play from now on.' },
-    { id: 'marathon', rarity: 'rare', cost: 8, icon: '🏃', name: 'Marathon', desc: '×1 board mult, +0.5 for every run of 5 or more you play from now on.' },
-    { id: 'triplets', rarity: 'rare', cost: 8, icon: '👯', name: 'Triplets', desc: '×1 board mult, +0.5 for every set of 3 you play from now on.' },
-    { id: 'quads', rarity: 'rare', cost: 8, icon: '🎯', name: 'Quads', desc: '×1 board mult, +0.5 for every set of 4 you play from now on.' },
-    { id: 'tidepool', rarity: 'rare', cost: 8, icon: '🐚', name: 'Tidepool', desc: '×1 board mult, +0.5 for every flush (3–4) you play from now on.' },
+    { id: 'staircase', rarity: 'rare', cost: 8, icon: '🏗', name: 'Staircase', desc: '×1 board mult, +0.1 for every run of 4 you play from now on.' },
+    { id: 'marathon', rarity: 'rare', cost: 8, icon: '🏃', name: 'Marathon', desc: '×1 board mult, +0.1 for every run of 5 or more you play from now on.' },
+    { id: 'triplets', rarity: 'rare', cost: 8, icon: '👯', name: 'Triplets', desc: '×1 board mult, +0.1 for every set of 3 you play from now on.' },
+    { id: 'quads', rarity: 'rare', cost: 8, icon: '🎯', name: 'Quads', desc: '×1 board mult, +0.1 for every set of 4 you play from now on.' },
+    { id: 'tidepool', rarity: 'rare', cost: 8, icon: '🐚', name: 'Tidepool', desc: '×1 board mult, +0.2 for every flush (3–4) you play from now on.' },
     { id: 'tsunami', rarity: 'rare', cost: 8, icon: '🌀', name: 'Tsunami', desc: '×1 board mult, +0.5 for every big flush (5–6) you play from now on.' },
     // chips
     { id: 'tenner', rarity: 'common', cost: 4, icon: '🔟', name: 'Tenner', desc: '+10 chips to every meld.' },

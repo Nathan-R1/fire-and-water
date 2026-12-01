@@ -27,14 +27,16 @@
     shorthop: { types: ['run3'], mult: 5 }, foursteps: { types: ['run4'], mult: 5 }, longroad: { types: ['run5'], mult: 5 },
     threekind: { types: ['set3'], mult: 5 }, fourkind: { types: ['set4'], mult: 5 },
     flushfund: { types: ['flush'], mult: 5 }, flood: { types: ['bigflush'], mult: 5 },
-    hopscotch: { types: ['run3'], x: 0.1 }, staircase: { types: ['run4'], x: 0.5 }, marathon: { types: ['run5'], x: 0.5 },
-    triplets: { types: ['set3'], x: 0.5 }, quads: { types: ['set4'], x: 0.5 },
-    tidepool: { types: ['flush'], x: 0.5 }, tsunami: { types: ['bigflush'], x: 0.5 },
+    hopscotch: { types: ['run3'], x: 0.1 }, staircase: { types: ['run4'], x: 0.1 }, marathon: { types: ['run5'], x: 0.1 },
+    triplets: { types: ['set3'], x: 0.1 }, quads: { types: ['set4'], x: 0.1 },
+    tidepool: { types: ['flush'], x: 0.2 }, tsunami: { types: ['bigflush'], x: 0.5 },
     tenner: { types: TYPES, chips: 10 }, runchips: { types: RUNS, chips: 20 }, setchips: { types: SETS, chips: 20 },
     runner: { types: RUNS, chips: 1, grow: 5 }, collector: { types: SETS, chips: 1, grow: 5 },
   };
   // How many of a power string's types were played since you got it.
   // prog: { levels: {type: n}, counts: {type: played this run}, at: {powerId: counts when bought} }
+  // a growing × power string's value after n of its melds (rounded: 1 + 0.1 × 3 is 1.3, not 1.30000004)
+  const growX = (e, n) => Math.round((1 + e.x * n) * 100) / 100;
   const playedSince = (id, prog) => EFFECTS[id].types.reduce((a, t) => a + ((prog.counts || {})[t] || 0), 0) - ((prog.at || {})[id] || 0);
 
   // The rules in force: the team's power strings (rack: [ids]), the boss (unless Dealer's
@@ -53,12 +55,13 @@
       const e = EFFECTS[id];
       if (!e) continue;
       const n = Math.max(0, playedSince(id, prog));
-      if (e.x) { const x = 1 + e.x * n; boardX *= x; xs.push({ id, x }); continue; }
+      if (e.x) { const x = growX(e, n); boardX *= x; xs.push({ id, x }); continue; }
       for (const t of e.types) {
         if (e.mult) addMult[t] += e.mult;
         if (e.chips) addChips[t] += e.chips + (e.grow || 0) * n;
       }
     }
+    boardX = Math.round(boardX * 10000) / 10000; // 1.3 × 1.3 is 1.69
     return {
       addChips, addMult, boardX, xs, levels: { ...(prog.levels || {}) },
       lucky7: has('lucky7'), wrap: has('wraparound'), colorBlind: has('colorblind'),
@@ -201,5 +204,5 @@
     return bag;
   }
 
-  return { COLORS, COLOR_NAME, TYPES, TYPE_NAME, RUNS, SETS, LEVEL, EFFECTS, meldType, playedSince, typeMult, typeChips, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag };
+  return { COLORS, COLOR_NAME, growX, TYPES, TYPE_NAME, RUNS, SETS, LEVEL, EFFECTS, meldType, playedSince, typeMult, typeChips, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag };
 });
