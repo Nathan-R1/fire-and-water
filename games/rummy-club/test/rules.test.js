@@ -805,3 +805,27 @@ test('Clone and Duplicate copy Polisher\'s extra points', () => {
   assert.ok(g.service(r, 'p1', { i: 0, id: src.id }));
   assert.equal(r.chips[r.bag[r.bag.length - 1]].plus, 20, 'Duplicate');
 });
+
+test('solo: every turn you play draws a free chip (the first one in a run says so)', () => {
+  const r = room('solo', 57);
+  r.combat.target = 1e9;
+  const set = [ch(9, 'r'), ch(9, 'b'), ch(9, 'y')];
+  giveHand(r, 'p1', [...set, ch(1, 'k'), ch(13, 'b')]);
+  const draws = r.combat.drawsLeft;
+  r.combat.momentum = 1.2;
+  g.endTurn(r, 'p1', [set.map((k) => k.id)]);
+  assert.equal(r.combat.hands.p1.length, 3, '2 left + 1 free');
+  assert.equal(r.combat.drawsLeft, draws, 'no draw spent');
+  assert.equal(r.combat.momentum, 1.3, 'Momentum kept (and raised by the play)');
+  assert.ok(g.takeEvents(r).some((e) => e.type === 'freedraw' && e.first));
+  const set2 = [ch(5, 'r'), ch(5, 'b'), ch(5, 'y')];
+  for (const k of set2) { r.chips[k.id] = k; r.combat.hands.p1.push(k.id); }
+  g.endTurn(r, 'p1', [set.map((k) => k.id), set2.map((k) => k.id)]);
+  assert.ok(g.takeEvents(r).some((e) => e.type === 'freedraw' && !e.first), 'later ones: no pop-up');
+  const co = room('coop', 58);
+  const s3 = [ch(9, 'r'), ch(9, 'b'), ch(9, 'y')];
+  giveHand(co, 'p1', [...s3, ch(1, 'k')]);
+  co.combat.target = 1e9;
+  g.endTurn(co, 'p1', [s3.map((k) => k.id)]);
+  assert.equal(co.combat.hands.p1.length, 1, 'not in co-op');
+});

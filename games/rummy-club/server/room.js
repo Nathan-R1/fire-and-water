@@ -167,6 +167,11 @@ function endTurn(room, role, after) {
     const got = c.pile.splice(0, HAND - c.hands[role].length);
     c.hands[role].push(...got);
     ev(room, 'refilled', { role, count: got.length });
+  } else if (room.mode === 'solo' && c.pile.length && c.hands[role].length < maxHand(room)) {
+    // solo: every turn you play draws you a chip, free (no draw spent, Momentum kept)
+    c.hands[role].push(c.pile.shift());
+    ev(room, 'freedraw', { role, first: !room.freeDrawSeen });
+    room.freeDrawSeen = true;
   }
   nextTurn(room);
   return true;

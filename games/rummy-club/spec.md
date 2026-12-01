@@ -101,6 +101,7 @@ A meld's value is the **sum of its chips**, multiplied:
 | Hands | 14 chips each, from the shared bag |
 | Turns | Alternate: player 1, player 2, player 1… (solo: every turn is yours) |
 | On your turn | Play (see §2), **or** draw 1 chip from the bag (spending one of the team's draws) |
+| Solo free draw | In solo, every End turn where you played draws you a chip, free (no draw spent, Momentum kept; not when your hand is full). The first time in a run, a "Free solo draw" pop-up says so |
 | Empty hand | Play out your whole hand and you draw a fresh 14 at the End turn: free (no draw spent, Momentum kept) |
 | Max hand | 15 chips. Draw with 15 or more and you put one chip from your hand (the new one too) back in the bag, anywhere, before the turn passes |
 | Draws | A shared budget per combat (e.g. 10), shown as pips. **It resets every combat.** |
