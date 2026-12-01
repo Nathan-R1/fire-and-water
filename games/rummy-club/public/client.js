@@ -157,7 +157,25 @@
   const chips = new Map(); // id -> chip, for everything you can see
   const myTurn = () => S && S.phase === 'combat' && me && S.combat.turn === me && !S.combat.putBack;
 
+  // A combat just won: keep the table up with the winning board for a moment before the
+  // shop (or the end of the run) shows, so you can see what got played.
+  const SHOW_WIN_MS = 3000;
+  let holdUntil = 0, held = null;
   socket.on('state', (s) => {
+    const prev = S;
+    if (prev && prev.phase === 'combat' && prev.combat && s.phase !== 'combat' && s.last) {
+      holdUntil = Date.now() + SHOW_WIN_MS;
+      const onBoard = new Set(s.last.board.flat().map((x) => x.id));
+      const keep = (list) => list && list.filter((x) => !onBoard.has(x.id));
+      const pc = prev.combat;
+      applyState({ ...prev, coins: s.coins, combat: { ...pc, board: s.last.board, score: s.last.score, momentum: s.last.momentum, won: s.last, turn: null, putBack: null, scout: null,
+        hand: keep(pc.hand), partner: pc.partner && { ...pc.partner, hand: keep(pc.partner.hand) } } });
+      setTimeout(() => { if (held) { const h = held; held = null; applyState(h); } }, SHOW_WIN_MS);
+    }
+    if (Date.now() < holdUntil) { held = s; return; }
+    applyState(s);
+  });
+  function applyState(s) {
     S = s;
     if (s.combat) for (const ch of [...s.combat.board.flat(), ...s.combat.hand, ...(s.combat.partner && s.combat.partner.hand || [])]) chips.set(ch.id, ch);
     const c = s.combat;
@@ -176,7 +194,7 @@
     // drew with a full hand: put one back (can't be closed: the turn waits for it)
     if (c && me && c.putBack === me && !puttingBack) { puttingBack = true; pickChip(`✋ Hand full (${c.maxHand}): put one chip back in the bag · swipe to sort`, c.hand, (id) => { puttingBack = false; socket.emit('put-back', id); }, true); }
     if (c && (!me || c.putBack !== me)) puttingBack = false;
-  });
+  }
   let workBase = null, scouting = false, puttingBack = false;
   function mergeHand() {
     const c = S.combat;
@@ -442,7 +460,7 @@
       if (c.partner.hand) for (const ch of sortObjs(c.partner.hand)) pt.append(chipEl(ch, { small: true, onClick: () => chipInfo(ch), onHold: () => chipInfo(ch) }));
     } else pt.textContent = 'Solo';
     const mine = myTurn();
-    $('turn').textContent = mine ? 'Your turn: lay chips, then End turn (or Draw)' : aiOn() && c.turn === partnerRole() ? '🤖 AI\'s turn: thinking…' : `Partner's turn${preview ? ': arranging…' : ''}`;
+    $('turn').textContent = c.won ? `🏆 Target beaten: ${c.won.score} / ${c.won.target}` : mine ? 'Your turn: lay chips, then End turn (or Draw)' : aiOn() && c.turn === partnerRole() ? '🤖 AI\'s turn: thinking…' : `Partner's turn${preview ? ': arranging…' : ''}`;
     $('turn').classList.toggle('mine', mine);
     // board: yours while you arrange, your partner's preview, or the server's
     const R = rules();

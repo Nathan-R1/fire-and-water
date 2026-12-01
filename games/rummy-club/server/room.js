@@ -277,6 +277,8 @@ function winCombat(room) {
   const shattered = [...c.played].filter((id) => room.chips[id].enh === 'glass' && room.rand() < 0.25);
   if (shattered.length) room.bag = room.bag.filter((id) => !shattered.includes(id));
   ev(room, 'won', { score: c.score, target: c.target, income, shattered: shattered.length });
+  // the winning board, for the clients to show for a moment before the shop
+  room.lastCombat = { board: c.board.map((m) => m.map((id) => ({ ...room.chips[id] }))), score: c.score, target: c.target, momentum: c.momentum };
   if (room.ante === Cat.TARGETS.length - 1 && room.blind === 2) {
     room.phase = 'over'; room.result = 'victory';
     ev(room, 'run-over', { result: 'victory' });
@@ -522,6 +524,7 @@ function snapshot(room, role) {
     phase: room.phase, result: room.result, ante: room.ante, blind: room.blind, antes: Cat.TARGETS.length,
     bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length, minBag: minBag(room),
     levels: { ...room.levels }, counts: { ...room.counts }, powerAt: { ...room.powerAt },
+    last: room.phase !== 'combat' ? room.lastCombat || null : null,
     bag: room.bag.map(chip), // the full bag (every chip the team owns, in play or not)
   };
   if (c) {
