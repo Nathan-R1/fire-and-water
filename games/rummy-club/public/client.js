@@ -57,17 +57,20 @@
     if (ch.wild) return showInfo('★', 'Wild', 'wild chip', `Stands in for any chip in a meld. Worth 1.${extra}`, 'wild');
     showInfo(String(ch.n), `${RCChips.COLOR_NAME[ch.c]} ${ch.n}`, enh ? `${enh.name} chip` : 'chip', `Worth ${ch.n}.${extra}`, enh ? 'uncommon' : '');
   }
+  // A growing power string's value now: "×2.5" or "+16 chips" (null for the others).
+  function growthText(id) {
+    const e = RCChips.EFFECTS[id];
+    if (!e || !(e.x || e.grow) || !S) return null;
+    const n = Math.max(0, RCChips.playedSince(id, { counts: S.counts, at: S.powerAt }));
+    return e.x ? `×${1 + e.x * n}` : `+${e.chips + e.grow * n} chips`;
+  }
   // A power string's card (in the shop you can sell it from here).
   function powerInfo(id, buy) {
     const p = POWER_BY_ID[id];
     const sell = S && S.phase === 'shop' && S.rack.includes(id) ? { label: `Sell · 🪙 ${Math.floor(RCCatalogue.price(p.cost) / 2)}`, fn: () => socket.emit('sell', id) } : null;
     // the growing ones: how far they've got
-    let now = '';
-    const e = RCChips.EFFECTS[id];
-    if (e && S && S.rack.includes(id) && (e.x || e.grow)) {
-      const n = Math.max(0, RCChips.playedSince(id, { counts: S.counts, at: S.powerAt }));
-      now = e.x ? ` Now ×${1 + e.x * n}.` : ` Now +${e.chips + e.grow * n} chips.`;
-    }
+    const g = S && S.rack.includes(id) ? growthText(id) : null;
+    const now = g ? ` Now ${g}.` : '';
     showInfo(p.icon, p.name, `${p.rarity} power string`, p.desc + now, p.rarity, buy || sell);
   }
 
@@ -135,7 +138,7 @@
     else if (e.type === 'ai') flash(e.why === 'joined' ? 'A player took the AI\'s seat' : `🤖 AI partner ${e.on ? 'on' : 'off'}`, 1400);
     else if (e.type === 'scored') {
       if (e.gained) bumpScore();
-      flash(`${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b><br>Momentum ×${e.momentum.toFixed(1)}`, 1500);
+      flash(`${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b><br>Momentum ×${e.momentum.toFixed(1)}${(e.grew || []).map((x) => `<br>${POWER_BY_ID[x.id].icon} ${POWER_BY_ID[x.id].name} grew: ${x.x ? `×${x.x}` : `+${x.chips} chips`}`).join('')}`, e.grew && e.grew.length ? 2200 : 1500);
     } else if (e.type === 'rejected' && e.role === me) showMsg(e.reason);
     else if (e.type === 'drew') { if (e.lostMomentum) flash(`${who(e.role)} drew: momentum back to ×1.0`, 1300); else if (e.role !== me) flash(`${who(e.role)} drew a chip`, 900); }
     else if (e.type === 'won') flash(`<b>Target beaten!</b> ${e.score} / ${e.target}<br>🪙 +${e.income.base + e.income.draws + e.income.interest + e.income.gold}${e.shattered ? `<br>${e.shattered} glass chip${e.shattered > 1 ? 's' : ''} shattered` : ''}`, 2800);
@@ -430,6 +433,8 @@
     for (const id of S.rack) {
       const p = POWER_BY_ID[id];
       const d = document.createElement('div'); d.className = 'pchip'; d.textContent = p.icon; d.title = `${p.name}: ${p.desc}`;
+      const gt = growthText(id);
+      if (gt) { const b = document.createElement('span'); b.className = 'grow'; b.textContent = gt.replace(' chips', ''); d.append(b); }
       d.addEventListener('click', () => powerInfo(id));
       rack.append(d);
     }

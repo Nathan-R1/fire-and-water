@@ -121,11 +121,18 @@ function endTurn(room, role, after) {
   // the board is scored when a turn ends, × Momentum (which this turn has just raised)
   // every meld with a chip played this turn counts as played (the growing power strings count them)
   const fresh = new Set(res.played);
+  const playedTypes = [];
   for (const m of c.board) {
     if (!m.some((id) => fresh.has(id))) continue;
     const a = Chips.analyse(m.map((id) => room.chips[id]), rules(room));
-    if (a.ok) { const t = Chips.meldType(a.kind, m.length); room.counts[t] = (room.counts[t] || 0) + 1; }
+    if (a.ok) { const t = Chips.meldType(a.kind, m.length); room.counts[t] = (room.counts[t] || 0) + 1; playedTypes.push(t); }
   }
+  // the growing power strings that just grew
+  const grown = room.rack.filter((id) => { const e = Chips.EFFECTS[id]; return e && (e.x || e.grow) && e.types.some((t) => playedTypes.includes(t)); });
+  const grew = grown.map((id) => {
+    const e = Chips.EFFECTS[id], n = Math.max(0, Chips.playedSince(id, { counts: room.counts, at: room.powerAt }));
+    return e.x ? { id, x: 1 + e.x * n } : { id, chips: e.chips + e.grow * n };
+  });
   const before = c.score;
   c.momentum = Math.round((c.momentum + MOMENTUM) * 10) / 10;
   c.score = Math.round(Chips.scoreBoard(c.board.map((m) => m.map((id) => room.chips[id])), rules(room)) * c.momentum);
@@ -134,7 +141,7 @@ function endTurn(room, role, after) {
     const kind = a.kind === 'flush' ? (m.length >= 5 ? 'bigflush' : 'flush') : null;
     if (kind && !room.seen.includes(kind)) room.seen.push(kind);
   }
-  ev(room, 'scored', { role, score: c.score, gained: c.score - before, played: res.played.length, momentum: c.momentum });
+  ev(room, 'scored', { role, score: c.score, gained: c.score - before, played: res.played.length, momentum: c.momentum, grew });
   if (c.score >= c.target) return winCombat(room), true;
   nextTurn(room);
   return true;
