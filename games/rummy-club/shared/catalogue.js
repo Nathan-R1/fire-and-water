@@ -53,7 +53,7 @@
   ];
 
   const BOSSES = [
-    { id: 'miser', icon: '💰', name: 'The Miser', desc: 'Draws halved.' },
+    { id: 'miser', icon: '💰', name: 'The Miser', desc: 'Every draw costs 2 draws.' },
     { id: 'purist', icon: '🚫', name: 'The Purist', desc: 'Wilds can\'t be played.' },
     { id: 'longway', icon: '🛤', name: 'The Long Way', desc: 'Runs must be 4 or more.' },
     { id: 'splitter', icon: '✂', name: 'The Splitter', desc: 'No sets: runs only.' },

@@ -228,11 +228,20 @@ test('the next combat starts when everyone is ready; 12 combats in all, then vic
   assert.equal(r.result, 'victory');
 });
 
-test('bosses: The Miser halves draws; The Tax takes every 3rd turn\'s draw', () => {
+test('bosses: The Miser makes a draw cost 2; The Tax takes every 3rd turn\'s draw', () => {
   const r = room('solo', 4);
   r.ante = 0; r.blind = 2; r.bosses[0] = 'miser';
   g.startCombat(r);
-  assert.equal(r.combat.drawsLeft, Math.ceil(Cat.DRAWS[0] / 2));
+  assert.equal(r.combat.drawsLeft, Cat.DRAWS[0], 'the full budget');
+  assert.equal(g.snapshot(r, 'p1').combat.drawCost, 2);
+  g.draw(r, 'p1');
+  assert.equal(r.combat.drawsLeft, Cat.DRAWS[0] - 2, 'a draw costs 2');
+  if (r.combat.putBack) g.putBack(r, 'p1', r.combat.hands.p1[0]);
+  r.combat.drawsLeft = 1;
+  assert.ok(g.draw(r, 'p1'));
+  assert.equal(r.combat.drawsLeft, 0, 'with 1 left it takes the last one');
+  assert.equal(r.phase, 'combat');
+  if (r.combat.putBack) g.putBack(r, 'p1', r.combat.hands.p1[0]);
   r.bosses[0] = 'tax';
   g.startCombat(r);
   const d = r.combat.drawsLeft;

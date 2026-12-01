@@ -61,7 +61,6 @@ function startCombat(room) {
   for (const id of starters) pile.splice(pile.indexOf(id), 1);
   for (const r of room.roles) hands[r].push(...pile.splice(0, HAND - hands[r].length));
   let draws = Cat.DRAWS[room.ante];
-  if (bossActive(room) === 'miser') draws = Math.ceil(draws / 2);
   room.combat = {
     target: Cat.TARGETS[room.ante][room.blind], drawsLeft: draws, drawsMax: draws,
     pile, hands, board: [], score: 0, momentum: 1, turn: room.roles[0], turnNo: 0,
@@ -136,7 +135,11 @@ function draw(room, role) {
   const c = room.combat;
   if (!c.pile.length) { lose(room, 'The bag is empty'); return true; }
   if (c.freeDraw) c.freeDraw = false; // Hot Hand
-  else if (!spendDraw(room)) return true;
+  else {
+    if (!spendDraw(room)) return true;
+    // The Miser: a draw costs 2 (with just 1 left, it takes the last one)
+    if (bossActive(room) === 'miser' && c.drawsLeft > 0) c.drawsLeft--;
+  }
   const full = c.hands[role].length >= MAX_HAND;
   c.hands[role].push(c.pile.shift());
   const lost = c.momentum > 1;
@@ -518,7 +521,7 @@ function snapshot(room, role) {
       left: c.pile.map(chip).sort((a, b) => (a.action ? 1 : 0) - (b.action ? 1 : 0) || (a.wild - b.wild) || String(a.c).localeCompare(String(b.c)) || (a.n - b.n)),
       scout: c.scout && c.scout.role === role ? c.scout.ids.map(chip) : null,
       putBack: c.putBack, maxHand: MAX_HAND,
-      freeDraw: c.freeDraw, canRecycle: has(room, 'recycler') && !c.recycled,
+      freeDraw: c.freeDraw, drawCost: bossActive(room) === 'miser' ? 2 : 1, canRecycle: has(room, 'recycler') && !c.recycled,
     };
   }
   if (room.shop) {

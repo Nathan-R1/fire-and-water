@@ -475,7 +475,7 @@
     const changed = mine && work && (work.hand.length !== c.hand.length || JSON.stringify(work.board) !== JSON.stringify(c.board.map((m) => m.map((x) => x.id))));
     $('end').disabled = !mine || !work || work.hand.length === c.hand.length; // a turn plays at least one chip
     $('draw').disabled = !mine;
-    $('draw').textContent = `${c.freeDraw ? 'Draw (free)' : `Draw (${c.drawsLeft} left)`}${c.hand.length >= c.maxHand ? ' · put 1 back' : ''}${c.momentum > 1 ? ' · resets momentum' : ''}`;
+    $('draw').textContent = `${c.freeDraw ? 'Draw (free)' : `Draw (${c.drawCost > 1 ? `costs ${c.drawCost}, ` : ''}${c.drawsLeft} left)`}${c.hand.length >= c.maxHand ? ' · put 1 back' : ''}${c.momentum > 1 ? ' · resets momentum' : ''}`;
     $('undo').disabled = !changed;
     $('pass').hidden = S.mode === 'solo';
     $('pass').disabled = !mine || c.passesLeft === 0;

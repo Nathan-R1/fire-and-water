@@ -125,7 +125,7 @@ These are placeholders to tune by playing. The draw budget also tightens with th
 
 | Boss | Rule |
 |---|---|
-| The Miser | Draws halved |
+| The Miser | Every draw costs 2 draws (with 1 left, a draw takes the last one) |
 | The Purist | Wilds count as nothing |
 | The Long Way | Runs must be 4 or more |
 | The Splitter | No sets: runs only |
