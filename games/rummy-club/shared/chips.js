@@ -27,7 +27,7 @@
   const EFFECTS = {
     pogo: { types: ['run3'], cx: 0.2 }, escalator: { types: ['run4'], cx: 0.2 }, express: { types: ['run5'], cx: 0.5 },
     triad: { types: ['set3'], chips: 20, cgrow: 10 }, quartet: { types: ['set4'], chips: 20, cgrow: 10 },
-    ripple: { types: ['flush'], chips: 20, cgrow: 10 }, deluge: { types: ['bigflush'], chips: 20, cgrow: 10 },
+    ripple: { types: ['flush'], chips: 20, cgrow: 10 }, deluge: { types: ['bigflush'], chips: 20, cgrow: 100 },
     shorthop: { types: ['run3'], mult: 5 }, foursteps: { types: ['run4'], mult: 5 }, longroad: { types: ['run5'], mult: 5 },
     threekind: { types: ['set3'], mult: 5 }, fourkind: { types: ['set4'], mult: 5 },
     flushfund: { types: ['flush'], mult: 5 }, flood: { types: ['bigflush'], mult: 5 },

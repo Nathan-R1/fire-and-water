@@ -51,7 +51,7 @@
     { id: 'triad', rarity: 'uncommon', cost: 5, icon: '🔺', name: 'Triad', desc: 'Sets of 3: +20 points, +10 more for every set of 3 you play this combat (back to +20 each combat).' },
     { id: 'quartet', rarity: 'uncommon', cost: 5, icon: '🎻', name: 'Quartet', desc: 'Sets of 4: +20 points, +10 more for every set of 4 you play this combat (back to +20 each combat).' },
     { id: 'ripple', rarity: 'uncommon', cost: 5, icon: '🫧', name: 'Ripple', desc: 'Flushes (3–4): +20 points, +10 more for every flush you play this combat (back to +20 each combat).' },
-    { id: 'deluge', rarity: 'uncommon', cost: 5, icon: '⛈', name: 'Deluge', desc: 'Big flushes (5–6): +20 points, +10 more for every big flush you play this combat (back to +20 each combat).' },
+    { id: 'deluge', rarity: 'uncommon', cost: 5, icon: '⛈', name: 'Deluge', desc: 'Big flushes (5–6): +20 points, +100 more for every big flush you play this combat (back to +20 each combat).' },
     // getting more out of the bag and the hand
     { id: 'spotlight', rarity: 'rare', cost: 8, icon: '🔦', name: 'Spotlight', desc: 'Every enhanced chip counts as Starting: dealt into the opening hands.' },
     { id: 'polisher', rarity: 'uncommon', cost: 6, icon: '🧽', name: 'Polisher', desc: 'Each chip you play has a 1 in 5 chance to gain +10 points for good.' },

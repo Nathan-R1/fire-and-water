@@ -239,7 +239,7 @@ back. Rarities: common, uncommon, rare.
 | Runner / Collector | uncommon | +1 point to every run / set, growing +5 for every run / set played from when you get it |
 
 | Pogo / Escalator / Express | uncommon | ×1 board mult, +0.2 (Express +0.5) per run of 3 / 4 / 5+ played this combat (back to ×1 each combat) |
-| Triad / Quartet / Ripple / Deluge | uncommon | Sets of 3 / sets of 4 / flushes / big flushes: +20 points, +10 per one played this combat (back to +20 each combat) |
+| Triad / Quartet / Ripple / Deluge | uncommon | Sets of 3 / sets of 4 / flushes / big flushes: +20 points, +10 (Deluge +100) per one played this combat (back to +20 each combat) |
 | Spotlight | rare | Every enhanced chip counts as Starting |
 | Polisher | uncommon | Each chip you play: 1 in 5 chance to gain +10 points for good |
 | Tempered | common | Glass never shatters |
