@@ -57,7 +57,7 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 #flash { position: fixed; top: 22%; left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.8); padding: 12px 20px; border-radius: 12px; font-size: 20px; z-index: 30; pointer-events: none; text-align: center; }
 #over, #shop { position: fixed; inset: 0; background: rgba(5, 20, 14, 0.94); z-index: 15; overflow-y: auto; }
 #over { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
-#over button { min-width: 180px; padding: 12px; font-size: 18px; } #over #newrun { background: #e0a43a; color: #1d1405; }
+#over button { min-width: 180px; padding: 12px; font-size: 18px; } #over #newrun { background: #e0a43a; color: #1d1405; } #over #endless { background: #8b5cf6; color: #fff; font-weight: 800; }
 #shop { padding: 14px 14px 84px; }
 #shop h3 { margin: 16px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.7; }
 .shophead { display: flex; align-items: baseline; justify-content: space-between; max-width: 520px; }

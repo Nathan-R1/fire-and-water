@@ -631,3 +631,24 @@ test('choosing to see your partner\'s hand lasts the whole lobby, not just the c
   g.showHand(r, 'p1');
   assert.equal(g.snapshot(r, 'p1').combat.partner.hand, null, 'until you tap again');
 });
+
+test('endless: after the final boss you can keep going, the targets growing ×10 then ×500 three bosses on', () => {
+  assert.equal(Cat.target(4, 2), 45000, 'the first endless boss: 10 × the final boss');
+  assert.equal(Cat.target(7, 2), 2250000, 'three bosses on: 500 ×');
+  assert.ok(Cat.target(5, 2) > Cat.target(4, 2) * 3.5 && Cat.target(6, 2) < Cat.target(7, 2) / 3.5, 'evenly in between');
+  assert.equal(Cat.target(4, 0), 30000, 'Small and Big keep their shares');
+  const r = room('coop', 3);
+  for (let k = 0; k < 11; k++) { g.winCombat(r); g.next(r, 'p1'); g.next(r, 'p2'); }
+  g.winCombat(r);
+  assert.equal(r.result, 'victory');
+  assert.equal(g.goEndless(r, 'p1'), true);
+  assert.equal(r.phase, 'shop');
+  g.next(r, 'p1'); g.next(r, 'p2');
+  assert.deepEqual([r.ante, r.blind, r.combat.target], [4, 0, 30000]);
+  assert.ok(r.bosses[4], 'the new ante rolled a boss');
+  assert.equal(r.combat.drawsMax, Cat.DRAWS[3]);
+  g.winCombat(r); g.next(r, 'p1'); g.next(r, 'p2'); g.winCombat(r); g.next(r, 'p1'); g.next(r, 'p2');
+  g.winCombat(r);
+  assert.equal(r.phase, 'shop', 'no end in endless');
+  assert.equal(g.snapshot(r, 'p1').endless, true);
+});

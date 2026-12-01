@@ -118,6 +118,11 @@ A meld's value is the **sum of its chips**, multiplied:
 | 3 | 1650 | 2100 | 2550 |
 | 4 | 3000 | 3750 | 4500 (final boss) |
 
+**Endless**: beat the final boss and you can choose to keep going. Each endless ante's boss
+target is the final boss (4500) × 10 for the first (45,000), × 500 three antes later
+(2,250,000), growing evenly between (× ~3.68 an ante); Small and Big keep the ⅔ and ⅚
+shares; 8 draws; a new boss rolled each ante. It ends when you lose.
+
 These are placeholders to tune by playing. The draw budget also tightens with the antes
 (12 → 8).
 

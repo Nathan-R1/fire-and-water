@@ -8,7 +8,7 @@ const Cat = require('../shared/catalogue');
 const { rng } = require('./rng');
 const Bot = require('./bot');
 
-const PROTOCOL = 7;
+const PROTOCOL = 8;
 const ROLES = ['p1', 'p2'];
 const HAND = 14;
 const MAX_HAND = 15; // draw at (or over) this and you put a chip back in the bag after
@@ -47,7 +47,7 @@ const shuffle = (room, list) => {
 };
 const has = (room, id) => room.rack.includes(id);
 const bossNow = (room) => (room.blind === 2 ? room.bosses[room.ante] : null);
-const rules = (room) => Chips.rulesFor(room.rack, bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, levellerCap: Cat.levellerCap(Cat.TARGETS[room.ante][room.blind]) });
+const rules = (room) => Chips.rulesFor(room.rack, bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, levellerCap: Cat.levellerCap(Cat.target(room.ante, room.blind)) });
 const bossActive = (room) => (has(room, 'dealerserror') ? null : bossNow(room));
 // a seat is taken by a player here, or by the AI partner
 const seated = (room, r) => !!(room.players[r].socketId || room.players[r].bot);
@@ -65,9 +65,9 @@ function startCombat(room) {
   starters.forEach((id, i) => hands[room.roles[(i + offset) % room.roles.length]].push(id));
   for (const id of starters) pile.splice(pile.indexOf(id), 1);
   for (const r of room.roles) hands[r].push(...pile.splice(0, HAND - hands[r].length));
-  let draws = Cat.DRAWS[room.ante];
+  let draws = Cat.drawsFor(room.ante);
   room.combat = {
-    target: Cat.TARGETS[room.ante][room.blind], drawsLeft: draws, drawsMax: draws,
+    target: Cat.target(room.ante, room.blind), drawsLeft: draws, drawsMax: draws,
     pile, hands, board: [], score: 0, momentum: 1, turn: room.roles[0], turnNo: 0,
     passesLeft: PASSES, freeDraw: has(room, 'hothand'), recycled: false,
     secondWind: has(room, 'secondwind'), played: new Set(),
@@ -293,7 +293,7 @@ function winCombat(room) {
   ev(room, 'won', { score: c.score, target: c.target, income, shattered: shattered.length });
   // the winning board, for the clients to show for a moment before the shop
   room.lastCombat = { board: c.board.map((m) => m.map((id) => ({ ...room.chips[id] }))), score: c.score, target: c.target, momentum: c.momentum };
-  if (room.ante === Cat.TARGETS.length - 1 && room.blind === 2) {
+  if (!room.endless && room.ante === Cat.TARGETS.length - 1 && room.blind === 2) {
     room.phase = 'over'; room.result = 'victory';
     ev(room, 'run-over', { result: 'victory' });
     return;
@@ -448,8 +448,20 @@ function next(room, role) {
   if (present(room).every((r) => room.shop.ready[r] || room.players[r].bot)) { // the AI's always ready
     room.blind++;
     if (room.blind > 2) { room.blind = 0; room.ante++; }
+    // endless: each new ante rolls its boss
+    while (room.bosses.length <= room.ante) room.bosses.push(Cat.BOSSES[Math.floor(room.rand() * Cat.BOSSES.length)].id);
     startCombat(room);
   }
+  return true;
+}
+
+// After the final boss: keep going (endless), with the targets growing exponentially.
+function goEndless(room, role) {
+  if (room.phase !== 'over' || room.result !== 'victory' || !room.roles.includes(role)) return false;
+  room.endless = true;
+  room.result = null;
+  ev(room, 'endless', { role });
+  openShop(room);
   return true;
 }
 
@@ -535,7 +547,7 @@ function snapshot(room, role) {
   const c = room.combat;
   const out = {
     v: PROTOCOL, mode: room.mode, roles: room.roles, me: role, present: present(room), bots: room.roles.filter((r) => room.players[r].bot),
-    phase: room.phase, result: room.result, ante: room.ante, blind: room.blind, antes: Cat.TARGETS.length,
+    phase: room.phase, result: room.result, ante: room.ante, blind: room.blind, antes: Cat.TARGETS.length, endless: !!room.endless,
     bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length, minBag: minBag(room),
     levels: { ...room.levels }, counts: { ...room.counts }, powerAt: { ...room.powerAt },
     last: room.phase !== 'combat' ? room.lastCombat || null : null,
@@ -568,5 +580,5 @@ function snapshot(room, role) {
 
 module.exports = {
   PROTOCOL, ROLES, HAND, MAX_HAND, minBag, MOMENTUM, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
-  addPower, setBot, botDue, botAct, endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
+  goEndless, addPower, setBot, botDue, botAct, endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
 };

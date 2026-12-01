@@ -108,6 +108,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
     on('service', mine((m) => game.service(entry.state, role, m)));
     on('reroll', mine(() => game.reroll(entry.state, role)));
     on('next', mine(() => game.next(entry.state, role)));
+    on('endless', mine(() => game.goEndless(entry.state, role)));
     on('newrun', mine(() => {
       if (entry.state.phase !== 'over') return;
       const old = entry.state;

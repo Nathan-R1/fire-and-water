@@ -4,13 +4,14 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, ACTION_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
-  const PROTOCOL = 7;
+  const PROTOCOL = 8;
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
   if (!/^[A-Z0-9]{4,8}$/.test(code)) { location.replace('/#rc'); return; }
   const startMode = params.get('mode') === 'solo' ? 'solo' : 'coop';
   $('code').textContent = code;
+  $('endless').addEventListener('click', () => socket.emit('endless'));
   for (const id of ['back', 'menu']) $(id).addEventListener('click', () => { location.href = '/#rc'; });
   $('share').addEventListener('click', async () => {
     const url = `${location.origin}/?room=${code}`;
@@ -131,7 +132,7 @@
   // hold (or tap) the boss name at the top for what this ante's boss does
   tapHold($('bossinfo'), () => bossCard(), () => bossCard());
   // A boss's rule for an ante (The Leveller's cap depends on it).
-  const bossText = (b, ante) => (b.id === 'leveller' ? `Every meld's mult is at most ×${RCCatalogue.levellerCap(TARGETS[ante][2])}.` : b.desc);
+  const bossText = (b, ante) => (b.id === 'leveller' ? `Every meld's mult is at most ×${RCCatalogue.levellerCap(RCCatalogue.target(ante, 2))}.` : b.desc);
   function bossCard() {
     if (!S || !S.bosses) return;
     const b = BOSS_BY_ID[S.bosses[S.ante]];
@@ -241,7 +242,7 @@
     previewTimer = setTimeout(() => { if (myTurn() && work) socket.emit('preview', work.board); }, 150);
   }
 
-  const rules = () => RCChips.rulesFor(S.rack, S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt, levellerCap: RCCatalogue.levellerCap(TARGETS[S.ante][S.blind]) });
+  const rules = () => RCChips.rulesFor(S.rack, S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt, levellerCap: RCCatalogue.levellerCap(RCCatalogue.target(S.ante, S.blind)) });
   // move the selected chips into a meld (index), a new meld (-1), or back to your hand ('hand')
   function moveSelected(to) {
     if (!myTurn() || !selected.size) return;
@@ -441,7 +442,7 @@
     $('aibtn').hidden = S.mode !== 'coop' || !me;
     $('aibtn').textContent = `🤖 AI partner: ${aiOn() ? 'on' : 'off'}`;
     $('aibtn').title = aiOn() ? 'Turn the AI off (you\'ll play alone until a partner joins)' : S.present.includes(partnerRole()) ? 'Your partner\'s seat is taken by a player' : 'Let the AI play your partner\'s seat until someone joins';
-    $('blindname').textContent = `Ante ${S.ante + 1}/${S.antes} · ${BLINDS[S.blind]}`;
+    $('blindname').textContent = S.ante >= S.antes ? `♾ Ante ${S.ante + 1} · ${BLINDS[S.blind]}` : `Ante ${S.ante + 1}/${S.antes} · ${BLINDS[S.blind]}`;
     const boss = S.boss && BOSS_BY_ID[S.boss];
     $('bossinfo').textContent = boss ? `${boss.icon} ${boss.name}: ${bossText(boss, S.ante)}` : S.blind < 2 ? `Boss: ${BOSS_BY_ID[S.bosses[S.ante]].name}` : '';
     $('coins').textContent = `🪙 ${S.coins}`;
@@ -457,7 +458,10 @@
     $('over').hidden = S.phase !== 'over';
     if (S.phase === 'over') {
       $('overtitle').textContent = S.result === 'victory' ? '🏆 Run complete!' : '🂠 Run over';
-      $('overtext').textContent = S.result === 'victory' ? 'Every target beaten.' : `You reached Ante ${S.ante + 1} · ${BLINDS[S.blind]}.`;
+      $('overtext').textContent = S.result === 'victory'
+        ? `Every target beaten. Keep going in endless: targets grow fast (next boss ${RCCatalogue.target(S.ante + 1, 2).toLocaleString()}).`
+        : `You reached Ante ${S.ante + 1} · ${BLINDS[S.blind]}${S.endless ? ' in endless' : ''}.`;
+      $('endless').hidden = S.result !== 'victory' || !me;
       $('newrun').textContent = 'New run'; $('newrun').onclick = () => socket.emit('newrun');
     }
     renderShop();
@@ -704,7 +708,7 @@
     const h = (tag, text, parent = el, cls) => { const x = document.createElement(tag); if (text !== undefined) x.textContent = text; if (cls) x.className = cls; parent.append(x); return x; };
     const head = h('div', undefined, el, 'shophead');
     h('h2', 'Shop', head); h('span', `🪙 ${S.coins}`, head, 'coins');
-    h('div', `Next: ${BLINDS[nextBlind]} · target ${TARGETS[nextAnte][nextBlind]}${nb ? ` · ${nb.icon} ${nb.name}: ${bossText(nb, nextAnte)}` : ''}`, el, 'nextup');
+    h('div', `Next: ${BLINDS[nextBlind]} · target ${RCCatalogue.target(nextAnte, nextBlind).toLocaleString()}${nb ? ` · ${nb.icon} ${nb.name}: ${bossText(nb, nextAnte)}` : ''}`, el, 'nextup');
     h('div', `Tap to buy · hold for details${RCCatalogue.PRICES_ON ? '' : ' · everything is free for now'}`, el, 'hint');
     const cost = (n) => `🪙 ${RCCatalogue.price(n)}`;
     // a square offer: icon, name, price (or "Sold" / "Used")
