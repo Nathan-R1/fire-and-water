@@ -349,6 +349,7 @@
   }
   function lift() {
     const { el, index, x, y } = hold;
+    $('info').hidden = true; // held long enough to drag: the chip's card (from the first moment) goes
     hold = null;
     el.classList.remove('holding');
     const r = el.getBoundingClientRect();
@@ -489,7 +490,7 @@
       const shown = a.ok ? a.display : list.map((ch) => ({ chip: ch, n: ch.n }));
       for (const d of shown) {
         const id = d.chip.id;
-        m.append(chipEl(d.chip, { as: d.n, sel: selected.has(id), isNew: mine && work.fromHand.has(id), onClick: () => { if (Date.now() - dragEndedAt < 300) return; if (selected.size && !selected.has(id)) moveSelected(i); else toggle(id); } }));
+        m.append(chipEl(d.chip, { as: d.n, sel: selected.has(id), isNew: mine && work.fromHand.has(id), onHold: () => chipInfo(d.chip), onClick: () => { if (Date.now() - dragEndedAt < 300) return; if (selected.size && !selected.has(id)) moveSelected(i); else toggle(id); } }));
       }
       m.addEventListener('click', () => { if (Date.now() - dragEndedAt > 300) moveSelected(i); });
       m.dataset.index = i;
@@ -506,7 +507,7 @@
     const h = $('hand'); h.innerHTML = '';
     h.classList.toggle('target', mine && [...selected].some((id) => !work.hand.includes(id)));
     const handIds = mine && work ? work.hand : c.hand.map((x) => x.id);
-    for (const id of sortChips(handIds)) h.append(chipEl(chips.get(id), { sel: selected.has(id), onClick: () => toggle(id) }));
+    for (const id of sortChips(handIds)) h.append(chipEl(chips.get(id), { sel: selected.has(id), onHold: () => chipInfo(chips.get(id)), onClick: () => toggle(id) }));
     // peek
     $('peek').hidden = !c.peek;
     if (c.peek) { const pk = $('peek'); pk.innerHTML = '👀 Next in the bag: '; for (const ch of c.peek) pk.append(chipEl(ch, { small: true })); }
