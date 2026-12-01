@@ -8,11 +8,16 @@ const Cat = require('../shared/catalogue');
 const { rng } = require('./rng');
 const Bot = require('./bot');
 
-const PROTOCOL = 10;
+const PROTOCOL = 11;
 const ROLES = ['p1', 'p2'];
 const HAND = 14;
 const MAX_HAND = 15; // draw at (or over) this and you put a chip back in the bag after
-const maxHand = (room) => MAX_HAND + (has(room, 'biggrip') ? 2 : 0); // Big Grip: +2
+// the starting bag's own rules (see the catalogue's BAGS)
+const bagRule = (room, key) => (Cat.BAG_BY_ID[room.bagType] || {})[key];
+const maxHand = (room) => (bagRule(room, 'maxHand') || MAX_HAND) + (has(room, 'biggrip') ? 2 : 0); // Big Grip: +2
+const rackSlots = (room) => bagRule(room, 'rack') || Cat.RACK_SLOTS;
+const hard = (room, id) => Cat.atLeast(room.diff, id); // difficulty: this level or above
+const targetOf = (room) => Cat.target(room.ante, room.blind, room.diff);
 const PASSES = 2;
 // Remove can't thin the bag below the opening hands plus a full combat's draws
 const minBag = (room) => HAND * room.roles.length + Cat.DRAWS[0];
@@ -20,7 +25,7 @@ const minBag = (room) => HAND * room.roles.length + Cat.DRAWS[0];
 // score; drawing resets it to ×1. Steady play pays; hoarding with draws costs.
 const MOMENTUM = 0.1;
 
-function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 0, bag = 'classic' } = {}) {
+function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 0, bag = 'classic', diff = 0 } = {}) {
   const roles = mode === 'solo' ? ['p1'] : ROLES.slice();
   const room = {
     code, mode, roles, seed, rand: rng(seed), nextId: 1, events: [],
@@ -33,9 +38,19 @@ function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 
     counts: {}, // meld type -> melds of that type played this run (what the growing power strings count)
     scored: {}, // meld type -> what melds of that type scored on the winning boards, this run
     powerAt: {}, // power string id -> its types' counts when you got it (it grows from there)
+    permanent: [], // power strings that can't be sold (Airline Seat)
+    glass: {},     // power string id -> combats left before it breaks (Glass)
+    spike: 0,      // things bought this shop: draws lost next combat (Diamond Spike)
+    combatNo: 0,   // combats started this run (co-op: who starts alternates)
+    shopsOpened: 0,
   };
   room.bagType = Cat.BAG_BY_ID[bag] ? bag : 'classic';
-  for (const ch of Chips.startingBag(() => room.nextId++, room.bagType)) { room.chips[ch.id] = ch; room.bag.push(ch.id); }
+  room.diff = Number.isInteger(diff) && diff >= 0 && diff < Cat.DIFFICULTIES.length ? diff : 0;
+  const nextId = () => room.nextId++;
+  const start = room.bagType === 'splattered' ? Chips.splatteredBag(nextId, room.rand) : Chips.startingBag(nextId, room.bagType);
+  if (hard(room, 'brickwall')) start.push(Chips.brick(nextId()), Chips.brick(nextId())); // Brick Wall: 2 bricks
+  for (const ch of start) { room.chips[ch.id] = ch; room.bag.push(ch.id); }
+  room.coins = bagRule(room, 'coins') || 0;
   // Gilded: 8 random number chips start enhanced (not Starting: that's the wilds' job)
   if (room.bagType === 'gilded') {
     const enh = Cat.ENHANCEMENTS.map((e) => e.id).filter((e) => e !== 'starting');
@@ -55,7 +70,7 @@ const shuffle = (room, list) => {
 };
 const has = (room, id) => room.rack.includes(id);
 const bossNow = (room) => (room.blind === 2 ? room.bosses[room.ante] : null);
-const rules = (room) => Chips.rulesFor(room.rack, bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, levellerCap: Cat.levellerCap(Cat.target(room.ante, room.blind)), combatCounts: room.combat ? room.combat.counts : {} });
+const rules = (room) => Chips.rulesFor(room.rack, bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, levellerCap: Cat.levellerCap(targetOf(room)), combatCounts: room.combat ? room.combat.counts : {} });
 const bossActive = (room) => (has(room, 'dealerserror') ? null : bossNow(room));
 // a seat is taken by a player here, or by the AI partner
 const seated = (room, r) => !!(room.players[r].socketId || room.players[r].bot);
@@ -75,10 +90,17 @@ function startCombat(room) {
   starters.forEach((id, i) => hands[room.roles[(i + offset) % room.roles.length]].push(id));
   for (const id of starters) pile.splice(pile.indexOf(id), 1);
   for (const r of room.roles) hands[r].push(...pile.splice(0, HAND - hands[r].length));
-  let draws = Cat.drawsFor(room.ante);
+  let draws = bagRule(room, 'draws') || Cat.drawsFor(room.ante);
+  // Diamond Spike: a draw less for everything bought in the shop (at least 1 left)
+  const spiked = Math.min(room.spike, Math.max(0, draws - 1));
+  draws -= spiked;
+  room.spike = 0;
+  // co-op: who starts alternates each combat
+  const first = room.roles[room.combatNo % room.roles.length];
+  room.combatNo++;
   room.combat = {
-    target: Cat.target(room.ante, room.blind), drawsLeft: draws, drawsMax: draws,
-    pile, hands, board: [], score: 0, momentum: 1, turn: room.roles[0], turnNo: 0,
+    target: targetOf(room), drawsLeft: draws, drawsMax: draws,
+    pile, hands, board: [], score: 0, momentum: 1, turn: first, turnNo: 0,
     passesLeft: PASSES, freeDraw: has(room, 'hothand'), recycled: false,
     secondWind: has(room, 'secondwind'), played: new Set(),
     used: [],    // action chips used up this combat (back in the bag next combat)
@@ -89,7 +111,7 @@ function startCombat(room) {
   };
   room.phase = 'combat';
   room.shop = null;
-  ev(room, 'combat', { ante: room.ante, blind: room.blind, target: room.combat.target, boss: bossActive(room) });
+  ev(room, 'combat', { ante: room.ante, blind: room.blind, target: room.combat.target, boss: bossActive(room), first, spiked });
 }
 
 const myTurn = (room, role) => room.phase === 'combat' && room.combat.turn === role && !room.combat.putBack;
@@ -316,7 +338,9 @@ function winCombat(room) {
     interest: Math.min(5, Math.floor(room.coins / 5)),
     gold: gold * 2,
   };
-  room.coins += income.base + income.draws + income.interest + income.gold;
+  // Dining Chair: at most 10 coins a combat
+  income.capped = hard(room, 'dining') && income.base + income.draws + income.interest + income.gold > Cat.INCOME_CAP;
+  room.coins += income.capped ? Cat.INCOME_CAP : income.base + income.draws + income.interest + income.gold;
   // glass chips played this combat may shatter
   const shattered = has(room, 'tempered') ? [] : [...c.played].filter((id) => room.chips[id].enh === 'glass' && room.rand() < 0.25); // Tempered: never
   if (shattered.length) room.bag = room.bag.filter((id) => !shattered.includes(id));
@@ -326,6 +350,12 @@ function winCombat(room) {
     if (a.ok) { const t = Chips.meldType(a.kind, m.length); room.scored[t] = (room.scored[t] || 0) + a.value; }
   }
   ev(room, 'won', { score: c.score, target: c.target, income, shattered: shattered.length });
+  // glass power strings: one combat closer to breaking
+  for (const id of Object.keys(room.glass)) {
+    if (--room.glass[id] > 0) continue;
+    dropPower(room, id);
+    ev(room, 'power-broke', { id });
+  }
   // the winning board, for the clients to show for a moment before the shop
   room.lastCombat = { board: c.board.map((m) => m.map((id) => ({ ...room.chips[id] }))), score: c.score, target: c.target, momentum: c.momentum };
   if (!room.endless && room.ante === Cat.TARGETS.length - 1 && room.blind === 2) {
@@ -356,24 +386,45 @@ function offerPower(room, n) {
   }
   return out;
 }
+// Airline Seat / Glass: a power string may come permanent (can't be sold) or glass (breaks
+// after 3 combats). Rolled when it's offered.
+const rollFlags = (room) => ({
+  permanent: hard(room, 'airline') && room.rand() < Cat.PERMANENT_CHANCE,
+  glass: hard(room, 'glass') && room.rand() < Cat.GLASS_CHANCE,
+});
+const flagsFor = (room, ids) => ids.map((id) => (id && id !== Cat.LEVELUP.id ? rollFlags(room) : {}));
 // The shop's 2 packs: each a chip pack, or (1 in 5) a power bag.
 const offerPacks = (room) => [0, 1].map(() => ({ kind: room.rand() < Cat.POWERBAG.chance ? 'power' : 'chip', options: null, taken: false }));
 // A power string joins the rack; the growing ones count from now.
-function addPower(room, id) {
+function addPower(room, id, flags = {}) {
   room.rack.push(id);
+  if (flags.permanent) room.permanent.push(id);
+  if (flags.glass) room.glass[id] = Cat.GLASS_LIFE;
   if (Chips.EFFECTS[id]) room.powerAt[id] = Chips.EFFECTS[id].types.reduce((a, t) => a + (room.counts[t] || 0), 0);
 }
 const offerEnh = (room) => shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id)).slice(0, 2);
 // Two random services, each good for one use; an Enhance comes with its 2 enhancements to choose from.
-const offerServices = (room) => shuffle(room, Cat.SERVICES.map((x) => x.id)).slice(0, 2)
+// A power string leaves the rack (sold or broken).
+function dropPower(room, id) {
+  room.rack = room.rack.filter((x) => x !== id);
+  room.permanent = room.permanent.filter((x) => x !== id);
+  delete room.glass[id];
+  delete room.powerAt[id];
+}
+// (Creative: no Remove, ever)
+const offerServices = (room) => shuffle(room, Cat.SERVICES.map((x) => x.id).filter((id) => !(id === 'remove' && bagRule(room, 'noRemove')))).slice(0, 2)
   .map((id) => ({ id, used: false, ...(id === 'enhance' ? { enh: offerEnh(room) } : {}) }));
 
 function openShop(room) {
+  room.shopsOpened++;
+  // Creative: the first shop is 3 Level Ups and nothing else
+  const creative = bagRule(room, 'firstShop') === 'levelups' && room.shopsOpened === 1;
+  const power = creative ? [Cat.LEVELUP.id, Cat.LEVELUP.id, Cat.LEVELUP.id] : offerPower(room, 2);
   room.shop = {
-    power: offerPower(room, 2),
-    packs: offerPacks(room),
-    services: offerServices(room),
-    rerolls: 0, ready: {},
+    power, flags: flagsFor(room, power),
+    packs: creative ? [] : offerPacks(room),
+    services: creative ? [] : offerServices(room),
+    rerolls: 0, ready: {}, noReroll: creative,
   };
   room.phase = 'shop';
   room.combat = null;
@@ -389,25 +440,26 @@ function buyPower(room, role, i, type) {
   if (s.power[i] === Cat.LEVELUP.id) {
     if (!Chips.TYPES.includes(type) || !canPay(room, Cat.LEVELUP.cost)) return false;
     pay(room, Cat.LEVELUP.cost);
+    room.spike++;
     room.levels[type] = (room.levels[type] || 0) + 1;
     s.power[i] = null;
     ev(room, 'levelup', { role, meld: type, level: room.levels[type] });
     return true;
   }
-  if (room.rack.length >= Cat.RACK_SLOTS) return false;
+  if (room.rack.length >= rackSlots(room)) return false;
   const p = Cat.POWER_BY_ID[s.power[i]];
   if (!canPay(room, p.cost)) return false;
   pay(room, p.cost);
-  addPower(room, p.id);
+  room.spike++;
+  addPower(room, p.id, (s.flags || [])[i]);
   s.power[i] = null;
   ev(room, 'bought', { role, id: p.id });
   return true;
 }
 
 function sell(room, role, id) {
-  if (room.phase !== 'shop' || !room.rack.includes(id)) return false;
-  room.rack = room.rack.filter((x) => x !== id);
-  delete room.powerAt[id];
+  if (room.phase !== 'shop' || !room.rack.includes(id) || room.permanent.includes(id)) return false; // permanent: can't be sold
+  dropPower(room, id);
   room.coins += Math.floor(Cat.price(Cat.POWER_BY_ID[id].cost) / 2);
   ev(room, 'sold', { role, id });
   return true;
@@ -424,11 +476,12 @@ function openPack(room, role, i) {
   const P = pk && pk.kind === 'power' ? Cat.POWERBAG : Cat.PACK;
   if (room.phase !== 'shop' || !pk || pk.options || !canPay(room, P.cost)) return false;
   pay(room, P.cost);
+  room.spike++;
   // a power bag: 3 power strings, rolled like the shop's
   if (pk.kind === 'power') {
     const ids = [];
     for (let k = 0; k < 3; k++) { const id = rollPower(room, ids); if (id) ids.push(id); }
-    pk.options = ids.map((id) => ({ power: id }));
+    pk.options = ids.map((id) => ({ power: id, ...rollFlags(room) }));
     return true;
   }
   // each of the 3: an action chip (1 in 4), a wild (1 in 10), or an enhanced number chip
@@ -448,8 +501,8 @@ function pickPack(room, role, i, k) {
   if (room.phase !== 'shop' || !pk || !pk.options || pk.taken || !pk.options[k]) return false;
   if (pk.options[k].power) {
     const id = pk.options[k].power;
-    if (room.rack.length >= Cat.RACK_SLOTS || room.rack.includes(id)) return false;
-    addPower(room, id);
+    if (room.rack.length >= rackSlots(room) || room.rack.includes(id)) return false;
+    addPower(room, id, pk.options[k]);
     pk.taken = true;
     ev(room, 'bought', { role, id });
     return true;
@@ -483,18 +536,20 @@ function service(room, role, msg) {
     default: return false;
   }
   pay(room, sv.cost);
+  room.spike++;
   offer.used = true;
   ev(room, 'service', { role, kind: sv.id, chip: { ...ch }, enh: sv.id === 'enhance' ? msg.arg : null });
   return true;
 }
 
 function reroll(room, role) {
-  if (room.phase !== 'shop') return false;
+  if (room.phase !== 'shop' || room.shop.noReroll) return false; // (Creative's first shop: just the Level Ups)
   const cost = Cat.REROLL.cost + room.shop.rerolls;
   if (!canPay(room, cost)) return false;
   pay(room, cost);
   room.shop.rerolls++;
   room.shop.power = offerPower(room, 2);
+  room.shop.flags = flagsFor(room, room.shop.power);
   room.shop.services = offerServices(room);
   return true;
 }
@@ -606,7 +661,8 @@ function snapshot(room, role) {
   const out = {
     v: PROTOCOL, mode: room.mode, roles: room.roles, me: role, present: present(room), bots: room.roles.filter((r) => room.players[r].bot),
     phase: room.phase, result: room.result, ante: room.ante, blind: room.blind, antes: Cat.TARGETS.length, endless: !!room.endless,
-    bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length, bagType: room.bagType, minBag: minBag(room),
+    bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length, bagType: room.bagType, diff: room.diff, rackSlots: rackSlots(room),
+    permanent: room.permanent.slice(), glass: { ...room.glass }, spike: room.spike, minBag: minBag(room),
     levels: { ...room.levels }, counts: { ...room.counts }, scored: { ...room.scored }, powerAt: { ...room.powerAt },
     last: room.phase !== 'combat' ? room.lastCombat || null : null,
     bag: room.bag.map(chip), // the full bag (every chip the team owns, in play or not)
@@ -638,5 +694,5 @@ function snapshot(room, role) {
 
 module.exports = {
   PROTOCOL, ROLES, HAND, MAX_HAND, minBag, MOMENTUM, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
-  goEndless, addPower, setBot, botDue, botAct, endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
+  goEndless, addPower, rackSlots, setBot, botDue, botAct, endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
 };

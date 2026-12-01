@@ -4,8 +4,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const CODE_RE = /^[A-Z0-9]{4,8}$/;
-  const PANELS = { '#host': 'host', '#fw': 'fw', '#bb': 'bb', '#rc': 'rc', '#rcbag': 'rcbag' };
-  const PARENT = { host: '', fw: '#host', bb: '#host', rc: '#host', rcbag: '#rc' };
+  const PANELS = { '#host': 'host', '#fw': 'fw', '#bb': 'bb', '#rc': 'rc', '#rcbag': 'rcbag', '#rcdiff': 'rcdiff' };
+  const PARENT = { host: '', fw: '#host', bb: '#host', rc: '#host', rcbag: '#rc', rcdiff: '#rcbag' };
 
   const showPanel = () => {
     const want = PANELS[location.hash] || 'home';
@@ -34,6 +34,7 @@
       const p = new URLSearchParams({ room: code });
       if (b.dataset.mode) p.set('mode', b.dataset.mode);
       if (b.dataset.bag) p.set('bag', b.dataset.bag);
+      if (b.dataset.diff) p.set('diff', b.dataset.diff);
       location.href = `/${game}/?${p}`;
     } catch {
       b.disabled = false;
@@ -42,21 +43,36 @@
   });
   for (const b of document.querySelectorAll('[data-start]')) start(b);
 
-  // Rummy Club: co-op or solo, then the starting bag (the list is the game's own catalogue).
+  // Rummy Club: co-op or solo, then the starting bag, then the difficulty (the lists are the
+  // game's own catalogue).
+  const option = (item, extra) => {
+    const x = document.createElement('button');
+    x.type = 'button'; x.className = 'bag-option';
+    x.innerHTML = '<span class="bag-icon"></span><span class="bag-text"><b></b><small></small></span>';
+    x.querySelector('.bag-icon').textContent = item.icon;
+    x.querySelector('b').textContent = item.name;
+    x.querySelector('small').textContent = extra || item.desc;
+    return x;
+  };
+  const cat = self.RCCatalogue || { BAGS: [{ id: 'classic', icon: '🎒', name: 'Classic', desc: '' }], DIFFICULTIES: [{ id: 'sofa', icon: '🛋', name: 'Sofa', desc: '' }] };
   for (const b of document.querySelectorAll('[data-rcmode]')) {
     b.addEventListener('click', () => {
       const list = $('rcbags');
       list.innerHTML = '';
-      const bags = (self.RCCatalogue && RCCatalogue.BAGS) || [{ id: 'classic', icon: '🎒', name: 'Classic', desc: '' }];
-      for (const bag of bags) {
-        const x = document.createElement('button');
-        x.type = 'button'; x.className = 'bag-option';
-        Object.assign(x.dataset, { start: 'rummy', mode: b.dataset.rcmode, bag: bag.id });
-        x.innerHTML = '<span class="bag-icon"></span><span class="bag-text"><b></b><small></small></span>';
-        x.querySelector('.bag-icon').textContent = bag.icon;
-        x.querySelector('b').textContent = bag.name;
-        x.querySelector('small').textContent = bag.desc;
-        start(x);
+      for (const bag of cat.BAGS) {
+        const x = option(bag);
+        x.addEventListener('click', () => {
+          const dl = $('rcdiffs');
+          dl.innerHTML = '';
+          cat.DIFFICULTIES.forEach((d, i) => {
+            const y = option(d, i ? `${d.desc}${i > 1 ? ' And all the above.' : ''}` : d.desc);
+            Object.assign(y.dataset, { start: 'rummy', mode: b.dataset.rcmode, bag: bag.id, diff: String(i) });
+            y.classList.add(`diff-${i}`);
+            start(y);
+            dl.append(y);
+          });
+          location.hash = 'rcdiff';
+        });
         list.append(x);
       }
       location.hash = 'rcbag';

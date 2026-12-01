@@ -8,7 +8,7 @@ const Chips = require('../shared/chips');
 // Every meld worth trying from these chips: sets/flushes by number, runs by colour, with
 // the wilds filling gaps. Returns arrays of chip ids.
 function candidates(ids, chips, rules) {
-  const all = ids.map((id) => chips[id]).filter((c) => !c.action);
+  const all = ids.map((id) => chips[id]).filter((c) => !c.action && !c.brick);
   const wilds = all.filter((c) => Chips.isWild(c, rules));
   const nat = all.filter((c) => !Chips.isWild(c, rules));
   const out = [];
@@ -81,9 +81,11 @@ function plan(board, hand, chips, rules) {
 // Hand full after a draw: put back the chip that helps least (action chips first, as the
 // bot doesn't use them; never a wild).
 function putBackChoice(hand, chips, rules) {
+  const brick = hand.find((id) => chips[id].brick); // a dud: always the first to go
+  if (brick) return brick;
   const action = hand.find((id) => chips[id].action);
   if (action) return action;
-  const nat = hand.filter((id) => !Chips.isWild(chips[id], rules));
+  const nat = hand.filter((id) => !Chips.isWild(chips[id], rules) && !chips[id].brick);
   if (!nat.length) return hand[hand.length - 1];
   const use = (id) => {
     const c = chips[id];

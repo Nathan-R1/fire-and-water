@@ -69,7 +69,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
           if (codes.gameOf(code) !== GAME) return socket.emit('error-msg', 'No game with that code');
           if (rooms.size >= MAX_ROOMS) return socket.emit('error-msg', 'The server is busy. Try again soon');
           codes.claim(code, GAME);
-          e = { state: game.createRoom(code, { mode: msg.mode === 'solo' ? 'solo' : 'coop', bag: Cat.BAG_BY_ID[msg.bag] ? msg.bag : 'classic' }), sockets: new Map() };
+          e = { state: game.createRoom(code, { mode: msg.mode === 'solo' ? 'solo' : 'coop', bag: Cat.BAG_BY_ID[msg.bag] ? msg.bag : 'classic', diff: Number(msg.diff) | 0 }), sockets: new Map() };
           rooms.set(code, e);
         }
         entry = e;
@@ -112,7 +112,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
     on('newrun', mine(() => {
       if (entry.state.phase !== 'over') return;
       const old = entry.state;
-      entry.state = game.createRoom(old.code, { mode: old.mode, bag: old.bagType });
+      entry.state = game.createRoom(old.code, { mode: old.mode, bag: old.bagType, diff: old.diff });
       for (const r of entry.state.roles) if (old.players[r]) Object.assign(entry.state.players[r], { socketId: old.players[r].socketId, token: old.players[r].token, bot: old.players[r].bot });
       entry.state.watching = { ...old.watching }; // a new run in the same lobby keeps your choices
     }));

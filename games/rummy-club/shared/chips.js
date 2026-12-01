@@ -91,7 +91,7 @@
   const isWild = (ch, rules) => ch.wild || (rules.lucky7 && ch.n === 7);
   const anyColour = (ch) => ch.enh === 'glass' || ch.enh === 'plastic';
   // a wild is worth 1; a Lucky Seven 7 still 7; plus what Polisher has added to it
-  const chipValue = (ch) => (ch.wild ? 1 : ch.n) + (ch.plus || 0);
+  const chipValue = (ch) => (ch.brick ? 0 : ch.wild ? 1 : ch.n) + (ch.plus || 0);
 
   // Is this a valid set? Returns { ok, reason, display } (display: [{ chip, n, c }]).
   function asSet(chips, rules) {
@@ -188,6 +188,7 @@
 
   // A meld: valid as a set or a run (the better one if both)? { ok, kind, value, display, reason }
   function analyse(chips, rules) {
+    if (chips.some((c) => c.brick)) return { ok: false, reason: 'Bricks can\'t be played in a meld' };
     if (chips.some((c) => c.action)) return { ok: false, reason: 'Action chips are used on their own, not in melds' };
     if (rules.purist && chips.some((c) => c.wild)) return { ok: false, reason: 'Wilds can\'t be played against The Purist' };
     const set = asSet(chips, rules), run = asRun(chips, rules), flush = asFlush(chips, rules);
@@ -215,6 +216,18 @@
 
   // The starting bag: 1–13 in each colour, once, and 2 wilds (54 chips): small enough that
   // a chip you change turns up often.
+  const brick = (id) => ({ id, n: null, c: null, wild: false, enh: null, brick: true });
+  // Splattered: 54 chips, each one of the 54 kinds (52 numbers, a wild, a brick) at random.
+  function splatteredBag(nextId, rand) {
+    const bag = [];
+    for (let k = 0; k < 54; k++) {
+      const i = Math.floor(rand() * 54);
+      if (i < 52) bag.push({ id: nextId(), n: (i % 13) + 1, c: COLORS[Math.floor(i / 13)], wild: false, enh: null });
+      else if (i === 52) bag.push({ id: nextId(), n: null, c: null, wild: true, enh: null });
+      else bag.push(brick(nextId()));
+    }
+    return bag;
+  }
   // type: the starting bag picked when hosting (see the catalogue's BAGS); Gilded's
   // enhancements are added by the room (it has the random numbers).
   function startingBag(nextId, type = 'classic') {
@@ -223,15 +236,18 @@
       gilded: { copies: 1, colours: COLORS, from: 1, wilds: 2 },
       big: { copies: 2, colours: COLORS, from: 1, wilds: 2 },
       wild: { copies: 1, colours: COLORS, from: 1, wilds: 6 },
-      twotone: { copies: 2, colours: ['r', 'b'], from: 1, wilds: 2 },
-      black: { copies: 2, colours: ['k', 'b'], from: 1, wilds: 2 },
+      black: { copies: 2, colours: ['k', 'b'], from: 1, wilds: 0, bricks: 2 },
+      creative: { copies: 1, colours: COLORS, from: 1, wilds: 2, bricks: 2 },
+      gold: { copies: 1, colours: COLORS, from: 1, wilds: 2 },
+      powerhouse: { copies: 1, colours: COLORS, from: 1, wilds: 2 },
       court: { copies: 2, colours: COLORS, from: 7, wilds: 2 },
     }[type] || { copies: 1, colours: COLORS, from: 1, wilds: 2 };
     const bag = [];
     for (let k = 0; k < shape.copies; k++) for (const c of shape.colours) for (let n = shape.from; n <= 13; n++) bag.push({ id: nextId(), n, c, wild: false, enh: null });
     for (let k = 0; k < shape.wilds; k++) bag.push({ id: nextId(), n: null, c: null, wild: true, enh: null });
+    for (let k = 0; k < (shape.bricks || 0); k++) bag.push(brick(nextId()));
     return bag;
   }
 
-  return { COLORS, COLOR_NAME, powerValue, crowdX, TYPES, TYPE_NAME, RUNS, SETS, LEVEL, EFFECTS, meldType, playedSince, typeMult, typeChips, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag };
+  return { COLORS, COLOR_NAME, powerValue, crowdX, TYPES, TYPE_NAME, RUNS, SETS, LEVEL, EFFECTS, meldType, playedSince, typeMult, typeChips, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag, splatteredBag, brick };
 });

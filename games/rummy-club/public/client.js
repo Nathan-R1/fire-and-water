@@ -4,7 +4,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, ACTION_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
-  const PROTOCOL = 10;
+  const PROTOCOL = 11;
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
@@ -54,6 +54,7 @@
     const act = ch.action && ACTION_BY_ID[ch.action];
     const enh = ch.enh && ENH_BY_ID[ch.enh];
     const extra = (enh ? ` ${enh.icon} ${enh.name}: ${enh.desc}` : '') + (ch.plus ? ` Polished: +${ch.plus} points.` : '');
+    if (ch.brick) return showInfo(RCCatalogue.BRICK.icon, RCCatalogue.BRICK.name, 'dud chip', RCCatalogue.BRICK.desc, '');
     if (act) return showInfo(act.icon, act.name, 'action chip', `${act.desc} Play it on its own (tap it, then Use); used up for that combat.${extra}`, 'action');
     if (ch.wild) return showInfo('★', 'Wild', 'wild chip', `Stands in for any chip in a meld. Worth ${1 + (ch.plus || 0)} points.${extra}`, 'wild');
     showInfo(String(ch.n), `${RCChips.COLOR_NAME[ch.c]} ${ch.n}`, enh ? `${enh.name} chip` : 'chip', `Worth ${ch.n + (ch.plus || 0)} points.${extra}`, enh ? 'uncommon' : '');
@@ -66,12 +67,16 @@
     return v.x !== undefined ? `×${v.x}` : `+${v.chips} points`;
   }
   // A power string's card (in the shop you can sell it from here).
-  function powerInfo(id, buy) {
+  // flags: an offer's { permanent, glass } (owned ones use the room's)
+  function powerInfo(id, buy, flags) {
     const p = POWER_BY_ID[id];
-    const sell = S && S.phase === 'shop' && S.rack.includes(id) ? { label: `Sell · 🪙 ${Math.floor(RCCatalogue.price(p.cost) / 2)}`, fn: () => socket.emit('sell', id) } : null;
+    const owned = S && S.rack.includes(id);
+    const permanent = owned ? S.permanent.includes(id) : flags && flags.permanent;
+    const glass = owned ? S.glass[id] : flags && flags.glass ? RCCatalogue.GLASS_LIFE : 0;
+    const sell = S && S.phase === 'shop' && owned && !permanent ? { label: `Sell · 🪙 ${Math.floor(RCCatalogue.price(p.cost) / 2)}`, fn: () => socket.emit('sell', id) } : null;
     // the growing ones: how far they've got
-    const g = S && S.rack.includes(id) ? growthText(id) : null;
-    const now = g ? ` Now ${g}.` : '';
+    const g = owned ? growthText(id) : null;
+    const now = (g ? ` Now ${g}.` : '') + (permanent ? ' 🔒 Permanent: it can\'t be sold.' : '') + (glass ? ` ⏳ Glass: breaks after ${glass} more combat${glass === 1 ? '' : 's'}.` : '');
     showInfo(p.icon, p.name, `${p.rarity} power string`, p.desc + now, p.rarity, buy || sell);
   }
 
@@ -113,7 +118,8 @@
     try { sessionStorage.setItem('rc-token', token); } catch {}
   }
   const startBag = params.get('bag') || 'classic';
-  socket.on('connect', () => socket.emit('join', { code, mode: startMode, bag: startBag, v: PROTOCOL, token }));
+  const startDiff = Number(params.get('diff')) || 0;
+  socket.on('connect', () => socket.emit('join', { code, mode: startMode, bag: startBag, diff: startDiff, v: PROTOCOL, token }));
   socket.on('reload', () => { $('over').hidden = false; $('overtitle').textContent = 'New version'; $('overtext').textContent = 'Reload to keep playing.'; $('newrun').textContent = 'Reload'; $('newrun').onclick = () => location.reload(); });
   socket.on('error-msg', (m) => flash(esc(m), 4000));
   socket.on('joined', (m) => {
@@ -133,7 +139,7 @@
   // hold (or tap) the boss name at the top for what this ante's boss does
   tapHold($('bossinfo'), () => bossCard(), () => bossCard());
   // A boss's rule for an ante (The Leveller's cap depends on it).
-  const bossText = (b, ante) => (b.id === 'leveller' ? `Every meld's mult is at most ×${RCCatalogue.levellerCap(RCCatalogue.target(ante, 2))}.` : b.desc);
+  const bossText = (b, ante) => (b.id === 'leveller' ? `Every meld's mult is at most ×${RCCatalogue.levellerCap(RCCatalogue.target(ante, 2, S && S.diff))}.` : b.desc);
   function bossCard() {
     if (!S || !S.bosses) return;
     const b = BOSS_BY_ID[S.bosses[S.ante]];
@@ -141,6 +147,14 @@
     const when = S.blind < 2 ? `ante ${S.ante + 1} boss · up in ${2 - S.blind} combat${S.blind === 1 ? '' : 's'}` : S.boss ? 'this combat\'s boss' : 'this combat\'s boss · cancelled by Dealer\'s Error';
     showInfo(b.icon, b.name, when, b.id === 'leveller' ? `${bossText(b, S.ante)} (The cap grows with the ante: the target ÷ 300.)` : b.desc, 'rare');
   }
+  // ⚙ → Difficulty: the level, every rule it brings (each level adds to the ones above), and the bag's own
+  $('diffbtn').addEventListener('click', () => {
+    if (!S) return;
+    const D = RCCatalogue.DIFFICULTIES, d = D[S.diff || 0], bag = RCCatalogue.BAG_BY_ID[S.bagType];
+    const rules = D.slice(1, (S.diff || 0) + 1).map((x) => `${x.icon} ${x.name}: ${x.desc}`);
+    showInfo(d.icon, `Difficulty: ${d.name}`, `level ${(S.diff || 0) + 1} of ${D.length}`,
+      `${rules.length ? rules.join('\n') : 'No modifiers.'}\n\nBag: ${bag ? `${bag.icon} ${bag.name}: ${bag.desc}` : 'Classic'}`, 'rare');
+  });
   $('devwin').addEventListener('click', () => socket.emit('dev-win'));
   $('devcoins').addEventListener('click', () => socket.emit('dev-coins'));
   $('devpower').addEventListener('click', () => pickFrom('Give a power string (debug)', RCCatalogue.POWER.map((p) => ({ label: `${p.icon} ${p.name} · ${p.rarity}`, value: p.id })), (id) => socket.emit('dev-power', id)));
@@ -157,8 +171,9 @@
       flash(`${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b><br>Momentum ×${e.momentum.toFixed(1)}${(e.grew || []).map((x) => `<br>${POWER_BY_ID[x.id].icon} ${POWER_BY_ID[x.id].name} grew: ${x.x ? `×${x.x}` : `+${x.chips} points`}`).join('')}${e.polished ? `<br>🧽 ${e.polished} chip${e.polished > 1 ? 's' : ''} polished: +10 for good` : ''}`, (e.grew && e.grew.length) || e.polished ? 2200 : 1500);
     } else if (e.type === 'rejected' && e.role === me) showMsg(e.reason);
     else if (e.type === 'drew') { if (e.lostMomentum) flash(`${who(e.role)} drew: momentum ${e.momentum > 1 ? 'halved' : 'back'} to ×${(e.momentum || 1).toFixed(1)}`, 1300); else if (e.role !== me) flash(`${who(e.role)} drew a chip`, 900); }
-    else if (e.type === 'won') flash(`<b>Target beaten!</b> ${e.score} / ${e.target}<br>🪙 +${e.income.base + e.income.draws + e.income.interest + e.income.gold}${e.shattered ? `<br>${e.shattered} glass chip${e.shattered > 1 ? 's' : ''} shattered` : ''}`, 2800);
-    else if (e.type === 'combat') flash(`<b>Ante ${e.ante + 1} · ${BLINDS[e.blind]}</b><br>Target ${e.target}${e.boss ? `<br>${BOSS_BY_ID[e.boss].icon} ${BOSS_BY_ID[e.boss].name}: ${bossText(BOSS_BY_ID[e.boss], e.ante)}` : ''}`, 2600);
+    else if (e.type === 'won') flash(`<b>Target beaten!</b> ${e.score} / ${e.target}<br>🪙 +${e.income.capped ? `${RCCatalogue.INCOME_CAP} (capped: Dining Chair)` : e.income.base + e.income.draws + e.income.interest + e.income.gold}${e.shattered ? `<br>${e.shattered} glass chip${e.shattered > 1 ? 's' : ''} shattered` : ''}`, 2800);
+    else if (e.type === 'power-broke') flash(`⏳ ${POWER_BY_ID[e.id].icon} ${POWER_BY_ID[e.id].name} was glass: it broke`, 2400);
+    else if (e.type === 'combat') flash(`<b>Ante ${e.ante + 1} · ${BLINDS[e.blind]}</b><br>Target ${e.target.toLocaleString()}${S && S.mode === 'coop' && e.first ? `<br>${e.first === me ? 'You start' : `${aiOn() ? 'The AI' : 'Your partner'} starts`}` : ''}${e.spiked ? `<br>💎 ${e.spiked} draw${e.spiked > 1 ? 's' : ''} fewer (Diamond Spike)` : ''}${e.boss ? `<br>${BOSS_BY_ID[e.boss].icon} ${BOSS_BY_ID[e.boss].name}: ${bossText(BOSS_BY_ID[e.boss], e.ante)}` : ''}`, 2600);
     else if (e.type === 'freedraw' && e.first) flash(`${lastScored}<br>🎁 <b>Free solo draw</b><br><small>In solo, every turn you play draws you a chip: no draw spent, Momentum kept.</small>`, 3200);
     else if (e.type === 'refilled') flash(`${lastScored}<br>🎉 ${who(e.role)} played out the whole hand: ${e.count} fresh chips`, 2600);
     else if (e.type === 'tax') flash('🧾 The Tax takes a draw', 1200);
@@ -244,7 +259,7 @@
     previewTimer = setTimeout(() => { if (myTurn() && work) socket.emit('preview', work.board); }, 150);
   }
 
-  const rules = () => RCChips.rulesFor(S.rack, S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt, levellerCap: RCCatalogue.levellerCap(RCCatalogue.target(S.ante, S.blind)), combatCounts: S.combat ? S.combat.counts : {} });
+  const rules = () => RCChips.rulesFor(S.rack, S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt, levellerCap: RCCatalogue.levellerCap(RCCatalogue.target(S.ante, S.blind, S.diff)), combatCounts: S.combat ? S.combat.counts : {} });
   // move the selected chips into a meld (index), a new meld (-1), or back to your hand ('hand')
   function moveSelected(to) {
     if (!myTurn() || !selected.size) return;
@@ -414,8 +429,8 @@
   function chipEl(ch, opts = {}) {
     const d = document.createElement('div');
     const act = ch.action && ACTION_BY_ID[ch.action];
-    d.className = `chip ${act ? 'action' : ch.wild ? 'wild' : ch.c}${ch.enh ? ` enh-${ch.enh}` : ''}${opts.small ? ' sm' : ''}`;
-    d.textContent = act ? act.icon : ch.wild ? '★' : ch.n;
+    d.className = `chip ${ch.brick ? 'brick' : act ? 'action' : ch.wild ? 'wild' : ch.c}${ch.enh ? ` enh-${ch.enh}` : ''}${opts.small ? ' sm' : ''}`;
+    d.textContent = ch.brick ? RCCatalogue.BRICK.icon : act ? act.icon : ch.wild ? '★' : ch.n;
     if (act) d.title = `${act.name}: ${act.desc}`;
     if (opts.as && ch.wild) { const a = document.createElement('span'); a.className = 'as'; a.textContent = opts.as; d.append(a); }
     if (ch.plus) { const p = document.createElement('span'); p.className = 'plus'; p.textContent = `+${ch.plus}`; d.append(p); }
@@ -429,7 +444,7 @@
   }
   const ORDER = { r: 0, b: 1, y: 2, k: 3 };
   // chip objects (the bag, pickers) in the hand's order: numbers, then wilds, then action chips
-  const sortObjs = (list) => list.slice().sort((x, y) => (x.action ? 1 : 0) - (y.action ? 1 : 0) || (x.wild - y.wild)
+  const sortObjs = (list) => list.slice().sort((x, y) => (x.brick ? 1 : 0) - (y.brick ? 1 : 0) || (x.action ? 1 : 0) - (y.action ? 1 : 0) || (x.wild - y.wild)
     || (sortBy === 'colour' ? (ORDER[x.c] - ORDER[y.c]) || (x.n - y.n) : (x.n - y.n) || (ORDER[x.c] - ORDER[y.c])));
   const sortChips = (ids) => ids.slice().sort((a, b) => {
     const x = chips.get(a), y = chips.get(b);
@@ -442,6 +457,7 @@
     if (drag) { renderPending = true; return; } // don't rebuild the board under a meld being dragged
     // HUD
     const c = S.combat;
+    { const d = RCCatalogue.DIFFICULTIES[S.diff || 0]; $('diffbtn').textContent = `${d.icon} Difficulty: ${d.name}`; }
     $('aibtn').hidden = S.mode !== 'coop' || !me;
     $('aibtn').textContent = `🤖 AI partner: ${aiOn() ? 'on' : 'off'}`;
     $('aibtn').title = aiOn() ? 'Turn the AI off (you\'ll play alone until a partner joins)' : S.present.includes(partnerRole()) ? 'Your partner\'s seat is taken by a player' : 'Let the AI play your partner\'s seat until someone joins';
@@ -455,6 +471,8 @@
       const d = document.createElement('div'); d.className = 'pchip'; d.textContent = p.icon; d.title = `${p.name}: ${p.desc}`;
       const gt = growthText(id);
       if (gt) { const b = document.createElement('span'); b.className = 'grow'; b.textContent = gt.replace(' points', ''); d.append(b); }
+      const tag = S.permanent.includes(id) ? '🔒' : S.glass[id] ? `⏳${S.glass[id]}` : '';
+      if (tag) { const b = document.createElement('span'); b.className = 'ptag'; b.textContent = tag; d.append(b); }
       d.addEventListener('click', () => powerInfo(id));
       rack.append(d);
     }
@@ -462,7 +480,7 @@
     if (S.phase === 'over') {
       $('overtitle').textContent = S.result === 'victory' ? '🏆 Run complete!' : '🂠 Run over';
       $('overtext').textContent = S.result === 'victory'
-        ? `Every target beaten. Keep going in endless: targets grow fast (next boss ${RCCatalogue.target(S.ante + 1, 2).toLocaleString()}).`
+        ? `Every target beaten. Keep going in endless: targets grow fast (next boss ${RCCatalogue.target(S.ante + 1, 2, S.diff).toLocaleString()}).`
         : `You reached Ante ${S.ante + 1} · ${BLINDS[S.blind]}${S.endless ? ' in endless' : ''}.`;
       $('endless').hidden = S.result !== 'victory' || !me;
       $('newrun').textContent = 'New run'; $('newrun').onclick = () => socket.emit('newrun');
@@ -725,7 +743,7 @@
     const h = (tag, text, parent = el, cls) => { const x = document.createElement(tag); if (text !== undefined) x.textContent = text; if (cls) x.className = cls; parent.append(x); return x; };
     const head = h('div', undefined, el, 'shophead');
     h('h2', 'Shop', head); h('span', `🪙 ${S.coins}`, head, 'coins');
-    h('div', `Next: ${BLINDS[nextBlind]} · target ${RCCatalogue.target(nextAnte, nextBlind).toLocaleString()}${nb ? ` · ${nb.icon} ${nb.name}: ${bossText(nb, nextAnte)}` : ''}`, el, 'nextup');
+    h('div', `Next: ${BLINDS[nextBlind]} · target ${RCCatalogue.target(nextAnte, nextBlind, S.diff).toLocaleString()}${nb ? ` · ${nb.icon} ${nb.name}: ${bossText(nb, nextAnte)}` : ''}`, el, 'nextup');
     h('div', `Tap to buy · hold for details${RCCatalogue.PRICES_ON ? '' : ' · everything is free for now'}`, el, 'hint');
     const cost = (n) => `🪙 ${RCCatalogue.price(n)}`;
     // a square offer: icon, name, price (or "Sold" / "Used")
@@ -739,8 +757,8 @@
     };
     const section = (title) => { h('h3', title); return h('div', undefined, el, 'offers'); };
 
-    const full = S.rack.length >= RCCatalogue.RACK_SLOTS;
-    const pr = section(`Power strings · ${S.rack.length}/${RCCatalogue.RACK_SLOTS}`);
+    const full = S.rack.length >= S.rackSlots;
+    const pr = section(`Power strings · ${S.rack.length}/${S.rackSlots}`);
     sh.power.forEach((id, i) => {
       if (!id) return offer(pr, '✓', 'Bought', '', { done: 'Sold', hold: () => {}, key: `power${i}` });
       if (id === RCCatalogue.LEVELUP.id) {
@@ -751,12 +769,14 @@
         return offer(pr, L.icon, L.name, cost(L.cost), { key: `power${i}`, tier: 'uncommon', tap: pick, hold: () => showInfo(L.icon, L.name, 'meld level', L.desc, 'uncommon', { label: `Pick a meld type · ${cost(L.cost)}`, fn: pick }) });
       }
       const p = POWER_BY_ID[id];
-      const buy = () => (full ? flash(`Your power strings are full (${RCCatalogue.RACK_SLOTS}): open the bag and tap one to sell it`, 2500) : socket.emit('buy', i));
-      offer(pr, p.icon, p.name, cost(p.cost), { key: `power${i}`, tier: p.rarity, tap: buy, hold: () => powerInfo(id, { label: `Buy · ${cost(p.cost)}`, fn: buy }) });
+      const fl = (sh.flags || [])[i] || {};
+      const tagged = `${fl.permanent ? '🔒 ' : ''}${fl.glass ? '⏳ ' : ''}`;
+      const buy = () => (full ? flash(`Your power strings are full (${S.rackSlots}): open the bag and tap one to sell it`, 2500) : socket.emit('buy', i));
+      offer(pr, p.icon, tagged + p.name, cost(p.cost), { key: `power${i}`, tier: p.rarity, tap: buy, hold: () => powerInfo(id, { label: `Buy · ${cost(p.cost)}`, fn: buy }, fl) });
     });
     if (!sh.power.length) h('div', 'Nothing left to offer.', pr, 'none');
 
-    const pk = section('Packs');
+    const pk = sh.packs.length ? section('Packs') : null;
     sh.packs.forEach((p, i) => {
       const power = p.kind === 'power';
       const P = power ? RCCatalogue.POWERBAG : RCCatalogue.PACK;
@@ -768,7 +788,7 @@
       offer(pk, P.icon, P.name, cost(P.cost), { tap: () => { myPack = i; socket.emit('open-pack', i); }, hold: info, key: `pack${i}` });
     });
 
-    const sv = section('Services');
+    const sv = sh.services.length ? section('Services') : null;
     sh.services.forEach((o, i) => {
       const x = RCCatalogue.SERVICE_BY_ID[o.id];
       const desc = o.enh ? `${x.desc} On offer: ${o.enh.map((e) => `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}`).join(' or ')}.` : x.desc;
@@ -777,7 +797,7 @@
 
     const end = h('div', undefined, el, 'shopfoot');
     const btn = (text, fn, cls) => { const b = h('button', text, end, cls); b.type = 'button'; b.addEventListener('click', fn); return b; };
-    btn(`🎲 Reroll · 🪙 ${sh.rerollCost}`, () => socket.emit('reroll'), 'small');
+    btn(`🎲 Reroll · 🪙 ${sh.rerollCost}`, () => socket.emit('reroll'), 'small').disabled = !!sh.noReroll;
     btn('👜 Bag', () => openBag());
     const ready = me && sh.ready[me];
     const nx = btn(ready ? 'Waiting for your partner…' : 'Next combat ▶', () => socket.emit('next'), 'primary');
@@ -793,9 +813,9 @@
       const B = RCCatalogue.POWERBAG;
       return pickFrom(`${B.icon} Power Bag: pick one power string`, p.options.map((o, k) => {
         const x = POWER_BY_ID[o.power];
-        return { label: `${x.icon} ${x.name} · ${x.rarity}: ${x.desc}`, value: k };
-      }), (k) => (S.rack.length >= RCCatalogue.RACK_SLOTS
-        ? flash(`Your power strings are full (${RCCatalogue.RACK_SLOTS}): sell one first (open the bag and tap it), then open this again`, 3000)
+        return { label: `${x.icon} ${x.name} · ${x.rarity}${o.permanent ? ' · 🔒 permanent' : ''}${o.glass ? ` · ⏳ glass (breaks after ${RCCatalogue.GLASS_LIFE} combats)` : ''}: ${x.desc}`, value: k };
+      }), (k) => (S.rack.length >= S.rackSlots
+        ? flash(`Your power strings are full (${S.rackSlots}): sell one first (open the bag and tap it), then open this again`, 3000)
         : socket.emit('pick-pack', { i, k })));
     }
     pickChip(`${RCCatalogue.PACK.icon} Pick one for your bag · hold to see what it does`, p.options.map((o, k) => ({ id: -1 - k, ...o })), (id) => socket.emit('pick-pack', { i, k: -1 - id }));

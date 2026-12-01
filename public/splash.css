@@ -23,3 +23,6 @@ html, body { margin: 0; height: 100%; background: #14121f; color: #eee; font-fam
 .bag-option .bag-icon { font-size: 28px; flex: none; }
 .bag-option .bag-text { display: flex; flex-direction: column; gap: 2px; }
 .bag-option small { opacity: 0.8; font-size: 12px; line-height: 1.3; font-weight: 400; }
+#rcdiffs .bag-option { background: #2a3b55 !important; }
+#rcdiffs .diff-0 { background: #1d6a4a !important; }
+#rcdiffs .diff-6 { background: #5a2440 !important; }

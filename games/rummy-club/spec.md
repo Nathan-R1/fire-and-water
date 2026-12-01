@@ -46,12 +46,23 @@ scores **points × mult**; the board's total is the **score**.
   (52 chips) and 2 wilds, 54 in all: small, so a chip you change turns up often (one
   changed chip: ~31% of combats solo, ~57% co-op, against 16% / 29% with the old 106). For a steadier opening, wilds start with the
   **Starting** enhancement: one in solo, both in co-op (so each player opens with one). Both players draw from it, and the shop changes it.
-- **Starting bags** (picked when hosting, after co-op or solo; a new run keeps it): **Classic**
-  (above), **Big Bag** (two of everything, 106), **Wild Bag** (Classic + 4 more wilds),
-  **Two-Tone** (red and blue only, two of each: no sets), **Black Bag** (black and blue only,
-  two of each), **Court** (7–13 only, two of each
-  colour), **Gilded** (Classic with 8 random chips enhanced). Each has 2+ wilds, one per
-  player Starting.
+- **Starting bags** (picked when hosting, after co-op or solo; a new run keeps it):
+  **Classic** (above); **Big Bag** (two of everything, 106; max hand 18); **Wild Bag** (Classic
+  + 4 more wilds); **Splattered** (54 chips, each one of the 54 kinds at random: 52 numbers, a
+  wild, a brick); **Black Bag** (black and blue, two of each, no wilds, 2 bricks; 4 power
+  string slots); **Court** (7–13, two of each colour); **Gilded** (8 random chips enhanced);
+  **Gold** (start with 10 coins); **Powerhouse** (6 power string slots, 6 draws a combat);
+  **Creative** (Classic + 2 bricks; the first shop is 3 Level Ups and nothing else; no Remove,
+  ever). Each player gets a Starting wild when the bag has wilds.
+- **Bricks**: duds. A brick takes a place in your hand and can't go in any meld; put it back
+  when your hand is full, pass it, Refresh it, or Remove it in the shop.
+- **Difficulty** (picked after the bag; each level adds its rule to all those above; shown in
+  ⚙ → Difficulty): **Sofa** (none) · **Dining Chair** (at most 10 coins a combat) · **Lawn
+  Chair** (targets grow faster by ante, final boss 10,000) · **Airline Seat** (power strings
+  1 in 4 permanent: can't be sold) · **Brick Wall** (2 bricks to start) · **Glass** (power
+  strings 1 in 4 glass: break after 3 combats) · **Diamond Spike** (each purchase costs a draw
+  next combat, at least 1 left).
+- **Co-op**: who starts alternates each combat.
 - **Melds**:
   - **Set**: 3 or 4 chips of the same number, all different colours.
   - **Run**: 3 or more consecutive numbers in one colour (no wrapping 13 → 1 unless a power

@@ -108,16 +108,42 @@
   const LEVELUP_CHANCE = 0.25;
   const PACK = { cost: 4, name: 'Chip Pack', icon: '🎁', desc: 'Pick 1 of 3 special chips to add to the bag.' };
   // Starting bags, picked when hosting. Contents are built in chips.js (startingBag).
+  // Starting bags, picked when hosting. Contents are built in chips.js (startingBag); the
+  // rest of a bag's rules: rack (power string slots), draws (per combat), coins (to start),
+  // maxHand, noRemove (no Remove in any shop), firstShop ('levelups': 3 Level Ups, nothing else).
   const BAGS = [
     { id: 'classic', icon: '🎒', name: 'Classic', desc: '1–13 in each of 4 colours, and 2 wilds (54 chips).' },
-    { id: 'big', icon: '🧳', name: 'Big Bag', desc: 'Two of everything, and 2 wilds (106 chips): flushes possible, each chip rarer.' },
+    { id: 'big', icon: '🧳', name: 'Big Bag', desc: 'Two of everything and 2 wilds (106 chips): flushes possible, each chip rarer. Max hand 18.', maxHand: 18 },
     { id: 'wild', icon: '🃏', name: 'Wild Bag', desc: 'Classic and 4 more wilds (58 chips): easy melds, but a wild is only 1 point.' },
-    { id: 'twotone', icon: '🎨', name: 'Two-Tone', desc: 'Red and blue only, two of each, and 2 wilds (54 chips): no sets, runs and flushes only.' },
-    { id: 'black', icon: '🖤', name: 'Black Bag', desc: 'Black and blue only, two of each, and 2 wilds (54 chips): no sets, runs and flushes only.' },
+    { id: 'splattered', icon: '🎨', name: 'Splattered', desc: '54 chips, each one of 54 kinds at random (any number and colour, a wild or a brick): no two runs alike.' },
+    { id: 'black', icon: '🖤', name: 'Black Bag', desc: 'Black and blue only, two of each, no wilds, 2 bricks (54 chips): no sets. Only 4 power string slots.', rack: 4 },
     { id: 'court', icon: '👑', name: 'Court', desc: '7–13 only, two of each colour, and 2 wilds (58 chips): big points, fewer runs.' },
     { id: 'gilded', icon: '✨', name: 'Gilded', desc: 'Classic, with 8 random chips already enhanced.' },
+    { id: 'gold', icon: '💰', name: 'Gold', desc: 'Classic, and you start with 10 coins.', coins: 10 },
+    { id: 'powerhouse', icon: '⚡', name: 'Powerhouse', desc: 'Classic, 6 power string slots, but only 6 draws a combat.', rack: 6, draws: 6 },
+    { id: 'creative', icon: '🖌', name: 'Creative', desc: 'Classic and 2 bricks (56 chips). The first shop is 3 Level Ups and nothing else; no shop ever offers Remove.', noRemove: true, firstShop: 'levelups' },
   ];
-  const POWERBAG = { cost: 6, chance: 0.2, name: 'Power Bag', icon: '🧿', desc: 'Pick 1 of 3 power strings (rolled like the shop\'s: common, uncommon, rare). Needs a free slot.' };
+  // A brick: a dud chip. It takes a place in your hand and can't go in any meld (put it back,
+  // pass it, Refresh it away, or Remove it from the bag).
+  const BRICK = { icon: '🧱', name: 'Brick', desc: 'A dud: it takes up a place in your hand and can\'t be played in any meld. Put it back when your hand is full, pass it, Refresh it, or Remove it in the shop.' };
+
+  // Difficulty, picked when hosting. Each level adds its rule to every level above it.
+  const DIFFICULTIES = [
+    { id: 'sofa', icon: '🛋', name: 'Sofa', desc: 'No modifiers.' },
+    { id: 'dining', icon: '🪑', name: 'Dining Chair', desc: 'At most 10 coins earned per combat.' },
+    { id: 'lawn', icon: '🏖', name: 'Lawn Chair', desc: 'Targets grow faster: the final boss needs 10,000.' },
+    { id: 'airline', icon: '💺', name: 'Airline Seat', desc: 'Power strings have a 1 in 4 chance to come permanent: they can\'t be sold.' },
+    { id: 'brickwall', icon: '🧱', name: 'Brick Wall', desc: 'You start with 2 bricks in the bag.' },
+    { id: 'glass', icon: '🥂', name: 'Glass', desc: 'Power strings have a 1 in 4 chance to come glass: they break after 3 combats.' },
+    { id: 'spike', icon: '💎', name: 'Diamond Spike', desc: 'Everything you buy costs a draw in the next combat (you keep at least 1).' },
+  ];
+  const DIFF = Object.fromEntries(DIFFICULTIES.map((d, i) => [d.id, i])); // id -> level (0 Sofa … 6 Diamond Spike)
+  const atLeast = (diff, id) => (diff || 0) >= DIFF[id];
+  const INCOME_CAP = 10;              // Dining Chair
+  const LAWN_FINAL = 10000;           // Lawn Chair: the final boss's target
+  const PERMANENT_CHANCE = 0.25;      // Airline Seat
+  const GLASS_CHANCE = 0.25, GLASS_LIFE = 3; // Glass
+  const POWERBAG = { cost: 6, chance: 0.2, name: 'Power Bag', icon: '🔮', desc: 'Pick 1 of 3 power strings (rolled like the shop\'s: common, uncommon, rare). Needs a free slot.' };
   const REROLL = { cost: 2 };
 
   // 4 antes × (Small, Big, Boss): target scores and draws per combat.
@@ -130,11 +156,14 @@
   // Small and Big keep the last ante's shares of the boss (2/3, 5/6). 3 significant figures.
   const ENDLESS = { first: 10, later: 500, over: 3 };
   const nice = (n) => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(n)) - 2)); return Math.round(n / p) * p; };
-  function target(ante, blind) {
-    if (ante < TARGETS.length) return TARGETS[ante][blind];
-    const last = TARGETS[TARGETS.length - 1], k = ante - TARGETS.length; // 0 for the first endless ante
+  // diff: Lawn Chair and up scale every target, evenly by ante, so the final boss is 10,000
+  function target(ante, blind, diff = 0) {
+    const last = TARGETS[TARGETS.length - 1];
+    const lawn = atLeast(diff, 'lawn') ? Math.pow(LAWN_FINAL / last[2], Math.min(ante, TARGETS.length - 1) / (TARGETS.length - 1)) : 1;
+    if (ante < TARGETS.length) return lawn === 1 ? TARGETS[ante][blind] : nice(TARGETS[ante][blind] * lawn);
+    const k = ante - TARGETS.length; // 0 for the first endless ante
     const x = ENDLESS.first * Math.pow(ENDLESS.later / ENDLESS.first, k / ENDLESS.over);
-    return nice(last[2] * x * (last[blind] / last[2]));
+    return nice(last[2] * x * (last[blind] / last[2]) * lawn);
   }
   const drawsFor = (ante) => DRAWS[Math.min(ante, DRAWS.length - 1)];
   const DRAWS = [12, 11, 10, 8];
@@ -142,7 +171,8 @@
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
-    PRICES_ON, price, levellerCap, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BAGS, BAG_BY_ID: byId(BAGS), REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD,
+    PRICES_ON, price, levellerCap, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BAGS, BAG_BY_ID: byId(BAGS), BRICK,
+    DIFFICULTIES, DIFF, atLeast, INCOME_CAP, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,
   };

@@ -837,10 +837,15 @@ test('starting bags: picked when hosting, kept for a new run', () => {
   assert.equal(make('big').bag.length, 106);
   const wild = chipsOf(make('wild'));
   assert.equal(wild.length, 58); assert.equal(wild.filter((c) => c.wild).length, 6);
-  const two = chipsOf(make('twotone'));
-  assert.equal(two.length, 54); assert.ok(two.every((c) => c.wild || ['r', 'b'].includes(c.c)), 'red and blue only');
   const black = chipsOf(make('black'));
-  assert.equal(black.length, 54); assert.ok(black.every((c) => c.wild || ['k', 'b'].includes(c.c)), 'black and blue only');
+  assert.equal(black.length, 54);
+  assert.ok(black.every((c) => c.brick || ['k', 'b'].includes(c.c)), 'black and blue only');
+  assert.equal(black.filter((c) => c.wild).length, 0, 'no wilds');
+  assert.equal(black.filter((c) => c.brick).length, 2, '2 bricks');
+  assert.equal(g.rackSlots(make('black')), 4, 'one slot fewer');
+  const spl = chipsOf(make('splattered'));
+  assert.equal(spl.length, 54, 'Splattered: 54 random chips');
+  assert.ok(spl.every((c) => c.brick || c.wild || (c.n >= 1 && c.n <= 13)));
   const court = chipsOf(make('court'));
   assert.equal(court.length, 58); assert.ok(court.every((c) => c.wild || c.n >= 7), '7–13 only');
   const gilded = chipsOf(make('gilded'));
@@ -848,4 +853,74 @@ test('starting bags: picked when hosting, kept for a new run', () => {
   assert.equal(make('nonsense').bagType, 'classic', 'unknown: classic');
   assert.equal(chipsOf(make('wild', 'coop')).filter((c) => c.wild && c.enh === 'starting').length, 2, 'still a Starting wild each');
   assert.equal(g.snapshot(make('court'), 'p1').bagType, 'court');
+});
+
+test('bags: bricks, Gold, Powerhouse, Creative, Big Bag', () => {
+  const brick = Chips.brick(999);
+  assert.equal(Chips.analyse([brick, ch(7, 'r'), ch(7, 'b')], Chips.rulesFor()).ok, false, 'a brick can\'t be played');
+  const gold = g.createRoom('GLD', { mode: 'solo', seed: 1, bag: 'gold' });
+  assert.equal(gold.coins, 10);
+  const ph = g.createRoom('PWR', { mode: 'solo', seed: 1, bag: 'powerhouse' });
+  assert.equal(g.rackSlots(ph), 6);
+  assert.equal(ph.combat.drawsMax, 6);
+  const cr = g.createRoom('CRE', { mode: 'solo', seed: 1, bag: 'creative' });
+  assert.equal(cr.bag.length, 56);
+  g.winCombat(cr);
+  assert.deepEqual(cr.shop.power, ['levelup', 'levelup', 'levelup'], 'first shop: 3 Level Ups');
+  assert.equal(cr.shop.packs.length + cr.shop.services.length, 0, 'and nothing else');
+  assert.equal(g.reroll(cr, 'p1'), false, 'no reroll in it');
+  for (let k = 0; k < 40; k++) { g.next(cr, 'p1'); g.winCombat(cr); if (cr.phase !== 'shop') break; assert.ok(cr.shop.services.every((x) => x.id !== 'remove'), 'never Remove'); }
+  const big = g.createRoom('BIG', { mode: 'solo', seed: 1, bag: 'big' });
+  assert.equal(g.snapshot(big, 'p1').combat.maxHand, 18);
+});
+
+test('co-op: who starts alternates each combat', () => {
+  const r = room('coop', 59);
+  assert.equal(r.combat.turn, 'p1');
+  g.winCombat(r); g.next(r, 'p1'); g.next(r, 'p2');
+  assert.equal(r.combat.turn, 'p2');
+  g.winCombat(r); g.next(r, 'p1'); g.next(r, 'p2');
+  assert.equal(r.combat.turn, 'p1');
+});
+
+test('difficulty: each level adds its rule to the ones above', () => {
+  const D = (id) => Cat.DIFF[id];
+  const mk = (diff, bag = 'classic') => g.createRoom('DIF', { mode: 'solo', seed: 7, bag, diff });
+  // Dining Chair: at most 10 coins a combat
+  const dc = mk(D('dining'), 'gold'); dc.coins = 50; g.winCombat(dc);
+  assert.equal(dc.coins, 60);
+  // Lawn Chair: the final boss is 10,000; Ante 1 unchanged
+  assert.equal(Cat.target(3, 2, D('lawn')), 10000);
+  assert.equal(Cat.target(0, 0, D('lawn')), 300);
+  assert.equal(mk(D('dining')).combat.target, 300);
+  // Airline Seat: some power strings come permanent and can't be sold
+  const air = mk(D('airline'));
+  g.winCombat(air);
+  let perm = 0;
+  for (let k = 0; k < 200; k++) { g.reroll(air, 'p1'); perm += (air.shop.flags || []).filter((f) => f.permanent).length; }
+  assert.ok(perm > 40, `permanent offers: ${perm}`);
+  air.shop.power = ['tenner']; air.shop.flags = [{ permanent: true }];
+  assert.ok(g.buyPower(air, 'p1', 0));
+  assert.equal(g.sell(air, 'p1', 'tenner'), false, 'permanent: can\'t be sold');
+  // Brick Wall: 2 bricks to start
+  const bw = mk(D('brickwall'));
+  assert.equal(bw.bag.filter((id) => bw.chips[id].brick).length, 2);
+  const below = mk(D('airline'));
+  assert.equal(below.bag.filter((id) => below.chips[id].brick).length, 0, 'not below Brick Wall');
+  // Glass: a glass power string breaks after 3 combats
+  const gl = mk(D('glass'));
+  g.winCombat(gl);
+  gl.shop.power = ['tenner']; gl.shop.flags = [{ glass: true }];
+  g.buyPower(gl, 'p1', 0);
+  for (let k = 0; k < 2; k++) { g.next(gl, 'p1'); g.winCombat(gl); assert.ok(gl.rack.includes('tenner'), `still there after ${k + 1}`); }
+  g.next(gl, 'p1'); g.winCombat(gl);
+  assert.ok(!gl.rack.includes('tenner'), 'broken after 3');
+  // Diamond Spike: each purchase is a draw less next combat (at least 1)
+  const sp = mk(D('spike'));
+  g.winCombat(sp);
+  sp.shop.power = ['tenner', 'levelup']; sp.shop.flags = [{}, {}];
+  g.buyPower(sp, 'p1', 0); g.buyPower(sp, 'p1', 1, 'set3');
+  g.next(sp, 'p1');
+  assert.equal(sp.combat.drawsMax, Cat.DRAWS[0] - 2);
+  assert.equal(g.snapshot(sp, 'p1').diff, D('spike'));
 });
