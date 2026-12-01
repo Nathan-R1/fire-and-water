@@ -419,7 +419,7 @@ function service(room, role, msg) {
   }
   pay(room, sv.cost);
   offer.used = true;
-  ev(room, 'service', { role, kind: sv.id });
+  ev(room, 'service', { role, kind: sv.id, chip: { ...ch }, enh: sv.id === 'enhance' ? msg.arg : null });
   return true;
 }
 

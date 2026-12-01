@@ -11,12 +11,16 @@ const GAME = 'rummy';
 const MAX_ROOMS = 200;
 const MAX_MSGS_PER_S = 30;
 const ROOM_CODE_RE = /^[A-Z0-9]{4,8}$/;
+const KEEP_EMPTY_MS = 30 * 60 * 1000;
 const BOT_DELAY_MS = 1100; // the AI's moves, slow enough to follow
 
 function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
   app.use(`/${GAME}`, express.static(path.join(__dirname, 'public')));
   app.use(`/${GAME}/shared`, express.static(path.join(__dirname, 'shared')));
   const nsp = io.of(`/${GAME}`);
+  // turn-based, so an empty room (phones locked, apps switched) waits a long while for you
+  // to come back to your seat; the app's default is for real-time games
+  const keepEmptyMs = Math.max(emptyRoomMs, KEEP_EMPTY_MS);
   const rooms = new Map(); // code -> { state, sockets: Map(socketId -> role), emptyTimer }
 
   // Everyone in the room gets the events and their own view.
@@ -110,6 +114,13 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
       entry.state = game.createRoom(old.code, { mode: old.mode });
       for (const r of entry.state.roles) if (old.players[r]) Object.assign(entry.state.players[r], { socketId: old.players[r].socketId, token: old.players[r].token, bot: old.players[r].bot });
     }));
+    // In the shop: the offer you're looking at ('power0', 'pack1', 'svc0'… or null), for your
+    // partner to see (view only).
+    socket.on('shop-focus', (slot) => {
+      if (!entry || !role || !allow() || entry.state.phase !== 'shop') return;
+      if (slot !== null && !/^(power|pack|svc)[01]$/.test(String(slot))) return;
+      socket.to(entry.state.code).emit('shop-focus', { role, slot });
+    });
     // Your arrangement as you work on your turn, for your partner to watch (view only).
     socket.on('preview', (board) => {
       if (!entry || !role || !allow() || !Array.isArray(board)) return;
@@ -141,7 +152,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
             clearTimeout(e.botTimer);
             rooms.delete(code);
             codes.release(code, GAME);
-          }, emptyRoomMs);
+          }, keepEmptyMs);
         }
       } catch (e) { console.error(`[${GAME}] disconnect:`, e); }
     });

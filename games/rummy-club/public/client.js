@@ -143,7 +143,8 @@
 
   const who = (role) => (role === me ? 'You' : S && S.bots && S.bots.includes(role) ? 'AI' : 'Partner');
   socket.on('event', (e) => {
-    if (e.type === 'levelup') flash(`⬆ ${RCChips.TYPE_NAME[e.meld]} · Lv ${e.level}<br>+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} chips`, 1600);
+    if (e.role && e.role !== me && ['bought', 'levelup', 'sold', 'added', 'service'].includes(e.type)) partnerBought(e);
+    if (e.type === 'levelup' && e.role === me) flash(`⬆ ${RCChips.TYPE_NAME[e.meld]} · Lv ${e.level}<br>+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} chips`, 1600);
     else if (e.type === 'ai') flash(e.why === 'joined' ? 'A player took the AI\'s seat' : `🤖 AI partner ${e.on ? 'on' : 'off'}`, 1400);
     else if (e.type === 'scored') {
       if (e.gained) bumpScore();
@@ -656,6 +657,35 @@
     $('bagchips').classList.toggle('picking', !!bagPick);
   }
 
+  // ---- Shop: what your partner is looking at, and what they buy ----
+  const PARTNER_FOCUS_MS = 6000;
+  let partnerFocus = null, myFocus = null, myFocusAt = 0;
+  function focusSlot(key) {
+    if (key === myFocus && Date.now() - myFocusAt < 2000) return;
+    myFocus = key; myFocusAt = Date.now();
+    socket.emit('shop-focus', key);
+  }
+  socket.on('shop-focus', (m) => {
+    partnerFocus = m.slot ? { slot: m.slot, until: Date.now() + PARTNER_FOCUS_MS } : null;
+    if (S && S.phase === 'shop') renderShop();
+    setTimeout(() => { if (partnerFocus && Date.now() >= partnerFocus.until) { partnerFocus = null; if (S && S.phase === 'shop') renderShop(); } }, PARTNER_FOCUS_MS + 50);
+  });
+  // a pop-up for what your partner just got in the shop
+  function partnerBought(e) {
+    const name = aiOn() ? 'The AI' : 'Your partner';
+    const chipText = (ch) => (ch.action ? `${ACTION_BY_ID[ch.action].icon} ${ACTION_BY_ID[ch.action].name}` : ch.wild ? '★ Wild' : `${RCChips.COLOR_NAME[ch.c]} ${ch.n}`) + (ch.enh ? ` ${ENH_BY_ID[ch.enh].icon} ${ENH_BY_ID[ch.enh].name}` : '');
+    let html = null;
+    if (e.type === 'bought') { const p = POWER_BY_ID[e.id]; html = `${name} bought<br><b>${p.icon} ${p.name}</b><br><small>${esc(p.desc)}</small>`; }
+    else if (e.type === 'levelup') html = `${name} levelled up<br><b>⬆ ${RCChips.TYPE_NAME[e.meld]} · Lv ${e.level}</b><br><small>+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} chips</small>`;
+    else if (e.type === 'sold') { const p = POWER_BY_ID[e.id]; html = `${name} sold<br><b>${p.icon} ${p.name}</b>`; }
+    else if (e.type === 'added') html = `${name} added to the bag<br><b>${chipText(e.chip)}</b>`;
+    else if (e.type === 'service') {
+      const x = RCCatalogue.SERVICE_BY_ID[e.kind];
+      html = `${name} used ${x.icon} ${x.name}<br><b>${e.kind === 'remove' ? 'took out ' : e.kind === 'duplicate' ? 'copied ' : ''}${chipText(e.chip)}</b>`;
+    }
+    if (html) { flash(html, 2600); partnerFocus = null; }
+  }
+
   // ---- Shop: 2 power strings, 2 chip packs, 2 services. Tap to buy, hold for details ----
   let myPack = null; // the pack you just opened: show its chips when they arrive
   function renderShop() {
@@ -673,9 +703,12 @@
     h('div', `Tap to buy · hold for details${RCCatalogue.PRICES_ON ? '' : ' · everything is free for now'}`, el, 'hint');
     const cost = (n) => `🪙 ${RCCatalogue.price(n)}`;
     // a square offer: icon, name, price (or "Sold" / "Used")
-    const offer = (parent, icon, name, sub, { tap, hold, done, tier }) => {
-      const b = h('div', undefined, parent, `offer${done ? ' done' : ''}${tier ? ` ${tier}` : ''}`);
+    const offer = (parent, icon, name, sub, { tap, hold, done, tier, key }) => {
+      const watched = key && partnerFocus && partnerFocus.slot === key && Date.now() < partnerFocus.until;
+      const b = h('div', undefined, parent, `offer${done ? ' done' : ''}${tier ? ` ${tier}` : ''}${watched ? ' partner-focus' : ''}`);
       h('div', icon, b, 'icon'); h('div', name, b, 'name'); h('div', done || sub, b, 'sub');
+      if (watched) h('div', `👀 ${aiOn() ? 'AI' : 'Partner'}`, b, 'watcher');
+      if (key) b.addEventListener('pointerdown', () => focusSlot(key));
       tapHold(b, done ? null : tap, hold);
     };
     const section = (title) => { h('h3', title); return h('div', undefined, el, 'offers'); };
@@ -683,17 +716,17 @@
     const full = S.rack.length >= RCCatalogue.RACK_SLOTS;
     const pr = section(`Power strings · ${S.rack.length}/${RCCatalogue.RACK_SLOTS}`);
     sh.power.forEach((id, i) => {
-      if (!id) return offer(pr, '✓', 'Bought', '', { done: 'Sold', hold: () => {} });
+      if (!id) return offer(pr, '✓', 'Bought', '', { done: 'Sold', hold: () => {}, key: `power${i}` });
       if (id === RCCatalogue.LEVELUP.id) {
         const L = RCCatalogue.LEVELUP;
         const pick = () => pickFrom(`${L.icon} Level up which meld type? (+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} chips)`,
           RCChips.TYPES.map((t) => ({ label: `${RCChips.TYPE_NAME[t]} · Lv ${S.levels[t] || 0} → ${(S.levels[t] || 0) + 1}`, value: t })),
           (type) => socket.emit('buy', { i, type }));
-        return offer(pr, L.icon, L.name, cost(L.cost), { tier: 'uncommon', tap: pick, hold: () => showInfo(L.icon, L.name, 'meld level', L.desc, 'uncommon', { label: `Pick a meld type · ${cost(L.cost)}`, fn: pick }) });
+        return offer(pr, L.icon, L.name, cost(L.cost), { key: `power${i}`, tier: 'uncommon', tap: pick, hold: () => showInfo(L.icon, L.name, 'meld level', L.desc, 'uncommon', { label: `Pick a meld type · ${cost(L.cost)}`, fn: pick }) });
       }
       const p = POWER_BY_ID[id];
       const buy = () => (full ? flash(`Your power strings are full (${RCCatalogue.RACK_SLOTS}): open the bag and tap one to sell it`, 2500) : socket.emit('buy', i));
-      offer(pr, p.icon, p.name, cost(p.cost), { tier: p.rarity, tap: buy, hold: () => powerInfo(id, { label: `Buy · ${cost(p.cost)}`, fn: buy }) });
+      offer(pr, p.icon, p.name, cost(p.cost), { key: `power${i}`, tier: p.rarity, tap: buy, hold: () => powerInfo(id, { label: `Buy · ${cost(p.cost)}`, fn: buy }) });
     });
     if (!sh.power.length) h('div', 'Nothing left to offer.', pr, 'none');
 
@@ -701,16 +734,16 @@
     const P = RCCatalogue.PACK;
     sh.packs.forEach((p, i) => {
       const info = () => showInfo(P.icon, P.name, 'chip pack', 'Open it and pick 1 of 3 chips to add to your bag: enhanced chips, wilds or action chips. Hold a chip inside to see what it does.', 'uncommon');
-      if (p.taken) return offer(pk, P.icon, P.name, '', { done: 'Opened', hold: info });
-      if (p.options) return offer(pk, P.icon, P.name, 'Open: pick one', { tap: () => showPack(i), hold: info });
-      offer(pk, P.icon, P.name, cost(P.cost), { tap: () => { myPack = i; socket.emit('open-pack', i); }, hold: info });
+      if (p.taken) return offer(pk, P.icon, P.name, '', { done: 'Opened', hold: info, key: `pack${i}` });
+      if (p.options) return offer(pk, P.icon, P.name, 'Open: pick one', { tap: () => showPack(i), hold: info, key: `pack${i}` });
+      offer(pk, P.icon, P.name, cost(P.cost), { tap: () => { myPack = i; socket.emit('open-pack', i); }, hold: info, key: `pack${i}` });
     });
 
     const sv = section('Services');
     sh.services.forEach((o, i) => {
       const x = RCCatalogue.SERVICE_BY_ID[o.id];
       const desc = o.enh ? `${x.desc} On offer: ${o.enh.map((e) => `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}`).join(' or ')}.` : x.desc;
-      offer(sv, x.icon, x.name, cost(x.cost), { done: o.used ? 'Used' : null, tap: () => useService(i), hold: () => showInfo(x.icon, x.name, 'service', `${desc} Pick the chip from your bag.`, '') });
+      offer(sv, x.icon, x.name, cost(x.cost), { key: `svc${i}`, done: o.used ? 'Used' : null, tap: () => useService(i), hold: () => showInfo(x.icon, x.name, 'service', `${desc} Pick the chip from your bag.`, '') });
     });
 
     const end = h('div', undefined, el, 'shopfoot');
