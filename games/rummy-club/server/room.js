@@ -31,6 +31,7 @@ function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 
     watching: {}, // role -> they've chosen to see their partner's hand (until they tap again)
     levels: {}, // meld type -> Level Ups bought (+1 mult, +20 chips each)
     counts: {}, // meld type -> melds of that type played this run (what the growing power strings count)
+    scored: {}, // meld type -> what melds of that type scored on the winning boards, this run
     powerAt: {}, // power string id -> its types' counts when you got it (it grows from there)
   };
   for (const ch of Chips.startingBag(() => room.nextId++)) { room.chips[ch.id] = ch; room.bag.push(ch.id); }
@@ -302,6 +303,11 @@ function winCombat(room) {
   // glass chips played this combat may shatter
   const shattered = has(room, 'tempered') ? [] : [...c.played].filter((id) => room.chips[id].enh === 'glass' && room.rand() < 0.25); // Tempered: never
   if (shattered.length) room.bag = room.bag.filter((id) => !shattered.includes(id));
+  // the run's tally: what each meld type scored on this winning board
+  for (const m of c.board) {
+    const a = Chips.analyse(m.map((id) => room.chips[id]), rules(room));
+    if (a.ok) { const t = Chips.meldType(a.kind, m.length); room.scored[t] = (room.scored[t] || 0) + a.value; }
+  }
   ev(room, 'won', { score: c.score, target: c.target, income, shattered: shattered.length });
   // the winning board, for the clients to show for a moment before the shop
   room.lastCombat = { board: c.board.map((m) => m.map((id) => ({ ...room.chips[id] }))), score: c.score, target: c.target, momentum: c.momentum };
@@ -584,7 +590,7 @@ function snapshot(room, role) {
     v: PROTOCOL, mode: room.mode, roles: room.roles, me: role, present: present(room), bots: room.roles.filter((r) => room.players[r].bot),
     phase: room.phase, result: room.result, ante: room.ante, blind: room.blind, antes: Cat.TARGETS.length, endless: !!room.endless,
     bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length, minBag: minBag(room),
-    levels: { ...room.levels }, counts: { ...room.counts }, powerAt: { ...room.powerAt },
+    levels: { ...room.levels }, counts: { ...room.counts }, scored: { ...room.scored }, powerAt: { ...room.powerAt },
     last: room.phase !== 'combat' ? room.lastCombat || null : null,
     bag: room.bag.map(chip), // the full bag (every chip the team owns, in play or not)
   };

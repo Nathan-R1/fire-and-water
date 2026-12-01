@@ -565,7 +565,7 @@
     const lv = (t) => (R.levels[t] ? ` · Lv ${R.levels[t]}` : '');
     const KIND = { run3: ['run', 3], run4: ['run', 4], run5: ['run', 5], set3: ['set', 3], set4: ['set', 4], flush: ['flush', 3], bigflush: ['flush', 5] };
     const row = (t) => {
-      if (!rows.has(t)) { const [k, n] = KIND[t]; const m = RCChips.typeMult(k, n, R); rows.set(t, { label: RCChips.TYPE_NAME[t] + lv(t), melds: 0, chips: 0, value: 0, lo: m, hi: m, order: RCChips.TYPES.indexOf(t), used: false }); }
+      if (!rows.has(t)) { const [k, n] = KIND[t]; const m = RCChips.typeMult(k, n, R); rows.set(t, { type: t, label: RCChips.TYPE_NAME[t] + lv(t), melds: 0, chips: 0, value: 0, lo: m, hi: m, order: RCChips.TYPES.indexOf(t), used: false }); }
       return rows.get(t);
     };
     // every type, even with none on the board, so you can see what each is worth;
@@ -588,15 +588,18 @@
       if (plain.ok && plain.value !== chipsTotal * mult) r.byPowers = true;
     }
     const t = $('bdtable'); t.innerHTML = '';
-    const tr = (cells, cls) => { const x = document.createElement('tr'); if (cls) x.className = cls; for (const [v, k] of cells) { const td = document.createElement(cls === 'head' ? 'th' : 'td'); td.textContent = v; if (k) td.className = k; x.append(td); } t.append(x); };
-    tr([['Meld'], ['Melds'], ['Points'], ['Mult'], ['Score']], 'head');
+    // ⓘ: two more columns for the whole run (extra: those cells; blank for the other rows)
+    const tr = (cells, cls, extra) => { if (showRun) cells = [...cells, ...(extra || [[''], ['']])]; const x = document.createElement('tr'); if (cls) x.className = cls; for (const [v, k] of cells) { const td = document.createElement(cls === 'head' ? 'th' : 'td'); td.textContent = v; if (k) td.className = k; x.append(td); } t.append(x); };
+    tr([['Meld'], ['Melds'], ['Points'], ['Mult'], ['Score']], 'head', [['Played (run)', 'run'], ['Run score', 'run']]);
     // Points are what the melds are really worth; * marks a row where that isn't just
     // chips × mult (an enhanced chip, a power string or the boss changed it)
     let value = 0, anyChips = false, anyPowers = false;
     for (const r of [...rows.values()].sort((a, b) => a.order - b.order)) {
       const marks = [r.byChips ? '*' : '', r.byPowers ? '**' : ''].filter(Boolean).join(' ');
       anyChips = anyChips || !!r.byChips; anyPowers = anyPowers || !!r.byPowers;
-      tr([[r.label], [r.melds], [r.chips, 'chips'], [r.lo === r.hi ? `×${r.lo}` : `×${r.lo}–${r.hi}`, 'mult'], [`${r.value}${marks ? ` ${marks}` : ''}`]], r.melds ? null : 'none');
+      // the run so far: melds of this type played, and what they've scored (the winning boards, plus this board)
+      const runPlayed = (S.counts || {})[r.type] || 0, runScore = ((S.scored || {})[r.type] || 0) + r.value;
+      tr([[r.label], [r.melds], [r.chips, 'chips'], [r.lo === r.hi ? `×${r.lo}` : `×${r.lo}–${r.hi}`, 'mult'], [`${r.value}${marks ? ` ${marks}` : ''}`]], r.melds || runPlayed ? null : 'none', [[runPlayed, 'run'], [runScore, 'run']]);
       value += r.value;
     }
     tr([['Board'], [''], [''], [''], [value]], 'sum');
@@ -612,11 +615,21 @@
     tr([['Target'], [''], [''], [''], [c.target]]);
     if (anyChips) tr([['* special chips are modifying the score'], [''], [''], [''], ['']], 'note');
     if (anyPowers) tr([['** special powers are modifying the score'], [''], [''], [''], ['']], 'note');
+    $('bdrun').setAttribute('aria-pressed', String(showRun));
     $('breakdown').hidden = false;
   }
   $('scorebox').addEventListener('click', showBreakdown);
   $('scorebox').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') showBreakdown(); });
   $('bdclose').addEventListener('click', () => { $('breakdown').hidden = true; });
+  let showRun = false;
+  try { showRun = localStorage.getItem('rc-bdrun') === '1'; } catch {}
+  $('bdrun').addEventListener('click', (e) => {
+    e.stopPropagation();
+    showRun = !showRun;
+    try { localStorage.setItem('rc-bdrun', showRun ? '1' : '0'); } catch {}
+    $('bdrun').setAttribute('aria-pressed', String(showRun));
+    showBreakdown();
+  });
   $('breakdown').addEventListener('click', (e) => { if (e.target === $('breakdown')) $('breakdown').hidden = true; });
 
   // ---- The bag: power strings along the top, then the chips ----

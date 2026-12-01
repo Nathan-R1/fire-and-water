@@ -737,3 +737,22 @@ test('power bag: 1 in 5 pack slots; pick 1 of 3 power strings (needs a free slot
   assert.ok(b.rack.includes(opts[1].power));
   assert.equal(g.pickPack(b, 'p1', 0, 2), false, 'one per bag');
 });
+
+test('the run tally: what each meld type scored on the winning boards, across combats', () => {
+  const r = room('solo', 54);
+  const set = [ch(9, 'r'), ch(9, 'b'), ch(9, 'y')], run = [ch(2, 'k'), ch(3, 'k'), ch(4, 'k'), ch(5, 'k')];
+  giveHand(r, 'p1', [...set, ...run, ch(13, 'r')]);
+  r.combat.target = 1e9;
+  g.endTurn(r, 'p1', [set.map((k) => k.id), run.map((k) => k.id)]);
+  g.winCombat(r);
+  assert.deepEqual(r.scored, { set3: 108, run4: 84 }, '27 × 4, 14 × 6');
+  g.next(r, 'p1');
+  const set2 = [ch(5, 'r'), ch(5, 'b'), ch(5, 'y')];
+  giveHand(r, 'p1', [...set2, ch(13, 'k')]);
+  r.combat.target = 1e9;
+  g.endTurn(r, 'p1', [set2.map((k) => k.id)]);
+  g.winCombat(r);
+  assert.equal(r.scored.set3, 108 + 60, 'adds up across combats');
+  assert.equal(r.counts.set3, 2);
+  assert.equal(g.snapshot(r, 'p1').scored.set3, 168);
+});
