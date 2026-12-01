@@ -28,7 +28,7 @@
   }
 
   const isWild = (ch, rules) => ch.wild || (rules.lucky7 && ch.n === 7);
-  const anyColour = (ch) => ch.enh === 'glass';
+  const anyColour = (ch) => ch.enh === 'glass' || ch.enh === 'plastic';
   const chipValue = (ch) => (ch.wild ? 1 : ch.n); // a wild is worth 1; a Lucky Seven 7 still 7
 
   // Is this a valid set? Returns { ok, reason, display } (display: [{ chip, n, c }]).
@@ -97,8 +97,9 @@
 
   function value(kind, chips, info, rules) {
     const len = chips.length;
-    let v = chipSum(chips) * baseMult(kind, len, rules);
-    v += 10 * chips.filter((c) => c.enh === 'bonus').length;
+    const count = (e) => chips.filter((c) => c.enh === e).length;
+    // chips × mult: Bonus +20 chips, Mult +5 mult, Glass ×2 mult (each)
+    let v = (chipSum(chips) + 20 * count('bonus')) * (baseMult(kind, len, rules) + 5 * count('mult')) * Math.pow(2, count('glass'));
     if (kind === 'run' && info.colour && rules.runX2[info.colour]) v *= 2;
     if (kind === 'set' && rules.rainbow && len === 4 && new Set(chips.map((c) => c.c)).size === 4 && chips.every((c) => !isWild(c, rules))) v *= 2;
     if (rules.highRoller && chips.every((c) => isWild(c, rules) || c.n >= 10)) v += 10;
@@ -129,10 +130,11 @@
     return Math.round(total * (rules.multiplier ? 1.25 : 1));
   }
 
-  // The starting bag: 1–13 in each colour, twice, and 2 wilds (106 chips).
+  // The starting bag: 1–13 in each colour, once, and 2 wilds (54 chips): small enough that
+  // a chip you change turns up often.
   function startingBag(nextId) {
     const bag = [];
-    for (let k = 0; k < 2; k++) for (const c of COLORS) for (let n = 1; n <= 13; n++) bag.push({ id: nextId(), n, c, wild: false, enh: null });
+    for (let k = 0; k < 1; k++) for (const c of COLORS) for (let n = 1; n <= 13; n++) bag.push({ id: nextId(), n, c, wild: false, enh: null });
     for (let k = 0; k < 2; k++) bag.push({ id: nextId(), n: null, c: null, wild: true, enh: null });
     return bag;
   }

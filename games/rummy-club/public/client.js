@@ -4,7 +4,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, ACTION_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
-  const PROTOCOL = 5;
+  const PROTOCOL = 6;
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
@@ -132,7 +132,6 @@
     else if (e.type === 'drew') { if (e.lostMomentum) flash(`${who(e.role)} drew: momentum back to ×1.0`, 1300); else if (e.role !== me) flash(`${who(e.role)} drew a chip`, 900); }
     else if (e.type === 'won') flash(`<b>Target beaten!</b> ${e.score} / ${e.target}<br>🪙 +${e.income.base + e.income.draws + e.income.interest + e.income.gold}${e.shattered ? `<br>${e.shattered} glass chip${e.shattered > 1 ? 's' : ''} shattered` : ''}`, 2800);
     else if (e.type === 'combat') flash(`<b>Ante ${e.ante + 1} · ${BLINDS[e.blind]}</b><br>Target ${e.target}${e.boss ? `<br>${BOSS_BY_ID[e.boss].icon} ${BOSS_BY_ID[e.boss].name}: ${BOSS_BY_ID[e.boss].desc}` : ''}`, 2600);
-    else if (e.type === 'lucky') flash('☘ Lucky! A draw back', 1200);
     else if (e.type === 'tax') flash('🧾 The Tax takes a draw', 1200);
     else if (e.type === 'secondwind') flash('💨 Second Wind: 2 more draws', 1500);
     else if (e.type === 'passed') flash(e.to === me ? 'Your partner passed you a chip' : 'Chip passed', 1000);
@@ -530,8 +529,9 @@
       const chipsTotal = RCChips.chipSum(m);
       r.melds++; r.chips += chipsTotal; r.base += chipsTotal * r.mult; r.value += a.value;
       // what moved it off chips × mult: enhanced chips (*), and/or power strings or the boss (**)
-      if (m.some((ch) => ch.enh === 'bonus')) r.byChips = true;
-      const plain = RCChips.analyse(m.map((ch) => ({ ...ch, enh: ch.enh === 'bonus' ? null : ch.enh })), R);
+      if (m.some((ch) => ['bonus', 'mult', 'glass'].includes(ch.enh))) r.byChips = true;
+      // the same meld without what Bonus, Mult and Glass add (Glass still fits any colour)
+      const plain = RCChips.analyse(m.map((ch) => ({ ...ch, enh: ch.enh === 'glass' ? 'plastic' : ['bonus', 'mult'].includes(ch.enh) ? null : ch.enh })), R);
       if (plain.ok && plain.value !== chipsTotal * r.mult) r.byPowers = true;
     }
     const t = $('bdtable'); t.innerHTML = '';
@@ -682,19 +682,15 @@
     const o = S.shop.services[i];
     const x = RCCatalogue.SERVICE_BY_ID[o.id];
     const send = (id, arg) => socket.emit('service', { i, id, arg });
-    const fixed = (ch) => (ch.action ? 'Action chips can\'t be changed like that' : ch.wild ? 'Wilds can\'t be changed like that' : null);
-    const verbs = { remove: 'take out of the bag for good', recolour: 'recolour', nudge: 'nudge ±1', duplicate: 'copy', enhance: 'enhance' };
+    const verbs = { remove: 'take out of the bag for good', duplicate: 'copy', enhance: 'enhance' };
     const ok = {
-      remove: () => (S.bag.length <= 40 ? 'The bag can\'t get any smaller' : null),
-      recolour: fixed, nudge: fixed,
+      remove: () => (S.bag.length <= S.minBag ? `The bag can't go under ${S.minBag} chips` : null),
       enhance: (ch) => (ch.action && !o.enh.includes('starting') ? 'Action chips can only be made Starting' : null),
     }[o.id];
     openBag({
       title: `${x.icon} ${x.name}: tap a chip to ${verbs[o.id]}`, ok,
       onPick: (id) => {
         const ch = S.bag.find((c) => c.id === id);
-        if (o.id === 'recolour') return pickFrom(`${x.icon} Recolour to…`, RCChips.COLORS.filter((c) => c !== ch.c).map((c) => ({ label: RCChips.COLOR_NAME[c], value: c })), (c) => send(id, c));
-        if (o.id === 'nudge') return pickFrom(`${x.icon} Nudge ${ch.n} to…`, [-1, 1].filter((d) => ch.n + d >= 1 && ch.n + d <= 13).map((d) => ({ label: String(ch.n + d), value: d })), (d) => send(id, d));
         if (o.id === 'enhance') return pickFrom(`${x.icon} Enhance with…`, o.enh.filter((e) => !ch.action || e === 'starting').map((e) => ({ label: `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}: ${ENH_BY_ID[e].desc}`, value: e })), (e) => send(id, e));
         send(id);
       },

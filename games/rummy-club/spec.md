@@ -38,16 +38,17 @@ every edit is a choice.
 - **A chip** has a number (1–13) and a colour (red, blue, yellow, black), or is a **wild**
   (any number and colour, decided by where it's played). Chips can carry an
   **enhancement** from the shop (§5).
-- **The bag**: shared by the team, starting with two of each number in each colour
-  (104 chips) and 2 wilds, 106 in all. For a steadier opening, wilds start with the
+- **The bag**: shared by the team, starting with one of each number in each colour
+  (52 chips) and 2 wilds, 54 in all: small, so a chip you change turns up often (one
+  changed chip: ~31% of combats solo, ~57% co-op, against 16% / 29% with the old 106). For a steadier opening, wilds start with the
   **Starting** enhancement: one in solo, both in co-op (so each player opens with one). Both players draw from it, and the shop changes it.
 - **Melds**:
   - **Set**: 3 or 4 chips of the same number, all different colours.
   - **Run**: 3 or more consecutive numbers in one colour (no wrapping 13 → 1 unless a power
     chip says so).
   - **Flush**: 3 to 6 chips of the same number, all the **same** colour. The starting bag
-    has only two of each, so flushes come from wilds, Glass, Clone, and a bag built up with
-    Duplicate and Recolour: the payoff for deck-building.
+    has only one of each, so flushes come from wilds, Glass, Plastic, Clone and Duplicate:
+    the payoff for deck-building.
 - **The board** is shared. On your turn you can:
   - lay new melds from your hand;
   - add chips from your hand to any meld;
@@ -160,20 +161,19 @@ to set later.
 
 | Service | Placeholder cost | Effect |
 |---|---|---|
-| Remove | 0 (later ~3) | Take a chip out of the bag for good |
-| Recolour | 0 (later ~3) | Change a chip's colour |
-| Nudge | 0 (later ~2) | A chip's number ±1 |
+| Remove | 0 (later ~3) | Take a chip out of the bag for good (not below the opening hands + 12 draws: 26 solo, 40 co-op) |
 | Duplicate | 0 (later ~5) | Add a copy of a chip |
 | Enhance | 0 (later ~4) | Give a chip an enhancement (choose 1 of 2 offered) |
 
-- **Enhancements**:
+- **Enhancements** (a meld is worth (chips + 20 per Bonus) × (its mult + 5 per Mult) × 2 per Glass, then power strings):
 
 | Enhancement | Effect |
 |---|---|
-| Bonus | +10 to the value of the meld it's in |
+| Bonus | +20 chips in the meld it's in |
+| Mult | +5 mult for the meld it's in |
 | Gold | +2 coins when the combat is won with it on the board |
-| Glass | Counts as any colour; 1 in 4 chance it shatters (leaves the bag) after the combat |
-| Lucky | 1 in 3 chance to refund a draw when played |
+| Glass | Counts as any colour, and ×2 mult for its meld; 1 in 4 chance it shatters (leaves the bag) after the combat |
+| Plastic | Counts as any colour |
 | Starting | Always dealt into your or your partner's opening hand; with more starting chips than fit (14 solo, 28 in co-op) a random pick |
 
 ## 5b. Action chips

@@ -33,10 +33,11 @@
   ];
 
   const ENHANCEMENTS = [
-    { id: 'bonus', icon: '+', name: 'Bonus', desc: '+10 to the value of the meld it\'s in.' },
+    { id: 'bonus', icon: '+', name: 'Bonus', desc: '+20 chips in the meld it\'s in.' },
+    { id: 'mult', icon: '×', name: 'Mult', desc: '+5 mult for the meld it\'s in.' },
     { id: 'gold', icon: '$', name: 'Gold', desc: '+2 coins if it\'s on the board when you win the combat.' },
-    { id: 'glass', icon: '◇', name: 'Glass', desc: 'Counts as any colour. 1 in 4 chance it shatters after a combat it was played in.' },
-    { id: 'lucky', icon: '☘', name: 'Lucky', desc: '1 in 3 chance to refund a draw when played.' },
+    { id: 'glass', icon: '◇', name: 'Glass', desc: 'Counts as any colour, and ×2 mult for the meld it\'s in. 1 in 4 chance it shatters after a combat it was played in.' },
+    { id: 'plastic', icon: '▢', name: 'Plastic', desc: 'Counts as any colour.' },
     { id: 'starting', icon: '⭐', name: 'Starting', desc: 'Always dealt into your or your partner\'s opening hand (a random pick if there are more than fit).' },
   ];
 
@@ -62,8 +63,6 @@
 
   const SERVICES = [
     { id: 'remove', cost: 3, icon: '🗑', name: 'Remove', desc: 'Take a chip out of the bag for good.' },
-    { id: 'recolour', cost: 3, icon: '🎨', name: 'Recolour', desc: 'Change a chip\'s colour.' },
-    { id: 'nudge', cost: 2, icon: '↕', name: 'Nudge', desc: 'A chip\'s number ±1.' },
     { id: 'duplicate', cost: 5, icon: '⧉', name: 'Duplicate', desc: 'Add a copy of a chip.' },
     { id: 'enhance', cost: 4, icon: '✨', name: 'Enhance', desc: 'Give a chip an enhancement (choose 1 of 2).' },
   ];

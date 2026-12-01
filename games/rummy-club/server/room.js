@@ -8,12 +8,13 @@ const Cat = require('../shared/catalogue');
 const { rng } = require('./rng');
 const Bot = require('./bot');
 
-const PROTOCOL = 5;
+const PROTOCOL = 6;
 const ROLES = ['p1', 'p2'];
 const HAND = 14;
 const MAX_HAND = 15; // draw at (or over) this and you put a chip back in the bag after
 const PASSES = 2;
-const MIN_BAG = 40; // Remove can't thin the bag below this (two hands and some draws)
+// Remove can't thin the bag below the opening hands plus a full combat's draws
+const minBag = (room) => HAND * room.roles.length + Cat.DRAWS[0];
 // Momentum: every turn ended by playing adds this to a team-wide multiplier on the board's
 // score; drawing resets it to ×1. Steady play pays; hoarding with draws costs.
 const MOMENTUM = 0.1;
@@ -113,7 +114,6 @@ function endTurn(room, role, after) {
   c.hands[role] = res.hand;
   for (const id of res.played) {
     c.played.add(id);
-    if (room.chips[id].enh === 'lucky' && room.rand() < 1 / 3) { c.drawsLeft++; ev(room, 'lucky', { role }); }
   }
   // the board is scored when a turn ends, × Momentum (which this turn has just raised)
   const before = c.score;
@@ -369,19 +369,9 @@ function service(room, role, msg) {
   if (!sv || !ch || !room.bag.includes(ch.id) || !canPay(room, sv.cost)) return false;
   switch (sv.id) {
     case 'remove':
-      if (room.bag.length <= MIN_BAG) return false;
+      if (room.bag.length <= minBag(room)) return false;
       room.bag = room.bag.filter((x) => x !== ch.id);
       break;
-    case 'recolour':
-      if (ch.action || ch.wild || !Chips.COLORS.includes(msg.arg) || msg.arg === ch.c) return false;
-      ch.c = msg.arg;
-      break;
-    case 'nudge': {
-      const n = ch.n + (msg.arg === 1 ? 1 : msg.arg === -1 ? -1 : 0);
-      if (ch.action || ch.wild || n === ch.n || n < 1 || n > 13) return false;
-      ch.n = n;
-      break;
-    }
     case 'duplicate': room.bag.push(newChip(room, { n: ch.n, c: ch.c, wild: ch.wild, enh: ch.enh, action: ch.action }).id); break;
     case 'enhance':
       if (!offer.enh.includes(msg.arg)) return false;
@@ -502,7 +492,7 @@ function snapshot(room, role) {
   const out = {
     v: PROTOCOL, mode: room.mode, roles: room.roles, me: role, present: present(room), bots: room.roles.filter((r) => room.players[r].bot),
     phase: room.phase, result: room.result, ante: room.ante, blind: room.blind, antes: Cat.TARGETS.length,
-    bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length,
+    bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length, minBag: minBag(room),
     bag: room.bag.map(chip), // the full bag (every chip the team owns, in play or not)
   };
   if (c) {
@@ -531,6 +521,6 @@ function snapshot(room, role) {
 }
 
 module.exports = {
-  PROTOCOL, ROLES, HAND, MAX_HAND, MIN_BAG, MOMENTUM, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
+  PROTOCOL, ROLES, HAND, MAX_HAND, minBag, MOMENTUM, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
   setBot, botDue, botAct, endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
 };

@@ -54,7 +54,12 @@ test('power chips and bosses bend the rules', () => {
   assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], R([], 'leveller')).value, 100, 'The Leveller');
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R(['dealerserror'], 'splitter')).ok, true, 'Dealer\'s Error');
   assert.equal(val([ch(5, 'r', { enh: 'glass' }), ch(5, 'r'), ch(5, 'b')]).ok, true, 'Glass counts as any colour');
-  assert.equal(val([ch(7, 'r', { enh: 'bonus' }), ch(7, 'b'), ch(7, 'y')]).value, 94, 'Bonus +10');
+  assert.equal(val([ch(7, 'r', { enh: 'bonus' }), ch(7, 'b'), ch(7, 'y')]).value, 164, 'Bonus: (21 + 20 chips) × 4');
+  assert.equal(val([ch(7, 'r', { enh: 'mult' }), ch(7, 'b'), ch(7, 'y')]).value, 189, 'Mult: 21 × (4 + 5)');
+  assert.equal(val([ch(7, 'r', { enh: 'glass' }), ch(7, 'b'), ch(7, 'y')]).value, 168, 'Glass: 21 × 4 × 2');
+  assert.equal(val([ch(7, 'r', { enh: 'bonus' }), ch(7, 'b', { enh: 'mult' }), ch(7, 'y', { enh: 'glass' })]).value, 738, 'all three: 41 × 9 × 2');
+  assert.equal(val([ch(5, 'r', { enh: 'plastic' }), ch(5, 'r'), ch(5, 'b')]).ok, true, 'Plastic counts as any colour');
+  assert.equal(val([ch(5, 'r', { enh: 'plastic' }), ch(5, 'r'), ch(5, 'b')]).value, 60, 'and changes nothing else');
   assert.equal(Chips.scoreBoard([[ch(7, 'r'), ch(7, 'b'), ch(7, 'y')]], R(['multiplier'])), 105, 'Multiplier × 1.25');
 });
 
@@ -92,7 +97,7 @@ test('a combat: 14 chips each from one shared bag; you see your hand, not your p
   assert.equal(s1.combat.hand.length, g.HAND);
   assert.equal(s1.combat.partner.count, g.HAND);
   assert.equal(s1.combat.partner.hand, null, 'hidden');
-  assert.equal(s1.combat.pileCount, 106 - 28);
+  assert.equal(s1.combat.pileCount, 54 - 28, 'a 54-chip bag: 1–13 in each colour once, and 2 wilds');
   assert.ok(!JSON.stringify(s1).includes('"pile"'), 'the bag\'s order is never sent');
   assert.equal(s1.combat.target, 300);
   g.showHand(r, 'p1');
@@ -195,12 +200,11 @@ test('the shop: buy power chips (5 slots), open a pack, services on the bag, eve
   const target = r.chips[r.bag.find((i) => r.chips[i].n === 5)];
   // each service is good once; try them all by setting the offers
   const use = (id, arg, extra = {}) => { r.shop.services = [{ id, used: false, ...extra }]; return g.service(r, 'p1', { i: 0, id: target.id, arg }); };
-  assert.ok(use('nudge', 1));
-  assert.equal(target.n, 6);
-  assert.equal(g.service(r, 'p1', { i: 0, id: target.id, arg: 1 }), false, 'used up');
-  assert.ok(use('recolour', target.c === 'r' ? 'b' : 'r'));
+  assert.equal(use('nudge', 1), false, 'no Nudge any more');
+  assert.equal(use('recolour', 'b'), false, 'no Recolour any more');
   assert.equal(use('enhance', 'nonsense', { enh: ['bonus', 'gold'] }), false);
   assert.ok(use('enhance', 'gold', { enh: ['bonus', 'gold'] }));
+  assert.equal(g.service(r, 'p1', { i: 0, id: target.id, arg: 'bonus' }), false, 'used up');
   assert.equal(target.enh, 'gold');
   assert.ok(use('duplicate'));
   assert.ok(use('remove'));
@@ -313,7 +317,7 @@ test('action chips can\'t go in melds', () => {
 test('Tutor: take any chip left in the bag; used up for this combat, back in the bag next combat', () => {
   const r = room('solo', 30);
   const t = withAction(r, 'p1', 'tutor');
-  const want = r.combat.pile[50];
+  const want = r.combat.pile[20];
   const momentum = r.combat.momentum, draws = r.combat.drawsLeft;
   assert.ok(g.useAction(r, 'p1', { id: t.id, pick: want }));
   assert.ok(r.combat.hands.p1.includes(want) && !r.combat.hands.p1.includes(t.id));
