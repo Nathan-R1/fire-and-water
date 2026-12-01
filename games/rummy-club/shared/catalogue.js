@@ -34,7 +34,6 @@
 
   const ENHANCEMENTS = [
     { id: 'bonus', icon: '+', name: 'Bonus', desc: '+10 to the value of the meld it\'s in.' },
-    { id: 'mult', icon: '×', name: 'Mult', desc: 'The meld it\'s in is worth ×1.5.' },
     { id: 'gold', icon: '$', name: 'Gold', desc: '+2 coins if it\'s on the board when you win the combat.' },
     { id: 'glass', icon: '◇', name: 'Glass', desc: 'Counts as any colour. 1 in 4 chance it shatters after a combat it was played in.' },
     { id: 'lucky', icon: '☘', name: 'Lucky', desc: '1 in 3 chance to refund a draw when played.' },

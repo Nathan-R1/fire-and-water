@@ -530,8 +530,8 @@
       const chipsTotal = RCChips.chipSum(m);
       r.melds++; r.chips += chipsTotal; r.base += chipsTotal * r.mult; r.value += a.value;
       // what moved it off chips × mult: enhanced chips (*), and/or power strings or the boss (**)
-      if (m.some((ch) => ch.enh === 'bonus' || ch.enh === 'mult')) r.byChips = true;
-      const plain = RCChips.analyse(m.map((ch) => ({ ...ch, enh: ch.enh === 'bonus' || ch.enh === 'mult' ? null : ch.enh })), R);
+      if (m.some((ch) => ch.enh === 'bonus')) r.byChips = true;
+      const plain = RCChips.analyse(m.map((ch) => ({ ...ch, enh: ch.enh === 'bonus' ? null : ch.enh })), R);
       if (plain.ok && plain.value !== chipsTotal * r.mult) r.byPowers = true;
     }
     const t = $('bdtable'); t.innerHTML = '';

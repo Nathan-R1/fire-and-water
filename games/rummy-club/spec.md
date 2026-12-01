@@ -171,7 +171,6 @@ to set later.
 | Enhancement | Effect |
 |---|---|
 | Bonus | +10 to the value of the meld it's in |
-| Mult | The meld it's in is worth ×1.5 |
 | Gold | +2 coins when the combat is won with it on the board |
 | Glass | Counts as any colour; 1 in 4 chance it shatters (leaves the bag) after the combat |
 | Lucky | 1 in 3 chance to refund a draw when played |

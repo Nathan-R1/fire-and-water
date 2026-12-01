@@ -55,7 +55,6 @@ test('power chips and bosses bend the rules', () => {
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R(['dealerserror'], 'splitter')).ok, true, 'Dealer\'s Error');
   assert.equal(val([ch(5, 'r', { enh: 'glass' }), ch(5, 'r'), ch(5, 'b')]).ok, true, 'Glass counts as any colour');
   assert.equal(val([ch(7, 'r', { enh: 'bonus' }), ch(7, 'b'), ch(7, 'y')]).value, 94, 'Bonus +10');
-  assert.equal(val([ch(7, 'r', { enh: 'mult' }), ch(7, 'b'), ch(7, 'y')]).value, 126, 'Mult × 1.5');
   assert.equal(Chips.scoreBoard([[ch(7, 'r'), ch(7, 'b'), ch(7, 'y')]], R(['multiplier'])), 105, 'Multiplier × 1.25');
 });
 
@@ -376,8 +375,8 @@ test('chip packs can hold action chips; an action chip can only be enhanced as S
   }
   assert.ok(found && found.action, 'an action chip turned up in a pack');
   const a = found;
-  r.shop.services = [{ id: 'enhance', used: false, enh: ['mult', 'starting'] }, { id: 'enhance', used: false, enh: ['mult', 'starting'] }];
-  assert.equal(g.service(r, 'p1', { i: 0, id: a.id, arg: 'mult' }), false);
+  r.shop.services = [{ id: 'enhance', used: false, enh: ['bonus', 'starting'] }, { id: 'enhance', used: false, enh: ['bonus', 'starting'] }];
+  assert.equal(g.service(r, 'p1', { i: 0, id: a.id, arg: 'bonus' }), false);
   assert.ok(g.service(r, 'p1', { i: 0, id: a.id, arg: 'starting' }));
   r.shop.services = [{ id: 'nudge', used: false }];
   assert.equal(g.service(r, 'p1', { i: 0, id: a.id, arg: 1 }), false);

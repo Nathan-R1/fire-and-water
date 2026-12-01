@@ -99,7 +99,6 @@
     const len = chips.length;
     let v = chipSum(chips) * baseMult(kind, len, rules);
     v += 10 * chips.filter((c) => c.enh === 'bonus').length;
-    v *= Math.pow(1.5, chips.filter((c) => c.enh === 'mult').length);
     if (kind === 'run' && info.colour && rules.runX2[info.colour]) v *= 2;
     if (kind === 'set' && rules.rainbow && len === 4 && new Set(chips.map((c) => c.c)).size === 4 && chips.every((c) => !isWild(c, rules))) v *= 2;
     if (rules.highRoller && chips.every((c) => isWild(c, rules) || c.n >= 10)) v += 10;
