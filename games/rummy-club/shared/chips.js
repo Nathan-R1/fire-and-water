@@ -174,16 +174,16 @@
   function value(kind, chips, info, rules) {
     const len = chips.length;
     const count = (e) => chips.filter((c) => c.enh === e).length;
-    // chips × mult: Bonus +20 chips; Mult +5 mult, Glass ×2 mult (each), the colour and
-    // Rainbow power strings ×2 mult; then The Leveller's cap on the mult
-    const chipsTotal = chipSum(chips) + typeChips(kind, len, rules) + 20 * count('bonus');
+    // points × mult: Bonus +20 points, High Roller +10 points (a meld of only 11s, 12s and 13s,
+    // wilds fitting in); Mult +5 mult, Glass ×2 mult (each), the colour and Rainbow power
+    // strings ×2 mult; then The Leveller's cap on the mult
+    const highRoller = rules.highRoller && chips.every((c) => isWild(c, rules) || c.n >= 11);
+    const chipsTotal = chipSum(chips) + typeChips(kind, len, rules) + 20 * count('bonus') + (highRoller ? 10 : 0);
     let mult = (typeMult(kind, len, rules) + 5 * count('mult')) * Math.pow(2, count('glass'));
     if (kind === 'run' && info.colour && rules.runX2[info.colour]) mult *= 2;
     if (kind === 'set' && rules.rainbow && len === 4 && new Set(chips.map((c) => c.c)).size === 4 && chips.every((c) => !isWild(c, rules))) mult *= 2;
     mult = Math.min(mult, rules.multCap === undefined ? Infinity : rules.multCap);
-    let v = chipsTotal * mult;
-    if (rules.highRoller && chips.every((c) => isWild(c, rules) || c.n >= 10)) v += 10;
-    return Math.round(v);
+    return Math.round(chipsTotal * mult);
   }
 
   // A meld: valid as a set or a run (the better one if both)? { ok, kind, value, display, reason }

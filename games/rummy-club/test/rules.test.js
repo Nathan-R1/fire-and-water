@@ -756,3 +756,11 @@ test('the run tally: what each meld type scored on the winning boards, across co
   assert.equal(r.counts.set3, 2);
   assert.equal(g.snapshot(r, 'p1').scored.set3, 168);
 });
+
+test('High Roller: +10 points for a meld of only 11s, 12s and 13s', () => {
+  const R = Chips.rulesFor(['highroller']);
+  assert.equal(val([ch(12, 'r'), ch(12, 'b'), ch(12, 'y')], R).value, (36 + 10) * 4, '(36 + 10) × 4');
+  assert.equal(val([ch(11, 'k'), ch(12, 'k'), ch(13, 'k')], R).value, (36 + 10) * 3, 'runs too');
+  assert.equal(val([ch(11, 'k'), W(), ch(13, 'k')], R).value, (25 + 10) * 3, 'a wild fits');
+  assert.equal(val([ch(10, 'r'), ch(10, 'b'), ch(10, 'y')], R).value, 120, 'not 10s');
+});

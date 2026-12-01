@@ -216,7 +216,7 @@ back. Rarities: common, uncommon, rare.
 | Power string | Rarity | Ability |
 |---|---|---|
 | Red Hot | common | Red runs are worth ×2 (and the same for each colour: Blue Moon, Yellow Belly, Black Tie) |
-| High Roller | common | Melds of 10 or higher are worth +10 |
+| High Roller | common | A meld made only of 11s, 12s and 13s (wilds count too): +10 points (so × its mult) |
 | Hot Hand | common | Your first draw each combat: draw 2, keep 1, put the other back |
 | Banker | common | +1 extra coin per unused draw |
 | Peek | common | See the top 3 chips of the bag |

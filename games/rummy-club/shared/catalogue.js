@@ -14,7 +14,7 @@
     { id: 'bluemoon', rarity: 'common', cost: 5, icon: '🟦', name: 'Blue Moon', desc: 'Blue runs are worth ×2.' },
     { id: 'yellowbelly', rarity: 'common', cost: 5, icon: '🟨', name: 'Yellow Belly', desc: 'Yellow runs are worth ×2.' },
     { id: 'blacktie', rarity: 'common', cost: 5, icon: '⬛', name: 'Black Tie', desc: 'Black runs are worth ×2.' },
-    { id: 'highroller', rarity: 'common', cost: 4, icon: '🎩', name: 'High Roller', desc: 'Melds made only of 10s and up are worth +10.' },
+    { id: 'highroller', rarity: 'common', cost: 4, icon: '🎩', name: 'High Roller', desc: 'A meld made only of 11s, 12s and 13s (wilds count too): +10 points.' },
     { id: 'hothand', rarity: 'common', cost: 4, icon: '🔥', name: 'Hot Hand', desc: 'The first draw each combat is free.' },
     { id: 'banker', rarity: 'common', cost: 4, icon: '🏦', name: 'Banker', desc: '+1 extra coin per unused draw.' },
     { id: 'peek', rarity: 'common', cost: 3, icon: '👀', name: 'Peek', desc: 'See the top 3 chips of the bag.' },
