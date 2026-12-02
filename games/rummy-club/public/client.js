@@ -769,7 +769,8 @@
         const pick = () => pickFrom(`${L.icon} Level up which meld type? (+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} points)`,
           RCChips.TYPES.map((t) => ({ label: `${RCChips.TYPE_NAME[t]} · Lv ${S.levels[t] || 0} → ${(S.levels[t] || 0) + 1}`, value: t })),
           (type) => socket.emit('buy', { i, type }));
-        return offer(pr, L.icon, L.name, cost(L.cost), { key: `power${i}`, price: L.cost, tier: 'uncommon', tap: pick, hold: () => showInfo(L.icon, L.name, 'meld level', L.desc, 'uncommon', { label: `Pick a meld type · ${cost(L.cost)}`, fn: pick }) });
+        const lc = sh.freeLevelUps ? 0 : L.cost;
+        return offer(pr, L.icon, L.name, lc ? cost(lc) : 'Free', { key: `power${i}`, price: lc, tier: 'uncommon', tap: pick, hold: () => showInfo(L.icon, L.name, 'meld level', L.desc, 'uncommon', { label: `Pick a meld type · ${lc ? cost(lc) : 'free'}`, fn: pick }) });
       }
       const p = POWER_BY_ID[id];
       const fl = (sh.flags || [])[i] || {};

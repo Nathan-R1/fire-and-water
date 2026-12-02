@@ -52,7 +52,7 @@ scores **points × mult**; the board's total is the **score**.
   wild, a brick); **Black Bag** (black and blue, two of each, no wilds, 2 bricks; 4 power
   string slots); **Court** (7–13, two of each colour); **Gilded** (8 random chips enhanced);
   **Gold** (start with 10 coins); **Powerhouse** (6 power string slots, 6 draws a combat);
-  **Creative** (Classic + 2 bricks; the first shop is 3 Level Ups and nothing else; no Remove,
+  **Creative** (Classic + 2 bricks; the first shop is 3 free Level Ups and nothing else; no Remove,
   ever). Each player gets a Starting wild when the bag has wilds.
 - **Bricks**: duds. A brick takes a place in your hand and can't go in any meld; put it back
   when your hand is full, pass it, Refresh it, or Remove it in the shop.

@@ -871,6 +871,9 @@ test('bags: bricks, Gold, Powerhouse, Creative, Big Bag', () => {
   assert.equal(cr.bag.length, 56);
   g.winCombat(cr);
   assert.deepEqual(cr.shop.power, ['levelup', 'levelup', 'levelup'], 'first shop: 3 Level Ups');
+  cr.coins = 0;
+  assert.ok(g.buyPower(cr, 'p1', 0, 'set3') && g.buyPower(cr, 'p1', 1, 'set3') && g.buyPower(cr, 'p1', 2, 'run4'), 'free');
+  assert.deepEqual([cr.coins, cr.levels.set3, cr.levels.run4, cr.spike], [0, 2, 1, 0]);
   assert.equal(cr.shop.packs.length + cr.shop.services.length, 0, 'and nothing else');
   assert.equal(g.reroll(cr, 'p1'), false, 'no reroll in it');
   for (let k = 0; k < 40; k++) { g.next(cr, 'p1'); g.winCombat(cr); if (cr.phase !== 'shop') break; assert.ok(cr.shop.services.every((x) => x.id !== 'remove'), 'never Remove'); }

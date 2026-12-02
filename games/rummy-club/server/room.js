@@ -425,6 +425,7 @@ function openShop(room) {
     packs: creative ? [] : offerPacks(room),
     services: creative ? [] : offerServices(room),
     rerolls: 0, ready: {}, noReroll: creative,
+    freeLevelUps: creative, // Creative's first shop: its 3 Level Ups are free
   };
   room.phase = 'shop';
   room.combat = null;
@@ -438,9 +439,10 @@ function buyPower(room, role, i, type) {
   const s = room.shop;
   if (room.phase !== 'shop' || !s.power[i]) return false;
   if (s.power[i] === Cat.LEVELUP.id) {
-    if (!Chips.TYPES.includes(type) || !canPay(room, Cat.LEVELUP.cost)) return false;
-    pay(room, Cat.LEVELUP.cost);
-    room.spike++;
+    const cost = s.freeLevelUps ? 0 : Cat.LEVELUP.cost;
+    if (!Chips.TYPES.includes(type) || !canPay(room, cost)) return false;
+    pay(room, cost);
+    if (cost) room.spike++; // (free ones don't count for Diamond Spike)
     room.levels[type] = (room.levels[type] || 0) + 1;
     s.power[i] = null;
     ev(room, 'levelup', { role, meld: type, level: room.levels[type] });

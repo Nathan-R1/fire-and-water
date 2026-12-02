@@ -121,7 +121,7 @@
     { id: 'gilded', icon: '✨', name: 'Gilded', desc: 'Classic, with 8 random chips already enhanced.' },
     { id: 'gold', icon: '💰', name: 'Gold', desc: 'Classic, and you start with 10 coins.', coins: 10 },
     { id: 'powerhouse', icon: '⚡', name: 'Powerhouse', desc: 'Classic, 6 power string slots, but only 6 draws a combat.', rack: 6, draws: 6 },
-    { id: 'creative', icon: '🖌', name: 'Creative', desc: 'Classic and 2 bricks (56 chips). The first shop is 3 Level Ups and nothing else; no shop ever offers Remove.', noRemove: true, firstShop: 'levelups' },
+    { id: 'creative', icon: '🖌', name: 'Creative', desc: 'Classic and 2 bricks (56 chips). The first shop is 3 free Level Ups and nothing else; no shop ever offers Remove.', noRemove: true, firstShop: 'levelups' },
   ];
   // A brick: a dud chip. It takes a place in your hand and can't go in any meld (put it back,
   // pass it, Refresh it away, or Remove it from the bag).
