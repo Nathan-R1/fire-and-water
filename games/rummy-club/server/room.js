@@ -372,8 +372,10 @@ function winCombat(room) {
 function rollPower(room, not = []) {
   const roll = room.rand();
   const tier = roll < 0.6 ? 'common' : roll < 0.9 ? 'uncommon' : 'rare';
-  let pool = Cat.POWER.filter((p) => !room.rack.includes(p.id) && !not.includes(p.id) && p.rarity === tier);
-  if (!pool.length) pool = Cat.POWER.filter((p) => !room.rack.includes(p.id) && !not.includes(p.id));
+  // (co-op-only power strings, like Generous, never come up in solo)
+  const ok = (p) => !room.rack.includes(p.id) && !not.includes(p.id) && !(p.coop && room.mode === 'solo');
+  let pool = Cat.POWER.filter((p) => ok(p) && p.rarity === tier);
+  if (!pool.length) pool = Cat.POWER.filter(ok);
   return pool.length ? pool[Math.floor(room.rand() * pool.length)].id : null;
 }
 function offerPower(room, n) {

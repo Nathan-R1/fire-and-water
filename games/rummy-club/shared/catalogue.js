@@ -18,7 +18,7 @@
     { id: 'hothand', rarity: 'common', cost: 3, icon: '🔥', name: 'Hot Hand', desc: 'The first draw each combat is free.' },
     { id: 'banker', rarity: 'common', cost: 4, icon: '🏦', name: 'Banker', desc: '+1 coin for every unused draw when you win (on top of the usual +1 per 2).' },
     { id: 'peek', rarity: 'common', cost: 2, icon: '👀', name: 'Peek', desc: 'See the top 3 chips of the bag.' },
-    { id: 'generous', rarity: 'common', cost: 2, icon: '🤝', name: 'Generous', desc: 'Passing a chip to your partner is unlimited.' },
+    { id: 'generous', coop: true, rarity: 'common', cost: 2, icon: '🤝', name: 'Generous', desc: 'Passing a chip to your partner is unlimited.' },
     { id: 'longarm', rarity: 'uncommon', cost: 6, icon: '📏', name: 'Long Arm', desc: 'Runs can skip one number: 4-5-7-8 is a run of 4.' },
     { id: 'lucky7', rarity: 'uncommon', cost: 6, icon: '7️⃣', name: 'Lucky Seven', desc: '7s are wild (still worth 7).' },
     { id: 'wraparound', rarity: 'uncommon', cost: 6, icon: '🔁', name: 'Wraparound', desc: 'Runs can wrap 13 → 1.' },

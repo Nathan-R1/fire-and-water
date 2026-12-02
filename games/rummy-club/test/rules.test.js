@@ -951,3 +951,20 @@ test('Big packs (1 in 10): 5 to choose from, for 1.5 × the price; the Power Pac
   for (let s = 1; s <= 200; s++) { const x = room('solo', 2000 + s); g.winCombat(x); for (const p of x.shop.packs) { n++; if (p.big) big++; } }
   assert.ok(big / n > 0.05 && big / n < 0.16, `${big}/${n}`);
 });
+
+test('co-op-only power strings (Generous) never come up in solo', () => {
+  const seen = (mode) => {
+    const r = room(mode, 61); g.winCombat(r); r.coins = 1e9;
+    const out = new Set();
+    for (let k = 0; k < 400; k++) {
+      g.reroll(r, 'p1');
+      r.shop.power.forEach((id) => out.add(id));
+      r.shop.packs = [{ kind: 'power', big: true, options: null, taken: false }];
+      g.openPack(r, 'p1', 0);
+      r.shop.packs[0].options.forEach((o) => out.add(o.power));
+    }
+    return out;
+  };
+  assert.ok(!seen('solo').has('generous'), 'not in solo');
+  assert.ok(seen('coop').has('generous'), 'still in co-op');
+});
