@@ -92,7 +92,7 @@
     { id: 'miser', icon: '💰', name: 'The Miser', desc: 'Every draw costs 2 draws.' },
     { id: 'purist', icon: '🚫', name: 'The Purist', desc: 'Wilds can\'t be played.' },
     { id: 'longway', icon: '🛤', name: 'The Long Way', desc: 'Runs must be 4 or more.' },
-    { id: 'splitter', icon: '✂', name: 'The Splitter', desc: 'No sets: runs only.' },
+    { id: 'splitter', icon: '✂', name: 'The Splitter', desc: 'No sets (flushes and runs still count).' },
     { id: 'tax', icon: '🧾', name: 'The Tax', desc: 'Every 3rd turn costs a draw, even if you play.' },
     { id: 'leveller', icon: '📉', name: 'The Leveller', desc: 'Every meld\'s mult is at most ×N, N growing with the ante (the target ÷ 300: ×2, ×5, ×9, ×15).' },
   ];

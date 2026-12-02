@@ -417,7 +417,7 @@ test('flushes: 3–4 of a number in one colour × 12; 5–6 × 30', () => {
   assert.equal(val([ch(8, 'b'), ch(8, 'b'), ch(8, 'r'), ch(8, 'b'), ch(8, 'b')]).ok, false, 'one colour');
   assert.equal(val([ch(8, 'b'), W(), ch(8, 'b')]).value, 204, 'a wild fits: 17 × 12');
   assert.equal(val([ch(8, 'b'), ch(8, 'b', { enh: 'glass' }), ch(8, 'r', { enh: 'glass' })]).ok, true, 'glass is any colour');
-  assert.equal(val([ch(8, 'b'), ch(8, 'b'), ch(8, 'b')], Chips.rulesFor([], 'splitter')).ok, false, 'The Splitter: no sets of any kind');
+  assert.equal(val([ch(8, 'b'), ch(8, 'b'), ch(8, 'b')], Chips.rulesFor([], 'splitter')).ok, true, 'The Splitter: flushes still count');
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')]).kind, 'set', 'mixed colours are still a set');
 });
 

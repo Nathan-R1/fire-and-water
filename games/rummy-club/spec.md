@@ -157,7 +157,7 @@ These are placeholders to tune by playing. The draw budget also tightens with th
 | The Miser | Every draw costs 2 draws (with 1 left, a draw takes the last one) |
 | The Purist | Wilds count as nothing |
 | The Long Way | Runs must be 4 or more |
-| The Splitter | No sets: runs only |
+| The Splitter | No sets (flushes and runs still count) |
 | The Fog | Your partner's melds are face down until you add to them |
 | The Tax | Every 3rd turn costs a draw, even if you play |
 | The Mirror | You can only add to melds your partner laid, and the other way round |

@@ -109,7 +109,6 @@
 
   // A flush: 3–6 of one number, all one colour (e.g. four blue 8s). Glass and wilds fit in.
   function asFlush(chips, rules) {
-    if (rules.noSets) return { ok: false, reason: 'No sets against The Splitter' };
     if (chips.length < 3 || chips.length > 6) return { ok: false, reason: 'A flush is 3 to 6 chips' };
     const nat = chips.filter((c) => !isWild(c, rules));
     const n = nat.length ? nat[0].n : null;
