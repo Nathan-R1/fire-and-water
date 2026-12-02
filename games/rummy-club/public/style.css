@@ -154,3 +154,4 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 .chip.brick { background: #9a5a45; color: #fff; box-shadow: 0 2px 0 #5e3427, 0 3px 6px rgba(0,0,0,0.35); }
 .pchip .ptag { position: absolute; top: -8px; right: -8px; font-size: 10px; font-weight: 800; background: #121922; border-radius: 6px; padding: 0 3px; }
 #infodesc { white-space: pre-line; }
+.offer.poor { opacity: 0.55; } .offer.poor .sub { color: #ff8a7a; }

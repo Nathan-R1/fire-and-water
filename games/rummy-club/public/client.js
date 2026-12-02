@@ -747,9 +747,12 @@
     h('div', `Tap to buy · hold for details${RCCatalogue.PRICES_ON ? '' : ' · everything is free for now'}`, el, 'hint');
     const cost = (n) => `🪙 ${RCCatalogue.price(n)}`;
     // a square offer: icon, name, price (or "Sold" / "Used")
-    const offer = (parent, icon, name, sub, { tap, hold, done, tier, key }) => {
+    // price: what it costs (dimmed, and a tap says so, when you can't afford it)
+    const offer = (parent, icon, name, sub, { tap, hold, done, tier, key, price }) => {
       const watched = key && partnerFocus && partnerFocus.slot === key && Date.now() < partnerFocus.until;
-      const b = h('div', undefined, parent, `offer${done ? ' done' : ''}${tier ? ` ${tier}` : ''}${watched ? ' partner-focus' : ''}`);
+      const poor = !done && price !== undefined && RCCatalogue.price(price) > S.coins;
+      if (poor) tap = () => flash(`Not enough coins: it costs 🪙 ${RCCatalogue.price(price)}, you have 🪙 ${S.coins}`, 1800);
+      const b = h('div', undefined, parent, `offer${done ? ' done' : ''}${poor ? ' poor' : ''}${tier ? ` ${tier}` : ''}${watched ? ' partner-focus' : ''}`);
       h('div', icon, b, 'icon'); h('div', name, b, 'name'); h('div', done || sub, b, 'sub');
       if (watched) h('div', `👀 ${aiOn() ? 'AI' : 'Partner'}`, b, 'watcher');
       if (key) b.addEventListener('pointerdown', () => focusSlot(key));
@@ -766,13 +769,13 @@
         const pick = () => pickFrom(`${L.icon} Level up which meld type? (+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} points)`,
           RCChips.TYPES.map((t) => ({ label: `${RCChips.TYPE_NAME[t]} · Lv ${S.levels[t] || 0} → ${(S.levels[t] || 0) + 1}`, value: t })),
           (type) => socket.emit('buy', { i, type }));
-        return offer(pr, L.icon, L.name, cost(L.cost), { key: `power${i}`, tier: 'uncommon', tap: pick, hold: () => showInfo(L.icon, L.name, 'meld level', L.desc, 'uncommon', { label: `Pick a meld type · ${cost(L.cost)}`, fn: pick }) });
+        return offer(pr, L.icon, L.name, cost(L.cost), { key: `power${i}`, price: L.cost, tier: 'uncommon', tap: pick, hold: () => showInfo(L.icon, L.name, 'meld level', L.desc, 'uncommon', { label: `Pick a meld type · ${cost(L.cost)}`, fn: pick }) });
       }
       const p = POWER_BY_ID[id];
       const fl = (sh.flags || [])[i] || {};
       const tagged = `${fl.permanent ? '🔒 ' : ''}${fl.glass ? '⏳ ' : ''}`;
       const buy = () => (full ? flash(`Your power strings are full (${S.rackSlots}): open the bag and tap one to sell it`, 2500) : socket.emit('buy', i));
-      offer(pr, p.icon, tagged + p.name, cost(p.cost), { key: `power${i}`, tier: p.rarity, tap: buy, hold: () => powerInfo(id, { label: `Buy · ${cost(p.cost)}`, fn: buy }, fl) });
+      offer(pr, p.icon, tagged + p.name, cost(p.cost), { key: `power${i}`, price: p.cost, tier: p.rarity, tap: buy, hold: () => powerInfo(id, { label: `Buy · ${cost(p.cost)}`, fn: buy }, fl) });
     });
     if (!sh.power.length) h('div', 'Nothing left to offer.', pr, 'none');
 
@@ -785,19 +788,19 @@
         : showInfo(P.icon, P.name, 'chip pack', 'Open it and pick 1 of 3 chips to add to your bag: enhanced chips, wilds or action chips. Hold a chip inside to see what it does.', 'uncommon'));
       if (p.taken) return offer(pk, P.icon, P.name, '', { done: 'Opened', hold: info, key: `pack${i}` });
       if (p.options) return offer(pk, P.icon, P.name, 'Open: pick one', { tap: () => showPack(i), hold: info, key: `pack${i}` });
-      offer(pk, P.icon, P.name, cost(P.cost), { tap: () => { myPack = i; socket.emit('open-pack', i); }, hold: info, key: `pack${i}` });
+      offer(pk, P.icon, P.name, cost(P.cost), { price: P.cost, tap: () => { myPack = i; socket.emit('open-pack', i); }, hold: info, key: `pack${i}` });
     });
 
     const sv = sh.services.length ? section('Services') : null;
     sh.services.forEach((o, i) => {
       const x = RCCatalogue.SERVICE_BY_ID[o.id];
       const desc = o.enh ? `${x.desc} On offer: ${o.enh.map((e) => `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}`).join(' or ')}.` : x.desc;
-      offer(sv, x.icon, x.name, cost(x.cost), { key: `svc${i}`, done: o.used ? 'Used' : null, tap: () => useService(i), hold: () => showInfo(x.icon, x.name, 'service', `${desc} Pick the chip from your bag.`, '') });
+      offer(sv, x.icon, x.name, cost(x.cost), { key: `svc${i}`, price: x.cost, done: o.used ? 'Used' : null, tap: () => useService(i), hold: () => showInfo(x.icon, x.name, 'service', `${desc} Pick the chip from your bag.`, '') });
     });
 
     const end = h('div', undefined, el, 'shopfoot');
     const btn = (text, fn, cls) => { const b = h('button', text, end, cls); b.type = 'button'; b.addEventListener('click', fn); return b; };
-    btn(`🎲 Reroll · 🪙 ${sh.rerollCost}`, () => socket.emit('reroll'), 'small').disabled = !!sh.noReroll;
+    btn(`🎲 Reroll · 🪙 ${sh.rerollCost}`, () => (sh.rerollCost > S.coins ? flash(`Not enough coins: a reroll is 🪙 ${sh.rerollCost}`, 1600) : socket.emit('reroll')), 'small').disabled = !!sh.noReroll;
     btn('👜 Bag', () => openBag());
     const ready = me && sh.ready[me];
     const nx = btn(ready ? 'Waiting for your partner…' : 'Next combat ▶', () => socket.emit('next'), 'primary');

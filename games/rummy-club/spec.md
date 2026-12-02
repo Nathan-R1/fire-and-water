@@ -166,12 +166,13 @@ These are placeholders to tune by playing. The draw budget also tightens with th
 ## 5. The shop
 
 After every won combat. Coins are the team's (one shared purse). Either player can buy,
-and both see the shop live. **Every price is 0 for now**: the costs below are placeholders
+and both see the shop live. Prices are **on** (PRICES_ON in the catalogue; first pass, priced by impact on the final
+boss, about 100 coins a run): the costs below may be older placeholders, the catalogue has the real ones
 to set later.
 
 - **Income** (kept now so the economy is ready when prices are set):
   - a base reward per combat (Small 3, Big 4, Boss 5);
-  - +1 per unused draw;
+  - +1 per 2 unused draws, at most +3 (Banker: +1 more per draw, no limit);
   - interest of +1 per 5 coins held (up to +5).
 - **Layout**, top to bottom, each offer a square box with its icon (tap to buy, hold for
   what it does):

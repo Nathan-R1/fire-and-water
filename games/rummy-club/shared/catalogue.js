@@ -6,19 +6,19 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.RCCatalogue = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
-  const PRICES_ON = false; // everything in the shop costs 0 until prices are set
+  const PRICES_ON = true; // false: everything in the shop costs 0 (for testing)
   const price = (cost) => (PRICES_ON ? cost : 0);
 
   const POWER = [
-    { id: 'redhot', rarity: 'common', cost: 5, icon: '🟥', name: 'Red Hot', desc: 'Red runs are worth ×2.' },
-    { id: 'bluemoon', rarity: 'common', cost: 5, icon: '🟦', name: 'Blue Moon', desc: 'Blue runs are worth ×2.' },
-    { id: 'yellowbelly', rarity: 'common', cost: 5, icon: '🟨', name: 'Yellow Belly', desc: 'Yellow runs are worth ×2.' },
-    { id: 'blacktie', rarity: 'common', cost: 5, icon: '⬛', name: 'Black Tie', desc: 'Black runs are worth ×2.' },
-    { id: 'highroller', rarity: 'common', cost: 4, icon: '🎩', name: 'High Roller', desc: 'A meld made only of 11s, 12s and 13s (wilds count too): +10 points.' },
-    { id: 'hothand', rarity: 'common', cost: 4, icon: '🔥', name: 'Hot Hand', desc: 'The first draw each combat is free.' },
-    { id: 'banker', rarity: 'common', cost: 4, icon: '🏦', name: 'Banker', desc: '+1 extra coin per unused draw.' },
-    { id: 'peek', rarity: 'common', cost: 3, icon: '👀', name: 'Peek', desc: 'See the top 3 chips of the bag.' },
-    { id: 'generous', rarity: 'common', cost: 3, icon: '🤝', name: 'Generous', desc: 'Passing a chip to your partner is unlimited.' },
+    { id: 'redhot', rarity: 'common', cost: 6, icon: '🟥', name: 'Red Hot', desc: 'Red runs are worth ×2.' },
+    { id: 'bluemoon', rarity: 'common', cost: 6, icon: '🟦', name: 'Blue Moon', desc: 'Blue runs are worth ×2.' },
+    { id: 'yellowbelly', rarity: 'common', cost: 6, icon: '🟨', name: 'Yellow Belly', desc: 'Yellow runs are worth ×2.' },
+    { id: 'blacktie', rarity: 'common', cost: 6, icon: '⬛', name: 'Black Tie', desc: 'Black runs are worth ×2.' },
+    { id: 'highroller', rarity: 'common', cost: 3, icon: '🎩', name: 'High Roller', desc: 'A meld made only of 11s, 12s and 13s (wilds count too): +10 points.' },
+    { id: 'hothand', rarity: 'common', cost: 3, icon: '🔥', name: 'Hot Hand', desc: 'The first draw each combat is free.' },
+    { id: 'banker', rarity: 'common', cost: 4, icon: '🏦', name: 'Banker', desc: '+1 coin for every unused draw when you win (on top of the usual, no limit).' },
+    { id: 'peek', rarity: 'common', cost: 2, icon: '👀', name: 'Peek', desc: 'See the top 3 chips of the bag.' },
+    { id: 'generous', rarity: 'common', cost: 2, icon: '🤝', name: 'Generous', desc: 'Passing a chip to your partner is unlimited.' },
     { id: 'longarm', rarity: 'uncommon', cost: 6, icon: '📏', name: 'Long Arm', desc: 'Runs can skip one number: 4-5-7-8 is a run of 4.' },
     { id: 'lucky7', rarity: 'uncommon', cost: 6, icon: '7️⃣', name: 'Lucky Seven', desc: '7s are wild (still worth 7).' },
     { id: 'wraparound', rarity: 'uncommon', cost: 6, icon: '🔁', name: 'Wraparound', desc: 'Runs can wrap 13 → 1.' },
@@ -26,7 +26,7 @@
     { id: 'recycler', rarity: 'uncommon', cost: 5, icon: '♻', name: 'Recycler', desc: 'Once per combat, swap a chip in your hand for the top of the bag (no draw spent).' },
     { id: 'secondwind', rarity: 'uncommon', cost: 6, icon: '💨', name: 'Second Wind', desc: 'The first time you run out of draws in a combat, get 2 more.' },
     { id: 'rainbow', rarity: 'rare', cost: 8, icon: '🌈', name: 'Rainbow', desc: 'A set of all 4 colours is worth ×2.' },
-    { id: 'multiplier', rarity: 'rare', cost: 10, icon: '✖', name: 'Multiplier', desc: 'The whole board is worth ×1.25.' },
+    { id: 'multiplier', rarity: 'rare', cost: 8, icon: '✖', name: 'Multiplier', desc: 'The whole board is worth ×1.25.' },
     { id: 'dealerserror', rarity: 'rare', cost: 8, icon: '🃏', name: 'Dealer\'s Error', desc: 'Boss rules don\'t apply.' },
     // +5 mult to one meld type
     { id: 'shorthop', rarity: 'common', cost: 5, icon: '🐇', name: 'Short Hop', desc: 'Runs of 3: +5 mult.' },
@@ -34,38 +34,38 @@
     { id: 'longroad', rarity: 'common', cost: 5, icon: '🛣', name: 'Long Road', desc: 'Runs of 5 or more: +5 mult.' },
     { id: 'threekind', rarity: 'common', cost: 5, icon: '🎲', name: 'Three of a Kind', desc: 'Sets of 3: +5 mult.' },
     { id: 'fourkind', rarity: 'common', cost: 5, icon: '🍀', name: 'Four of a Kind', desc: 'Sets of 4: +5 mult.' },
-    { id: 'flushfund', rarity: 'common', cost: 5, icon: '💧', name: 'Flush Fund', desc: 'Flushes (3–4): +5 mult.' },
-    { id: 'flood', rarity: 'common', cost: 5, icon: '🌊', name: 'Flood', desc: 'Big flushes (5–6): +5 mult.' },
+    { id: 'flushfund', rarity: 'common', cost: 4, icon: '💧', name: 'Flush Fund', desc: 'Flushes (3–4): +5 mult.' },
+    { id: 'flood', rarity: 'common', cost: 4, icon: '🌊', name: 'Flood', desc: 'Big flushes (5–6): +5 mult.' },
     // × the board, growing with one meld type
-    { id: 'hopscotch', rarity: 'rare', cost: 8, icon: '🦘', name: 'Hopscotch', desc: '×1 board mult, +0.1 for every run of 3 you play from now on.' },
-    { id: 'staircase', rarity: 'rare', cost: 8, icon: '🏗', name: 'Staircase', desc: '×1 board mult, +0.1 for every run of 4 you play from now on.' },
-    { id: 'marathon', rarity: 'rare', cost: 8, icon: '🏃', name: 'Marathon', desc: '×1 board mult, +0.1 for every run of 5 or more you play from now on.' },
-    { id: 'triplets', rarity: 'rare', cost: 8, icon: '👯', name: 'Triplets', desc: '×1 board mult, +0.1 for every set of 3 you play from now on.' },
-    { id: 'quads', rarity: 'rare', cost: 8, icon: '🎯', name: 'Quads', desc: '×1 board mult, +0.1 for every set of 4 you play from now on.' },
-    { id: 'tidepool', rarity: 'rare', cost: 8, icon: '🐚', name: 'Tidepool', desc: '×1 board mult, +0.2 for every flush (3–4) you play from now on.' },
-    { id: 'tsunami', rarity: 'rare', cost: 8, icon: '🌀', name: 'Tsunami', desc: '×1 board mult, +0.5 for every new big flush (5–6) you play from now on (chips already in one this combat don\'t make a new one).' },
+    { id: 'hopscotch', rarity: 'rare', cost: 7, icon: '🦘', name: 'Hopscotch', desc: '×1 board mult, +0.1 for every run of 3 you play from now on.' },
+    { id: 'staircase', rarity: 'rare', cost: 7, icon: '🏗', name: 'Staircase', desc: '×1 board mult, +0.1 for every run of 4 you play from now on.' },
+    { id: 'marathon', rarity: 'rare', cost: 7, icon: '🏃', name: 'Marathon', desc: '×1 board mult, +0.1 for every run of 5 or more you play from now on.' },
+    { id: 'triplets', rarity: 'rare', cost: 7, icon: '👯', name: 'Triplets', desc: '×1 board mult, +0.1 for every set of 3 you play from now on.' },
+    { id: 'quads', rarity: 'rare', cost: 7, icon: '🎯', name: 'Quads', desc: '×1 board mult, +0.1 for every set of 4 you play from now on.' },
+    { id: 'tidepool', rarity: 'rare', cost: 6, icon: '🐚', name: 'Tidepool', desc: '×1 board mult, +0.2 for every flush (3–4) you play from now on.' },
+    { id: 'tsunami', rarity: 'rare', cost: 6, icon: '🌀', name: 'Tsunami', desc: '×1 board mult, +0.5 for every new big flush (5–6) you play from now on (chips already in one this combat don\'t make a new one).' },
     // grow during a combat, back to the start for the next
     { id: 'pogo', rarity: 'uncommon', cost: 5, icon: '🪀', name: 'Pogo', desc: '×1 board mult, +0.2 for every run of 3 you play this combat (back to ×1 each combat).' },
     { id: 'escalator', rarity: 'uncommon', cost: 5, icon: '🛗', name: 'Escalator', desc: '×1 board mult, +0.2 for every run of 4 you play this combat (back to ×1 each combat).' },
     { id: 'express', rarity: 'uncommon', cost: 5, icon: '🚄', name: 'Express', desc: '×1 board mult, +0.5 for every run of 5 or more you play this combat (back to ×1 each combat).' },
     { id: 'triad', rarity: 'uncommon', cost: 5, icon: '🔺', name: 'Triad', desc: 'Sets of 3: +20 points, +10 more for every set of 3 you play this combat (back to +20 each combat).' },
     { id: 'quartet', rarity: 'uncommon', cost: 5, icon: '🎻', name: 'Quartet', desc: 'Sets of 4: +20 points, +10 more for every set of 4 you play this combat (back to +20 each combat).' },
-    { id: 'ripple', rarity: 'uncommon', cost: 5, icon: '🫧', name: 'Ripple', desc: 'Flushes (3–4): +20 points, +10 more for every flush you play this combat (back to +20 each combat).' },
-    { id: 'deluge', rarity: 'uncommon', cost: 5, icon: '⛈', name: 'Deluge', desc: 'Big flushes (5–6): +20 points, +100 more for every big flush you play this combat (back to +20 each combat).' },
+    { id: 'ripple', rarity: 'uncommon', cost: 4, icon: '🫧', name: 'Ripple', desc: 'Flushes (3–4): +20 points, +10 more for every flush you play this combat (back to +20 each combat).' },
+    { id: 'deluge', rarity: 'uncommon', cost: 4, icon: '⛈', name: 'Deluge', desc: 'Big flushes (5–6): +20 points, +100 more for every big flush you play this combat (back to +20 each combat).' },
     // getting more out of the bag and the hand
     { id: 'spotlight', rarity: 'rare', cost: 8, icon: '🔦', name: 'Spotlight', desc: 'Every enhanced chip counts as Starting: dealt into the opening hands.' },
     { id: 'polisher', rarity: 'uncommon', cost: 6, icon: '🧽', name: 'Polisher', desc: 'Each chip you play has a 1 in 5 chance to gain +10 points for good.' },
-    { id: 'tempered', rarity: 'common', cost: 4, icon: '🧱', name: 'Tempered', desc: 'Glass never shatters.' },
+    { id: 'tempered', rarity: 'common', cost: 3, icon: '🧱', name: 'Tempered', desc: 'Glass never shatters.' },
     { id: 'biggrip', rarity: 'uncommon', cost: 5, icon: '🧤', name: 'Big Grip', desc: 'Your max hand is 2 bigger (17).' },
-    { id: 'encore', rarity: 'uncommon', cost: 6, icon: '🎤', name: 'Encore', desc: 'The free fresh hand comes when you\'re down to 2 chips or fewer, not just 0.' },
-    { id: 'crowd', rarity: 'uncommon', cost: 6, icon: '👥', name: 'Crowd', desc: '×1 board mult, +0.1 for every meld on the board.' },
+    { id: 'encore', rarity: 'uncommon', cost: 7, icon: '🎤', name: 'Encore', desc: 'The free fresh hand comes when you\'re down to 2 chips or fewer, not just 0.' },
+    { id: 'crowd', rarity: 'uncommon', cost: 8, icon: '👥', name: 'Crowd', desc: '×1 board mult, +0.1 for every meld on the board.' },
     { id: 'steadyhands', rarity: 'uncommon', cost: 5, icon: '🧘', name: 'Steady Hands', desc: 'A draw halves your Momentum\'s gain instead of resetting it.' },
     // chips
     { id: 'tenner', rarity: 'common', cost: 4, icon: '🔟', name: 'Tenner', desc: '+10 points to every meld.' },
     { id: 'runchips', rarity: 'common', cost: 4, icon: '➡', name: 'Fast Lane', desc: '+20 points to every run.' },
     { id: 'setchips', rarity: 'common', cost: 4, icon: '🔢', name: 'Matching Set', desc: '+20 points to every set.' },
-    { id: 'runner', rarity: 'uncommon', cost: 6, icon: '👟', name: 'Runner', desc: '+1 point to every run, growing by +5 for every run you play from now on.' },
-    { id: 'collector', rarity: 'uncommon', cost: 6, icon: '🧲', name: 'Collector', desc: '+1 point to every set, growing by +5 for every set you play from now on.' },
+    { id: 'runner', rarity: 'uncommon', cost: 7, icon: '👟', name: 'Runner', desc: '+1 point to every run, growing by +5 for every run you play from now on.' },
+    { id: 'collector', rarity: 'uncommon', cost: 7, icon: '🧲', name: 'Collector', desc: '+1 point to every set, growing by +5 for every set you play from now on.' },
   ];
 
   const ENHANCEMENTS = [
@@ -100,11 +100,11 @@
   const SERVICES = [
     { id: 'remove', cost: 3, icon: '🗑', name: 'Remove', desc: 'Take a chip out of the bag for good.' },
     { id: 'duplicate', cost: 5, icon: '⧉', name: 'Duplicate', desc: 'Add a copy of a chip.' },
-    { id: 'enhance', cost: 4, icon: '✨', name: 'Enhance', desc: 'Give a chip an enhancement (choose 1 of 2).' },
+    { id: 'enhance', cost: 5, icon: '✨', name: 'Enhance', desc: 'Give a chip an enhancement (choose 1 of 2).' },
   ];
   // Level Up: a shop offer (1 in 4 power string slots), not a power string. Pick a meld
   // type: it's worth +1 mult and +20 points for the rest of the run. Stacks.
-  const LEVELUP = { id: 'levelup', cost: 3, icon: '⬆', name: 'Level Up', desc: 'Pick a meld type: +1 mult and +20 points for it, for the rest of the run. You can level the same type again and again.' };
+  const LEVELUP = { id: 'levelup', cost: 5, icon: '⬆', name: 'Level Up', desc: 'Pick a meld type: +1 mult and +20 points for it, for the rest of the run. You can level the same type again and again.' };
   const LEVELUP_CHANCE = 0.25;
   const PACK = { cost: 4, name: 'Chip Pack', icon: '🎁', desc: 'Pick 1 of 3 special chips to add to the bag.' };
   // Starting bags, picked when hosting. Contents are built in chips.js (startingBag).
@@ -143,7 +143,7 @@
   const LAWN_FINAL = 10000;           // Lawn Chair: the final boss's target
   const PERMANENT_CHANCE = 0.25;      // Airline Seat
   const GLASS_CHANCE = 0.25, GLASS_LIFE = 3; // Glass
-  const POWERBAG = { cost: 6, chance: 0.2, name: 'Power Bag', icon: '🔮', desc: 'Pick 1 of 3 power strings (rolled like the shop\'s: common, uncommon, rare). Needs a free slot.' };
+  const POWERBAG = { cost: 8, chance: 0.2, name: 'Power Bag', icon: '🔮', desc: 'Pick 1 of 3 power strings (rolled like the shop\'s: common, uncommon, rare). Needs a free slot.' };
   const REROLL = { cost: 2 };
 
   // 4 antes × (Small, Big, Boss): target scores and draws per combat.
@@ -168,11 +168,13 @@
   const drawsFor = (ante) => DRAWS[Math.min(ante, DRAWS.length - 1)];
   const DRAWS = [12, 11, 10, 8];
   const REWARD = [3, 4, 5];
+  // unused draws when you win: +1 coin per 2, at most +3 (Banker: +1 more per draw, no limit)
+  const drawCoins = (left, banker) => Math.min(3, Math.floor(left / 2)) + (banker ? left : 0);
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
     PRICES_ON, price, levellerCap, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BAGS, BAG_BY_ID: byId(BAGS), BRICK,
-    DIFFICULTIES, DIFF, atLeast, INCOME_CAP, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD,
+    DIFFICULTIES, DIFF, atLeast, INCOME_CAP, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD, drawCoins,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,
   };

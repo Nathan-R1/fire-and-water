@@ -334,7 +334,7 @@ function winCombat(room) {
   const gold = c.board.flat().filter((id) => room.chips[id].enh === 'gold').length;
   const income = {
     base: Cat.REWARD[room.blind],
-    draws: c.drawsLeft * (has(room, 'banker') ? 2 : 1),
+    draws: Cat.drawCoins(c.drawsLeft, has(room, 'banker')),
     interest: Math.min(5, Math.floor(room.coins / 5)),
     gold: gold * 2,
   };

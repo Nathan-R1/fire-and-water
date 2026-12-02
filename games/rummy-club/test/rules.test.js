@@ -139,7 +139,7 @@ test('reaching the target at End turn wins, pays coins and opens the shop', () =
   assert.equal(r.phase, 'combat', '109 < 300');
   g.endTurn(r, 'p2', [run.map((k) => k.id), set.map((k) => k.id)]);
   assert.equal(r.phase, 'shop', '(99 + 216) × 1.2 = 378 ≥ 300');
-  assert.equal(r.coins, Cat.REWARD[0] + Cat.DRAWS[0], 'base + unused draws');
+  assert.equal(r.coins, Cat.REWARD[0] + Cat.drawCoins(Cat.DRAWS[0], false), 'base + unused draws (+1 per 2, at most 3)');
 });
 
 test('a rejected turn changes nothing; drawing spends a draw and passes the turn', () => {
@@ -188,14 +188,18 @@ test('passing chips (2 per combat, unlimited with Generous) and Recycler', () =>
   assert.equal(g.recycle(r, 'p1', r.combat.hands.p1[0]), false, 'once per combat');
 });
 
-test('the shop: buy power chips (5 slots), open a pack, services on the bag, everything free for now', () => {
+test('the shop: buy power strings (5 slots), open a pack, services on the bag; things cost coins', () => {
   const r = room('solo');
   g.winCombat(r);
   assert.equal(r.phase, 'shop');
-  const coins = r.coins;
+  r.coins = 1000;
+  r.shop.power = ['tenner', 'peek']; r.shop.flags = [{}, {}];
   assert.ok(g.buyPower(r, 'p1', 0));
   assert.equal(r.rack.length, 1);
-  assert.equal(r.coins, coins, 'free');
+  assert.equal(r.coins, 1000 - Cat.POWER_BY_ID.tenner.cost, 'paid');
+  r.coins = 0;
+  assert.equal(g.buyPower(r, 'p1', 1), false, 'can\'t afford it');
+  r.coins = 1000;
   r.rack.push('peek', 'banker', 'generous', 'rainbow');
   assert.equal(g.buyPower(r, 'p1', 1), false, 'rack full');
   assert.ok(g.sell(r, 'p1', 'peek'));
@@ -377,7 +381,7 @@ test('Refresh swaps up to 3 chips; Stoke adds 0.3 Momentum; Clone copies a chip 
 
 test('chip packs can hold action chips; an action chip can only be enhanced as Starting', () => {
   const r = room('solo', 33);
-  g.winCombat(r);
+  g.winCombat(r); r.coins = 1000;
   assert.equal(r.shop.actions, undefined, 'no separate action chip offers');
   let found = null;
   for (let k = 0; k < 40 && !found; k++) {
@@ -561,7 +565,7 @@ test('Level Up: +1 mult and +20 chips for a meld type, stacking; offered in ~1 i
   assert.equal(val(set3, Chips.rulesFor([], null, { levels: { set3: 3 } })).value, 567, '(21 + 60) × 7');
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y'), ch(7, 'k')], Chips.rulesFor([], null, { levels: { set3: 3 } })).value, 280, 'only that type: sets of 4 untouched');
   const r = room('solo', 41);
-  g.winCombat(r);
+  g.winCombat(r); r.coins = 1e9;
   r.shop.power = ['levelup', 'levelup'];
   assert.equal(g.buyPower(r, 'p1', 0), false, 'needs a meld type');
   assert.ok(g.buyPower(r, 'p1', 0, 'run4'));
@@ -719,11 +723,11 @@ test('Crowd, Polisher, Tempered, Big Grip, Encore, Steady Hands, Spotlight', () 
 test('power bag: 1 in 5 pack slots; pick 1 of 3 power strings (needs a free slot)', () => {
   // count over fresh shops
   let bags = 0, packs = 0;
-  const fresh = () => { const rr = room('solo', 1000 + bags + packs); g.winCombat(rr); return rr.shop.packs; };
+  const fresh = () => { const rr = room('solo', 1000 + bags + packs); g.winCombat(rr); rr.coins = 1000; return rr.shop.packs; };
   for (let k = 0; k < 150; k++) for (const p of fresh()) { packs++; if (p.kind === 'power') bags++; }
   assert.ok(bags / packs > 0.12 && bags / packs < 0.28, `${bags}/${packs}`);
   const b = room('solo', 53);
-  g.winCombat(b);
+  g.winCombat(b); b.coins = 1000;
   b.shop.packs = [{ kind: 'power', options: null, taken: false }];
   assert.ok(g.openPack(b, 'p1', 0));
   const opts = b.shop.packs[0].options;
@@ -895,7 +899,7 @@ test('difficulty: each level adds its rule to the ones above', () => {
   assert.equal(mk(D('dining')).combat.target, 300);
   // Airline Seat: some power strings come permanent and can't be sold
   const air = mk(D('airline'));
-  g.winCombat(air);
+  g.winCombat(air); air.coins = 1e9;
   let perm = 0;
   for (let k = 0; k < 200; k++) { g.reroll(air, 'p1'); perm += (air.shop.flags || []).filter((f) => f.permanent).length; }
   assert.ok(perm > 40, `permanent offers: ${perm}`);
@@ -909,15 +913,15 @@ test('difficulty: each level adds its rule to the ones above', () => {
   assert.equal(below.bag.filter((id) => below.chips[id].brick).length, 0, 'not below Brick Wall');
   // Glass: a glass power string breaks after 3 combats
   const gl = mk(D('glass'));
-  g.winCombat(gl);
+  g.winCombat(gl); gl.coins = 1e9;
   gl.shop.power = ['tenner']; gl.shop.flags = [{ glass: true }];
   g.buyPower(gl, 'p1', 0);
-  for (let k = 0; k < 2; k++) { g.next(gl, 'p1'); g.winCombat(gl); assert.ok(gl.rack.includes('tenner'), `still there after ${k + 1}`); }
-  g.next(gl, 'p1'); g.winCombat(gl);
+  for (let k = 0; k < 2; k++) { g.next(gl, 'p1'); g.winCombat(gl); gl.coins = 1e9; assert.ok(gl.rack.includes('tenner'), `still there after ${k + 1}`); }
+  g.next(gl, 'p1'); g.winCombat(gl); gl.coins = 1e9;
   assert.ok(!gl.rack.includes('tenner'), 'broken after 3');
   // Diamond Spike: each purchase is a draw less next combat (at least 1)
   const sp = mk(D('spike'));
-  g.winCombat(sp);
+  g.winCombat(sp); sp.coins = 1e9;
   sp.shop.power = ['tenner', 'levelup']; sp.shop.flags = [{}, {}];
   g.buyPower(sp, 'p1', 0); g.buyPower(sp, 'p1', 1, 'set3');
   g.next(sp, 'p1');
