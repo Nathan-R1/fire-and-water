@@ -15,8 +15,11 @@ const KEEP_EMPTY_MS = 30 * 60 * 1000;
 const BOT_DELAY_MS = 1100; // the AI's moves, slow enough to follow
 
 function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
-  app.use(`/${GAME}`, express.static(path.join(__dirname, 'public')));
-  app.use(`/${GAME}/shared`, express.static(path.join(__dirname, 'shared')));
+  // no-cache: browsers check back every load (a cheap 304 when nothing changed), so a phone
+  // never keeps playing with an old copy of the rules after an update
+  const fresh = { setHeaders: (res) => res.set('Cache-Control', 'no-cache') };
+  app.use(`/${GAME}`, express.static(path.join(__dirname, 'public'), fresh));
+  app.use(`/${GAME}/shared`, express.static(path.join(__dirname, 'shared'), fresh));
   const nsp = io.of(`/${GAME}`);
   // turn-based, so an empty room (phones locked, apps switched) waits a long while for you
   // to come back to your seat; the app's default is for real-time games

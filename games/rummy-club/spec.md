@@ -188,13 +188,15 @@ to set later.
   sell one from its card in the shop), then the chips (hold one for details). In a combat,
   tap the title to switch between what's left in the bag and the full bag (every chip,
   in play or not).
-- **Services** (2 of these on offer each shop):
+- **Services** (2 of these on offer each shop). Each deals 14 random chips from the bag
+  (Balatro-style) and you pick one of those. The deal is fixed for the visit: closing and
+  reopening a service shows the same 14. A reroll deals again.
 
-| Service | Placeholder cost | Effect |
+| Service | Cost | Effect |
 |---|---|---|
-| Remove | 0 (later ~3) | Take a chip out of the bag for good (not below the opening hands + 12 draws: 26 solo, 40 co-op) |
-| Duplicate | 0 (later ~5) | Add a copy of a chip |
-| Enhance | 0 (later ~4) | Give a chip an enhancement (choose 1 of 2 offered) |
+| Remove | 3 | Take a chip out of the bag for good (not below the opening hands + 12 draws: 26 solo, 40 co-op) |
+| Duplicate | 5 | Add a copy of a chip (the copy doesn't keep Starting) |
+| Enhance | 5 | Give a chip an enhancement (choose 1 of 2 offered) |
 
 - **Enhancements** (a meld is worth (points + 20 per Bonus) × (its mult + 5 per Mult) × 2 per Glass, then power strings):
 
@@ -263,6 +265,9 @@ back. Rarities: common, uncommon, rare.
 | Polisher | uncommon | Each chip you play: 1 in 5 chance to gain +10 points for good |
 | Tempered | common | Glass never shatters |
 | Big Grip | uncommon | Max hand +2 (17) |
+| Open House | uncommon | Max hand +1 per meld on the board |
+| Deep Pockets | common | Max hand +6, but 6 fewer draws a combat (at least 1) |
+| Trophy Case | uncommon | Max hand +1 per boss beaten since you got it |
 | Encore | uncommon | The free fresh hand comes at 2 chips or fewer, not just 0 |
 | Crowd | uncommon | ×1 board mult, +0.1 per meld on the board |
 | Steady Hands | uncommon | A draw halves Momentum's gain instead of resetting it |

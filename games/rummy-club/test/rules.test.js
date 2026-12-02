@@ -212,7 +212,7 @@ test('the shop: buy power strings (5 slots), open a pack, services on the bag; t
   assert.equal(r.shop.services.length, 2, 'two services on offer');
   const target = r.chips[r.bag.find((i) => r.chips[i].n === 5)];
   // each service is good once; try them all by setting the offers
-  const use = (id, arg, extra = {}) => { r.shop.services = [{ id, used: false, ...extra }]; return g.service(r, 'p1', { i: 0, id: target.id, arg }); };
+  const use = (id, arg, extra = {}) => { r.shop.services = [{ id, used: false, deal: [target.id], ...extra }]; return g.service(r, 'p1', { i: 0, id: target.id, arg }); };
   assert.equal(use('nudge', 1), false, 'no Nudge any more');
   assert.equal(use('recolour', 'b'), false, 'no Recolour any more');
   assert.equal(use('enhance', 'nonsense', { enh: ['bonus', 'gold'] }), false);
@@ -392,7 +392,7 @@ test('chip packs can hold action chips; an action chip can only be enhanced as S
   }
   assert.ok(found && found.action, 'an action chip turned up in a pack');
   const a = found;
-  r.shop.services = [{ id: 'enhance', used: false, enh: ['bonus', 'starting'] }, { id: 'enhance', used: false, enh: ['bonus', 'starting'] }];
+  r.shop.services = [{ id: 'enhance', used: false, deal: [a.id], enh: ['bonus', 'starting'] }, { id: 'enhance', used: false, deal: [a.id], enh: ['bonus', 'starting'] }];
   assert.equal(g.service(r, 'p1', { i: 0, id: a.id, arg: 'bonus' }), false);
   assert.ok(g.service(r, 'p1', { i: 0, id: a.id, arg: 'starting' }));
   r.shop.services = [{ id: 'nudge', used: false }];
@@ -805,7 +805,7 @@ test('Clone and Duplicate copy Polisher\'s extra points', () => {
   const copy = r.chips[r.combat.hands.p1[r.combat.hands.p1.length - 1]];
   assert.equal(copy.plus, 20, 'Clone');
   g.winCombat(r);
-  r.shop.services = [{ id: 'duplicate', used: false }];
+  r.shop.services = [{ id: 'duplicate', used: false, deal: [src.id] }];
   assert.ok(g.service(r, 'p1', { i: 0, id: src.id }));
   assert.equal(r.chips[r.bag[r.bag.length - 1]].plus, 20, 'Duplicate');
 });
@@ -967,4 +967,50 @@ test('co-op-only power strings (Generous) never come up in solo', () => {
   };
   assert.ok(!seen('solo').has('generous'), 'not in solo');
   assert.ok(seen('coop').has('generous'), 'still in co-op');
+});
+
+test('shop services deal 14 random chips to pick from, fixed for the visit; Duplicate drops Starting', () => {
+  const r = room('solo', 91);
+  r.coins = 1e9;
+  g.winCombat(r);
+  for (const o of r.shop.services) {
+    assert.equal(o.deal.length, Cat.SERVICE_DEAL);
+    assert.equal(new Set(o.deal).size, o.deal.length, 'no repeats');
+    assert.ok(o.deal.every((id) => r.bag.includes(id)), 'from the bag');
+  }
+  const o = r.shop.services[0];
+  const snap = JSON.stringify(o.deal);
+  assert.equal(JSON.stringify(g.snapshot(r, 'p1').shop.services[0].deal), snap, 'sent to the client');
+  const outside = r.bag.find((id) => !o.deal.includes(id));
+  r.shop.services = [{ id: 'duplicate', used: false, deal: o.deal }];
+  assert.equal(g.service(r, 'p1', { i: 0, id: outside }), false, 'only chips from the deal');
+  const star = r.chips[o.deal[0]];
+  star.enh = 'starting';
+  assert.ok(g.service(r, 'p1', { i: 0, id: star.id }));
+  const copy = r.chips[r.bag[r.bag.length - 1]];
+  assert.equal(copy.enh, null, 'the copy is not Starting');
+  assert.equal(star.enh, 'starting', 'the original keeps it');
+  assert.ok(g.reroll(r, 'p1'));
+  assert.ok(r.shop.services.every((x) => x.deal.length === Cat.SERVICE_DEAL), 'a reroll deals again');
+});
+
+test('max hand power strings: Open House, Deep Pockets, Trophy Case', () => {
+  const r = room('solo', 92);
+  const base = g.snapshot(r, 'p1').combat.maxHand;
+  r.rack.push('openhouse');
+  r.combat.board = [[1, 2, 3], [4, 5, 6]];
+  assert.equal(g.snapshot(r, 'p1').combat.maxHand, base + 2, 'Open House: +1 a meld');
+  r.combat.board = [];
+  r.rack = ['deeppockets'];
+  assert.equal(g.snapshot(r, 'p1').combat.maxHand, base + 6, 'Deep Pockets: +6');
+  r.coins = 1e9;
+  g.winCombat(r); g.next(r, 'p1');
+  assert.equal(r.combat.drawsLeft, Cat.drawsFor(r.ante) - 6, 'and 6 fewer draws');
+  r.rack = ['trophycase'];
+  r.bossesBeaten = 3; r.trophyAt = 1;
+  assert.equal(g.snapshot(r, 'p1').combat.maxHand, base + 2, 'Trophy Case: bosses beaten since');
+  r.blind = 2;
+  g.winCombat(r);
+  assert.equal(r.bossesBeaten, 4);
+  assert.equal(g.snapshot(r, 'p1').trophies, 3);
 });

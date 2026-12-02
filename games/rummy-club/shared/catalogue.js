@@ -57,12 +57,15 @@
     { id: 'polisher', rarity: 'uncommon', cost: 6, icon: '🧽', name: 'Polisher', desc: 'Each chip you play has a 1 in 5 chance to gain +10 points for good.' },
     { id: 'tempered', rarity: 'common', cost: 3, icon: '🧱', name: 'Tempered', desc: 'Glass never shatters.' },
     { id: 'biggrip', rarity: 'uncommon', cost: 5, icon: '🧤', name: 'Big Grip', desc: 'Your max hand is 2 bigger (17).' },
+    { id: 'openhouse', rarity: 'uncommon', cost: 5, icon: '🏠', name: 'Open House', desc: 'Your max hand is 1 bigger for every meld on the board.' },
+    { id: 'deeppockets', rarity: 'common', cost: 4, icon: '👖', name: 'Deep Pockets', desc: 'Your max hand is 6 bigger, but every combat has 6 fewer draws (at least 1 left).' },
+    { id: 'trophycase', rarity: 'uncommon', cost: 6, icon: '🏆', name: 'Trophy Case', desc: 'Your max hand grows by 1 for every boss beaten from now on.' },
     { id: 'encore', rarity: 'uncommon', cost: 7, icon: '🎤', name: 'Encore', desc: 'The free fresh hand comes when you\'re down to 2 chips or fewer, not just 0.' },
     { id: 'crowd', rarity: 'uncommon', cost: 8, icon: '👥', name: 'Crowd', desc: '×1 board mult, +0.1 for every meld on the board.' },
     { id: 'steadyhands', rarity: 'uncommon', cost: 5, icon: '🧘', name: 'Steady Hands', desc: 'A draw halves your Momentum\'s gain instead of resetting it.' },
     // chips
     { id: 'tenner', rarity: 'common', cost: 4, icon: '🔟', name: 'Tenner', desc: '+10 points to every meld.' },
-    { id: 'runchips', rarity: 'common', cost: 4, icon: '➡', name: 'Fast Lane', desc: '+20 points to every run.' },
+    { id: 'runchips', rarity: 'common', cost: 4, icon: '🏎', name: 'Fast Lane', desc: '+20 points to every run.' },
     { id: 'setchips', rarity: 'common', cost: 4, icon: '🔢', name: 'Matching Set', desc: '+20 points to every set.' },
     { id: 'runner', rarity: 'uncommon', cost: 7, icon: '👟', name: 'Runner', desc: '+1 point to every run, growing by +5 for every run you play from now on.' },
     { id: 'collector', rarity: 'uncommon', cost: 7, icon: '🧲', name: 'Collector', desc: '+1 point to every set, growing by +5 for every set you play from now on.' },
@@ -99,7 +102,7 @@
 
   const SERVICES = [
     { id: 'remove', cost: 3, icon: '🗑', name: 'Remove', desc: 'Take a chip out of the bag for good.' },
-    { id: 'duplicate', cost: 5, icon: '⧉', name: 'Duplicate', desc: 'Add a copy of a chip.' },
+    { id: 'duplicate', cost: 5, icon: '⧉', name: 'Duplicate', desc: 'Add a copy of a chip (it doesn\'t copy Starting).' },
     { id: 'enhance', cost: 5, icon: '✨', name: 'Enhance', desc: 'Give a chip an enhancement (choose 1 of 2).' },
   ];
   // Level Up: a shop offer (1 in 4 power string slots), not a power string. Pick a meld
@@ -148,6 +151,9 @@
   const BIG_PACK = { chance: 0.1, options: 5, price: 1.5 };
   const packCost = (P, big) => (big ? Math.round(P.cost * BIG_PACK.price) : P.cost);
   const REROLL = { cost: 2 };
+  // each service deals this many random chips from the bag to pick from (Balatro-style), the
+  // same deal however often you open it; a reroll deals again
+  const SERVICE_DEAL = 14;
 
   // 4 antes × (Small, Big, Boss): target scores and draws per combat.
   const BLINDS = ['Small', 'Big', 'Boss'];
@@ -176,7 +182,7 @@
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
-    PRICES_ON, price, levellerCap, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK,
+    PRICES_ON, price, SERVICE_DEAL, levellerCap, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK,
     DIFFICULTIES, DIFF, atLeast, INCOME_CAP, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD, drawCoins,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,

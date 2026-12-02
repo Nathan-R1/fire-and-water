@@ -62,6 +62,8 @@
   // A growing power string's value now: "×2.5" or "+16 chips" (null for the others).
   function growthText(id) {
     if (!S) return null;
+    if (id === 'trophycase') return `+${S.trophies || 0} max hand`;
+    if (id === 'openhouse') return S.phase === 'combat' && S.combat ? `+${S.combat.board.length} max hand` : null;
     const v = RCChips.powerValue(id, { counts: S.counts, at: S.powerAt, combatCounts: S.combat ? S.combat.counts : {} });
     if (!v || !v.grows) return null;
     return v.x !== undefined ? `×${v.x}` : `+${v.chips} points`;
@@ -162,6 +164,8 @@
   const who = (role) => (role === me ? 'You' : S && S.bots && S.bots.includes(role) ? 'AI' : 'Partner');
   let lastScored = '';
   socket.on('event', (e) => {
+    // the chip you just drew stays greyed in your hand until you next pick a chip
+    if ((e.type === 'drew' || e.type === 'freedraw') && e.role === me && e.chip != null) { lastDrawn = e.chip; if (S) render(); }
     if (e.role && e.role !== me && ['bought', 'levelup', 'sold', 'added', 'service'].includes(e.type)) partnerBought(e);
     if (e.type === 'levelup' && e.role === me) flash(`⬆ ${RCChips.TYPE_NAME[e.meld]} · Lv ${e.level}<br>+${RCChips.LEVEL.mult} mult, +${RCChips.LEVEL.chips} points`, 1600);
     else if (e.type === 'ai') flash(e.why === 'joined' ? 'A player took the AI\'s seat' : `🤖 AI partner ${e.on ? 'on' : 'off'}`, 1400);
@@ -189,6 +193,7 @@
   let work = null;      // { board: [[id]], hand: [id], fromHand: Set(id) }
   let workKey = null;   // the server state it came from
   let selected = new Set();
+  let lastDrawn = null; // the chip you last drew (draw or solo free draw): shown greyed until you select a chip
   let preview = null;   // your partner's arrangement in progress
   const chips = new Map(); // id -> chip, for everything you can see
   const myTurn = () => S && S.phase === 'combat' && me && S.combat.turn === me && !S.combat.putBack;
@@ -277,6 +282,7 @@
   }
   function toggle(id) {
     if (!myTurn()) return;
+    lastDrawn = null;
     if (selected.has(id)) selected.delete(id); else selected.add(id);
     render();
   }
@@ -437,6 +443,7 @@
     if (ch.enh) { const e = document.createElement('span'); e.className = 'enh'; e.textContent = ENH_BY_ID[ch.enh].icon; e.title = `${ENH_BY_ID[ch.enh].name}: ${ENH_BY_ID[ch.enh].desc}`; d.append(e); }
     if (opts.sel) d.classList.add('sel');
     if (opts.isNew) d.classList.add('new');
+    if (opts.drawn) d.classList.add('drawn');
     if (opts.onHold) tapHold(d, opts.onClick, opts.onHold);
     else if (opts.onClick) d.addEventListener('click', (e) => { e.stopPropagation(); opts.onClick(); });
     if (opts.off) d.classList.add('off');
@@ -538,7 +545,7 @@
     const h = $('hand'); h.innerHTML = '';
     h.classList.toggle('target', mine && [...selected].some((id) => !work.hand.includes(id)));
     const handIds = mine && work ? work.hand : c.hand.map((x) => x.id);
-    for (const id of sortChips(handIds)) h.append(chipEl(chips.get(id), { sel: selected.has(id), onHold: () => chipInfo(chips.get(id)), onClick: () => toggle(id) }));
+    for (const id of sortChips(handIds)) h.append(chipEl(chips.get(id), { sel: selected.has(id), drawn: id === lastDrawn, onHold: () => chipInfo(chips.get(id)), onClick: () => toggle(id) }));
     // peek
     $('peek').hidden = !c.peek;
     if (c.peek) { const pk = $('peek'); pk.innerHTML = '👀 Next in the bag: '; for (const ch of c.peek) pk.append(chipEl(ch, { small: true })); }
@@ -799,7 +806,7 @@
     sh.services.forEach((o, i) => {
       const x = RCCatalogue.SERVICE_BY_ID[o.id];
       const desc = o.enh ? `${x.desc} On offer: ${o.enh.map((e) => `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}`).join(' or ')}.` : x.desc;
-      offer(sv, x.icon, x.name, cost(x.cost), { key: `svc${i}`, price: x.cost, done: o.used ? 'Used' : null, tap: () => useService(i), hold: () => showInfo(x.icon, x.name, 'service', `${desc} Pick the chip from your bag.`, '') });
+      offer(sv, x.icon, x.name, cost(x.cost), { key: `svc${i}`, price: x.cost, done: o.used ? 'Used' : null, tap: () => useService(i), hold: () => showInfo(x.icon, x.name, 'service', `${desc} Pick from ${RCCatalogue.SERVICE_DEAL} random chips from your bag (the same ones each time you open it).`, '') });
     });
 
     const end = h('div', undefined, el, 'shopfoot');
@@ -827,7 +834,8 @@
     }
     pickChip(`${RCCatalogue.PACK.icon} ${p.big ? 'Big Chip Pack: pick' : 'Pick'} one of ${p.options.length} for your bag · hold to see what it does`, p.options.map((o, k) => ({ id: -1 - k, ...o })), (id) => socket.emit('pick-pack', { i, k: -1 - id }));
   }
-  // A service: pick the chip from the bag, then (for some) what to do to it.
+  // A service: pick a chip from its deal (14 random chips from the bag, the same each time you
+  // open it this visit), then (for Enhance) the enhancement.
   function useService(i) {
     const o = S.shop.services[i];
     const x = RCCatalogue.SERVICE_BY_ID[o.id];
@@ -837,13 +845,13 @@
       remove: () => (S.bag.length <= S.minBag ? `The bag can't go under ${S.minBag} chips` : null),
       enhance: (ch) => (ch.action && !o.enh.includes('starting') ? 'Action chips can only be made Starting' : null),
     }[o.id];
-    openBag({
-      title: `${x.icon} ${x.name}: tap a chip to ${verbs[o.id]}`, ok,
-      onPick: (id) => {
-        const ch = S.bag.find((c) => c.id === id);
-        if (o.id === 'enhance') return pickFrom(`${x.icon} Enhance with…`, o.enh.filter((e) => !ch.action || e === 'starting').map((e) => ({ label: `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}: ${ENH_BY_ID[e].desc}`, value: e })), (e) => send(id, e));
-        send(id);
-      },
+    const deal = (o.deal || []).map((id) => S.bag.find((c) => c.id === id)).filter(Boolean);
+    pickChip(`${x.icon} ${x.name}: tap one of these ${deal.length} to ${verbs[o.id]} · hold to see it`, deal, (id) => {
+      const ch = S.bag.find((c) => c.id === id);
+      const why = ok && ok(ch);
+      if (why) return flash(why, 2500);
+      if (o.id === 'enhance') return pickFrom(`${x.icon} Enhance with…`, o.enh.filter((e) => !ch.action || e === 'starting').map((e) => ({ label: `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}: ${ENH_BY_ID[e].desc}`, value: e })), (e) => send(id, e));
+      send(id);
     });
   }
 })();
