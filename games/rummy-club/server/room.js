@@ -394,7 +394,8 @@ const rollFlags = (room) => ({
 });
 const flagsFor = (room, ids) => ids.map((id) => (id && id !== Cat.LEVELUP.id ? rollFlags(room) : {}));
 // The shop's 2 packs: each a chip pack, or (1 in 5) a power bag.
-const offerPacks = (room) => [0, 1].map(() => ({ kind: room.rand() < Cat.POWERBAG.chance ? 'power' : 'chip', options: null, taken: false }));
+// (either can come Big, 1 in 10: pick 1 of 5 for 1.5 × the price)
+const offerPacks = (room) => [0, 1].map(() => ({ kind: room.rand() < Cat.POWERBAG.chance ? 'power' : 'chip', big: room.rand() < Cat.BIG_PACK.chance, options: null, taken: false }));
 // A power string joins the rack; the growing ones count from now.
 function addPower(room, id, flags = {}) {
   room.rack.push(id);
@@ -476,24 +477,26 @@ function newChip(room, props) {
 function openPack(room, role, i) {
   const pk = room.shop && room.shop.packs[i];
   const P = pk && pk.kind === 'power' ? Cat.POWERBAG : Cat.PACK;
-  if (room.phase !== 'shop' || !pk || pk.options || !canPay(room, P.cost)) return false;
-  pay(room, P.cost);
+  const cost = pk && Cat.packCost(P, pk.big);
+  if (room.phase !== 'shop' || !pk || pk.options || !canPay(room, cost)) return false;
+  pay(room, cost);
+  const n = pk.big ? Cat.BIG_PACK.options : 3;
   room.spike++;
   // a power bag: 3 power strings, rolled like the shop's
   if (pk.kind === 'power') {
     const ids = [];
-    for (let k = 0; k < 3; k++) { const id = rollPower(room, ids); if (id) ids.push(id); }
+    for (let k = 0; k < n; k++) { const id = rollPower(room, ids); if (id) ids.push(id); }
     pk.options = ids.map((id) => ({ power: id, ...rollFlags(room) }));
     return true;
   }
   // each of the 3: an action chip (1 in 4), a wild (1 in 10), or an enhanced number chip
   const enh = shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id));
   const pick = (list) => list[Math.floor(room.rand() * list.length)];
-  pk.options = [0, 1, 2].map((k) => {
+  pk.options = Array.from({ length: n }, (_, k) => k).map((k) => {
     const roll = room.rand();
     if (roll < 0.25) return { n: null, c: null, wild: false, enh: null, action: pick(Cat.ACTIONS).id };
     if (roll < 0.35) return { n: null, c: null, wild: true, enh: null };
-    return { n: 1 + Math.floor(room.rand() * 13), c: pick(Chips.COLORS), wild: false, enh: enh[k] };
+    return { n: 1 + Math.floor(room.rand() * 13), c: pick(Chips.COLORS), wild: false, enh: enh[k % enh.length] };
   });
   return true;
 }

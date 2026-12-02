@@ -143,7 +143,10 @@
   const LAWN_FINAL = 10000;           // Lawn Chair: the final boss's target
   const PERMANENT_CHANCE = 0.25;      // Airline Seat
   const GLASS_CHANCE = 0.25, GLASS_LIFE = 3; // Glass
-  const POWERBAG = { cost: 8, chance: 0.2, name: 'Power Pack', icon: '🔋', desc: 'Pick 1 of 3 power strings (rolled like the shop\'s: common, uncommon, rare). Needs a free slot.' };
+  const POWERBAG = { cost: 5, chance: 0.2, name: 'Power Pack', icon: '🔋', desc: 'Pick 1 of 3 power strings (rolled like the shop\'s: common, uncommon, rare). Needs a free slot.' };
+  // either kind of pack can come Big (1 in 10): 5 to choose from instead of 3, for 1.5 × the price
+  const BIG_PACK = { chance: 0.1, options: 5, price: 1.5 };
+  const packCost = (P, big) => (big ? Math.round(P.cost * BIG_PACK.price) : P.cost);
   const REROLL = { cost: 2 };
 
   // 4 antes × (Small, Big, Boss): target scores and draws per combat.
@@ -173,7 +176,7 @@
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
-    PRICES_ON, price, levellerCap, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BAGS, BAG_BY_ID: byId(BAGS), BRICK,
+    PRICES_ON, price, levellerCap, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK,
     DIFFICULTIES, DIFF, atLeast, INCOME_CAP, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD, drawCoins,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,

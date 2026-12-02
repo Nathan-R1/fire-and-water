@@ -931,3 +931,23 @@ test('difficulty: each level adds its rule to the ones above', () => {
   assert.equal(sp.combat.drawsMax, Cat.DRAWS[0] - 2);
   assert.equal(g.snapshot(sp, 'p1').diff, D('spike'));
 });
+
+test('Big packs (1 in 10): 5 to choose from, for 1.5 × the price; the Power Pack costs 5', () => {
+  assert.equal(Cat.POWERBAG.cost, 5);
+  assert.equal(Cat.packCost(Cat.PACK, true), 6, 'a Big Chip Pack: 4 × 1.5');
+  assert.equal(Cat.packCost(Cat.POWERBAG, true), 8, 'a Big Power Pack: 5 × 1.5, rounded');
+  const r = room('solo', 60);
+  g.winCombat(r);
+  r.coins = 100;
+  r.shop.packs = [{ kind: 'chip', big: true, options: null, taken: false }, { kind: 'power', big: true, options: null, taken: false }];
+  assert.ok(g.openPack(r, 'p1', 0));
+  assert.equal(r.shop.packs[0].options.length, 5);
+  assert.equal(r.coins, 94);
+  assert.ok(g.openPack(r, 'p1', 1));
+  assert.equal(r.shop.packs[1].options.length, 5);
+  assert.equal(new Set(r.shop.packs[1].options.map((o) => o.power)).size, 5);
+  assert.equal(r.coins, 86);
+  let big = 0, n = 0;
+  for (let s = 1; s <= 200; s++) { const x = room('solo', 2000 + s); g.winCombat(x); for (const p of x.shop.packs) { n++; if (p.big) big++; } }
+  assert.ok(big / n > 0.05 && big / n < 0.16, `${big}/${n}`);
+});
