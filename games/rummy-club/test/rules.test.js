@@ -720,7 +720,7 @@ test('Crowd, Polisher, Tempered, Big Grip, Encore, Steady Hands, Spotlight', () 
   for (const id of marked) assert.ok(sp.combat.hands.p1.includes(id), 'dealt');
 });
 
-test('power bag: 1 in 5 pack slots; pick 1 of 3 power strings (needs a free slot)', () => {
+test('power pack: 1 in 5 pack slots; pick 1 of 3 power strings (needs a free slot)', () => {
   // count over fresh shops
   let bags = 0, packs = 0;
   const fresh = () => { const rr = room('solo', 1000 + bags + packs); g.winCombat(rr); rr.coins = 1000; return rr.shop.packs; };

@@ -785,7 +785,7 @@
       const power = p.kind === 'power';
       const P = power ? RCCatalogue.POWERBAG : RCCatalogue.PACK;
       const info = () => (power
-        ? showInfo(P.icon, P.name, 'power bag', P.desc, 'rare')
+        ? showInfo(P.icon, P.name, 'power pack', P.desc, 'rare')
         : showInfo(P.icon, P.name, 'chip pack', 'Open it and pick 1 of 3 chips to add to your bag: enhanced chips, wilds or action chips. Hold a chip inside to see what it does.', 'uncommon'));
       if (p.taken) return offer(pk, P.icon, P.name, '', { done: 'Opened', hold: info, key: `pack${i}` });
       if (p.options) return offer(pk, P.icon, P.name, 'Open: pick one', { tap: () => showPack(i), hold: info, key: `pack${i}` });
@@ -815,7 +815,7 @@
     if (!p || !p.options || p.taken) return;
     if (p.kind === 'power') {
       const B = RCCatalogue.POWERBAG;
-      return pickFrom(`${B.icon} Power Bag: pick one power string`, p.options.map((o, k) => {
+      return pickFrom(`${B.icon} Power Pack: pick one power string`, p.options.map((o, k) => {
         const x = POWER_BY_ID[o.power];
         return { label: `${x.icon} ${x.name} · ${x.rarity}${o.permanent ? ' · 🔒 permanent' : ''}${o.glass ? ` · ⏳ glass (breaks after ${RCCatalogue.GLASS_LIFE} combats)` : ''}: ${x.desc}`, value: k };
       }), (k) => (S.rack.length >= S.rackSlots

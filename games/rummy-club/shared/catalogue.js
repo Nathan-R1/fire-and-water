@@ -143,7 +143,7 @@
   const LAWN_FINAL = 10000;           // Lawn Chair: the final boss's target
   const PERMANENT_CHANCE = 0.25;      // Airline Seat
   const GLASS_CHANCE = 0.25, GLASS_LIFE = 3; // Glass
-  const POWERBAG = { cost: 8, chance: 0.2, name: 'Power Bag', icon: '🔮', desc: 'Pick 1 of 3 power strings (rolled like the shop\'s: common, uncommon, rare). Needs a free slot.' };
+  const POWERBAG = { cost: 8, chance: 0.2, name: 'Power Pack', icon: '🔋', desc: 'Pick 1 of 3 power strings (rolled like the shop\'s: common, uncommon, rare). Needs a free slot.' };
   const REROLL = { cost: 2 };
 
   // 4 antes × (Small, Big, Boss): target scores and draws per combat.
