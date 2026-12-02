@@ -139,7 +139,7 @@ test('reaching the target at End turn wins, pays coins and opens the shop', () =
   assert.equal(r.phase, 'combat', '109 < 300');
   g.endTurn(r, 'p2', [run.map((k) => k.id), set.map((k) => k.id)]);
   assert.equal(r.phase, 'shop', '(99 + 216) × 1.2 = 378 ≥ 300');
-  assert.equal(r.coins, Cat.REWARD[0] + Cat.drawCoins(Cat.DRAWS[0], false), 'base + unused draws (+1 per 2, at most 3)');
+  assert.equal(r.coins, Cat.REWARD[0] + Cat.drawCoins(Cat.DRAWS[0], false), 'base + unused draws (+1 per 2)');
 });
 
 test('a rejected turn changes nothing; drawing spends a draw and passes the turn', () => {

@@ -172,7 +172,7 @@ to set later.
 
 - **Income** (kept now so the economy is ready when prices are set):
   - a base reward per combat (Small 3, Big 4, Boss 5);
-  - +1 per 2 unused draws, at most +3 (Banker: +1 more per draw, no limit);
+  - +1 per 2 unused draws (Banker: +1 more per draw);
   - interest of +1 per 5 coins held (up to +5).
 - **Layout**, top to bottom, each offer a square box with its icon (tap to buy, hold for
   what it does):

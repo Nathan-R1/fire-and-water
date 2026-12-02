@@ -16,7 +16,7 @@
     { id: 'blacktie', rarity: 'common', cost: 6, icon: '⬛', name: 'Black Tie', desc: 'Black runs are worth ×2.' },
     { id: 'highroller', rarity: 'common', cost: 3, icon: '🎩', name: 'High Roller', desc: 'A meld made only of 11s, 12s and 13s (wilds count too): +10 points.' },
     { id: 'hothand', rarity: 'common', cost: 3, icon: '🔥', name: 'Hot Hand', desc: 'The first draw each combat is free.' },
-    { id: 'banker', rarity: 'common', cost: 4, icon: '🏦', name: 'Banker', desc: '+1 coin for every unused draw when you win (on top of the usual, no limit).' },
+    { id: 'banker', rarity: 'common', cost: 4, icon: '🏦', name: 'Banker', desc: '+1 coin for every unused draw when you win (on top of the usual +1 per 2).' },
     { id: 'peek', rarity: 'common', cost: 2, icon: '👀', name: 'Peek', desc: 'See the top 3 chips of the bag.' },
     { id: 'generous', rarity: 'common', cost: 2, icon: '🤝', name: 'Generous', desc: 'Passing a chip to your partner is unlimited.' },
     { id: 'longarm', rarity: 'uncommon', cost: 6, icon: '📏', name: 'Long Arm', desc: 'Runs can skip one number: 4-5-7-8 is a run of 4.' },
@@ -168,8 +168,8 @@
   const drawsFor = (ante) => DRAWS[Math.min(ante, DRAWS.length - 1)];
   const DRAWS = [12, 11, 10, 8];
   const REWARD = [3, 4, 5];
-  // unused draws when you win: +1 coin per 2, at most +3 (Banker: +1 more per draw, no limit)
-  const drawCoins = (left, banker) => Math.min(3, Math.floor(left / 2)) + (banker ? left : 0);
+  // unused draws when you win: +1 coin per 2 (Banker: +1 more per draw)
+  const drawCoins = (left, banker) => Math.floor(left / 2) + (banker ? left : 0);
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
