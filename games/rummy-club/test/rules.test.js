@@ -174,13 +174,20 @@ test('out of draws ends the run (unless Second Wind); Hot Hand\'s first draw is 
   assert.equal(r2.combat.drawsLeft, 1);
 });
 
-test('passing chips (2 per combat, unlimited with Generous) and Recycler', () => {
+test('passing chips (2 per combat; Generous: the first each turn free) and Recycler', () => {
   const r = room();
   for (let k = 0; k < 2; k++) assert.ok(g.pass(r, 'p1', r.combat.hands.p1[0]));
   assert.equal(r.combat.hands.p2.length, g.HAND + 2);
   assert.equal(g.pass(r, 'p1', r.combat.hands.p1[0]), false, 'out of passes');
   r.rack.push('generous');
-  assert.ok(g.pass(r, 'p1', r.combat.hands.p1[0]));
+  assert.ok(g.pass(r, 'p1', r.combat.hands.p1[0]), 'Generous: one free pass this turn');
+  assert.equal(g.pass(r, 'p1', r.combat.hands.p1[0]), false, 'only one a turn');
+  assert.equal(r.combat.passesLeft, 0);
+  r.combat.passesLeft = 1;
+  assert.ok(g.pass(r, 'p1', r.combat.hands.p1[0]), 'then the usual ones');
+  assert.equal(r.combat.passesLeft, 0);
+  r.combat.turnNo++;
+  assert.ok(g.pass(r, 'p1', r.combat.hands.p1[0]), 'a new turn: free again');
   r.rack.push('recycler');
   const before = r.combat.hands.p1[0];
   assert.ok(g.recycle(r, 'p1', before));
@@ -366,6 +373,7 @@ test('Refresh swaps up to 3 chips; Stoke adds 0.3 Momentum; Clone copies a chip 
   assert.equal(g.useAction(r, 'p1', { id: rf.id, chips: [...back, r.combat.hands.p1[5]] }), false, 'at most 3');
   assert.ok(g.useAction(r, 'p1', { id: rf.id, chips: back }));
   assert.equal(r.combat.hands.p1.length, n - 1, 'same size, less the Refresh chip');
+  assert.ok(back.every((x) => !r.combat.hands.p1.includes(x) && r.combat.pile.includes(x)), 'what you put back stays in the bag');
   const st = withAction(r, 'p1', 'stoke');
   g.useAction(r, 'p1', { id: st.id });
   assert.equal(r.combat.momentum, 1.3);
@@ -1013,4 +1021,56 @@ test('max hand power strings: Open House, Deep Pockets, Trophy Case', () => {
   g.winCombat(r);
   assert.equal(r.bossesBeaten, 4);
   assert.equal(g.snapshot(r, 'p1').trophies, 3);
+});
+
+test('Big Catch: +1 max hand for each big flush played since you got it', () => {
+  const r = room('solo', 93);
+  const base = g.snapshot(r, 'p1').combat.maxHand;
+  r.counts.bigflush = 2;
+  g.addPower(r, 'bigcatch');
+  assert.equal(g.snapshot(r, 'p1').combat.maxHand, base, '+0 to start');
+  r.counts.bigflush = 5;
+  assert.equal(g.snapshot(r, 'p1').combat.maxHand, base + 3);
+  assert.equal(g.snapshot(r, 'p1').catches, 3);
+});
+
+test('a Big Chip Pack picks 2 of its 5; a reroll deals fresh packs too', () => {
+  const r = room('solo', 94);
+  g.winCombat(r);
+  r.coins = 100;
+  r.shop.packs = [{ kind: 'chip', big: true, options: null, taken: false }, { kind: 'chip', big: false, options: null, taken: false }];
+  assert.ok(g.openPack(r, 'p1', 0));
+  const bag = r.bag.length;
+  assert.ok(g.pickPack(r, 'p1', 0, 1));
+  assert.equal(r.shop.packs[0].taken, false, 'one more to pick');
+  assert.equal(g.pickPack(r, 'p1', 0, 1), false, 'not the same one twice');
+  assert.ok(g.pickPack(r, 'p1', 0, 3));
+  assert.equal(r.shop.packs[0].taken, true);
+  assert.equal(g.pickPack(r, 'p1', 0, 4), false, 'two picks only');
+  assert.equal(r.bag.length, bag + 2);
+  // a small pack is still 1
+  assert.ok(g.openPack(r, 'p1', 1));
+  assert.ok(g.pickPack(r, 'p1', 1, 0));
+  assert.equal(g.pickPack(r, 'p1', 1, 1), false);
+  // reroll: fresh, unopened packs
+  assert.ok(g.reroll(r, 'p1'));
+  assert.equal(r.shop.packs.length, 2);
+  assert.ok(r.shop.packs.every((p) => !p.options && !p.taken));
+  // an opened pack not yet picked from is kept
+  r.shop.packs[0] = { kind: 'chip', big: false, options: null, taken: false };
+  assert.ok(g.openPack(r, 'p1', 0));
+  const kept = r.shop.packs[0];
+  assert.ok(g.reroll(r, 'p1'));
+  assert.equal(r.shop.packs[0], kept);
+});
+
+test('Refresh never draws back the chips just put back, even from a nearly empty bag', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const r = room('solo', 3000 + seed);
+    const rf = withAction(r, 'p1', 'refresh');
+    r.combat.pile = r.combat.pile.slice(0, 4);
+    const back = r.combat.hands.p1.filter((x) => x !== rf.id).slice(0, 3);
+    assert.ok(g.useAction(r, 'p1', { id: rf.id, chips: back }));
+    assert.ok(back.every((x) => !r.combat.hands.p1.includes(x)), `seed ${seed}`);
+  }
 });

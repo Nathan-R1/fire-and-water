@@ -63,6 +63,8 @@
   function growthText(id) {
     if (!S) return null;
     if (id === 'trophycase') return `+${S.trophies || 0} max hand`;
+    if (id === 'crowd') return S.phase === 'combat' && S.combat ? `×${RCChips.crowdX({ crowd: true }, S.combat.board.length)} board mult (${S.combat.board.length} meld${S.combat.board.length === 1 ? '' : 's'})` : null;
+    if (id === 'bigcatch') return `+${S.catches || 0} max hand`;
     if (id === 'openhouse') return S.phase === 'combat' && S.combat ? `+${S.combat.board.length} max hand` : null;
     const v = RCChips.powerValue(id, { counts: S.counts, at: S.powerAt, combatCounts: S.combat ? S.combat.counts : {} });
     if (!v || !v.grows) return null;
@@ -162,7 +164,47 @@
   $('devpower').addEventListener('click', () => pickFrom('Give a power string (debug)', RCCatalogue.POWER.map((p) => ({ label: `${p.icon} ${p.name} · ${p.rarity}`, value: p.id })), (id) => socket.emit('dev-power', id)));
 
   const who = (role) => (role === me ? 'You' : S && S.bots && S.bots.includes(role) ? 'AI' : 'Partner');
-  let lastScored = '';
+  // After a turn is played: who, the points gained counting up, and a bar sliding from the
+  // old score to the new one against the target (red when it went down).
+  let toastTimer = null, toastAnim = null;
+  function scoreToast(e, notes, ms) {
+    const t = $('scoretoast');
+    const target = (S && S.combat && S.combat.target) || Math.max(1, e.score);
+    const from = e.score - e.gained, down = e.gained < 0;
+    const pct = (v) => `${Math.max(0, Math.min(100, (v / target) * 100))}%`;
+    t.classList.toggle('down', down);
+    $('stwho').textContent = `${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}`;
+    $('stnotes').innerHTML = notes.map((n) => `<div>${n}</div>`).join('');
+    $('stmore').innerHTML = '';
+    $('sttarget').textContent = target.toLocaleString();
+    const fill = $('stfill'), ghost = $('stghost');
+    // the bar slides from the old score to the new; a band marks what was gained (gold, the
+    // bar fills into it) or lost (red, shrinking away)
+    const ins = (el, w) => { el.style.transition = 'none'; el.style.width = w; };
+    ins(fill, pct(down ? e.score : from)); ins(ghost, pct(down ? from : e.score));
+    t.hidden = false;
+    void fill.offsetWidth; // apply the start before animating
+    fill.style.transition = ''; ghost.style.transition = '';
+    requestAnimationFrame(() => { if (down) ghost.style.width = pct(e.score); else fill.style.width = pct(e.score); });
+    // the numbers count up (or down) alongside
+    cancelAnimationFrame(toastAnim);
+    const start = performance.now() + 150, dur = 800;
+    const tick = (now) => {
+      const k = Math.max(0, Math.min(1, (now - start) / dur)), ease = 1 - Math.pow(1 - k, 3);
+      $('stgain').textContent = `${down ? '−' : '+'}${Math.round(Math.abs(e.gained) * ease).toLocaleString()}`;
+      $('stscore').textContent = Math.round(from + e.gained * ease).toLocaleString();
+      if (k < 1) toastAnim = requestAnimationFrame(tick);
+    };
+    toastAnim = requestAnimationFrame(tick);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+  }
+  // a line added under the score toast if it's up (free draw, fresh hand, target beaten), else a flash
+  function toastMore(html, ms) {
+    const t = $('scoretoast');
+    if (t.hidden) return flash(html, ms);
+    const d = document.createElement('div'); d.innerHTML = html; $('stmore').append(d);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms + 600);
+  }
   socket.on('event', (e) => {
     // the chip you just drew stays greyed in your hand until you next pick a chip
     if ((e.type === 'drew' || e.type === 'freedraw') && e.role === me && e.chip != null) { lastDrawn = e.chip; if (S) render(); }
@@ -171,15 +213,15 @@
     else if (e.type === 'ai') flash(e.why === 'joined' ? 'A player took the AI\'s seat' : `🤖 AI partner ${e.on ? 'on' : 'off'}`, 1400);
     else if (e.type === 'scored') {
       if (e.gained) bumpScore();
-      lastScored = `${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b>`;
-      flash(`${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}: ${e.gained >= 0 ? '+' : ''}${e.gained} → <b>${e.score}</b><br>Momentum ×${e.momentum.toFixed(1)}${(e.grew || []).map((x) => `<br>${POWER_BY_ID[x.id].icon} ${POWER_BY_ID[x.id].name} grew: ${x.x ? `×${x.x}` : `+${x.chips} points`}`).join('')}${e.polished ? `<br>🧽 ${e.polished} chip${e.polished > 1 ? 's' : ''} polished: +10 for good` : ''}`, (e.grew && e.grew.length) || e.polished ? 2200 : 1500);
+      const notes = [`Momentum ×${e.momentum.toFixed(1)}`, ...(e.grew || []).map((x) => `${POWER_BY_ID[x.id].icon} ${POWER_BY_ID[x.id].name} grew: ${x.x ? `×${x.x}` : `+${x.chips} points`}`), ...(e.polished ? [`🧽 ${e.polished} chip${e.polished > 1 ? 's' : ''} polished: +10 for good`] : [])];
+      scoreToast(e, notes, (e.grew && e.grew.length) || e.polished ? 2600 : 2000);
     } else if (e.type === 'rejected' && e.role === me) showMsg(e.reason);
     else if (e.type === 'drew') { if (e.lostMomentum) flash(`${who(e.role)} drew: momentum ${e.momentum > 1 ? 'halved' : 'back'} to ×${(e.momentum || 1).toFixed(1)}`, 1300); else if (e.role !== me) flash(`${who(e.role)} drew a chip`, 900); }
-    else if (e.type === 'won') flash(`<b>Target beaten!</b> ${e.score} / ${e.target}<br>🪙 +${e.income.capped ? `${RCCatalogue.INCOME_CAP} (capped: Dining Chair)` : e.income.base + e.income.draws + e.income.interest + e.income.gold}${e.shattered ? `<br>${e.shattered} glass chip${e.shattered > 1 ? 's' : ''} shattered` : ''}`, 2800);
+    else if (e.type === 'won') toastMore(`<b>Target beaten!</b> ${e.score} / ${e.target}<br>🪙 +${e.income.capped ? `${RCCatalogue.INCOME_CAP} (capped: Dining Chair)` : e.income.base + e.income.draws + e.income.interest + e.income.gold}${e.shattered ? `<br>${e.shattered} glass chip${e.shattered > 1 ? 's' : ''} shattered` : ''}`, 2800);
     else if (e.type === 'power-broke') flash(`⏳ ${POWER_BY_ID[e.id].icon} ${POWER_BY_ID[e.id].name} was glass: it broke`, 2400);
     else if (e.type === 'combat') flash(`<b>Ante ${e.ante + 1} · ${BLINDS[e.blind]}</b><br>Target ${e.target.toLocaleString()}${S && S.mode === 'coop' && e.first ? `<br>${e.first === me ? 'You start' : `${aiOn() ? 'The AI' : 'Your partner'} starts`}` : ''}${e.spiked ? `<br>💎 ${e.spiked} draw${e.spiked > 1 ? 's' : ''} fewer (Diamond Spike)` : ''}${e.boss ? `<br>${BOSS_BY_ID[e.boss].icon} ${BOSS_BY_ID[e.boss].name}: ${bossText(BOSS_BY_ID[e.boss], e.ante)}` : ''}`, 2600);
-    else if (e.type === 'freedraw' && e.first) flash(`${lastScored}<br>🎁 <b>Free solo draw</b><br><small>In solo, every turn you play draws you a chip: no draw spent, Momentum kept.</small>`, 3200);
-    else if (e.type === 'refilled') flash(`${lastScored}<br>🎉 ${who(e.role)} played out the whole hand: ${e.count} fresh chips`, 2600);
+    else if (e.type === 'freedraw' && e.first) toastMore(`🎁 <b>Free solo draw</b><br><small>In solo, every turn you play draws you a chip: no draw spent, Momentum kept.</small>`, 3200);
+    else if (e.type === 'refilled') toastMore(`🎉 ${who(e.role)} played out the whole hand: ${e.count} fresh chips`, 2600);
     else if (e.type === 'tax') flash('🧾 The Tax takes a draw', 1200);
     else if (e.type === 'secondwind') flash('💨 Second Wind: 2 more draws', 1500);
     else if (e.type === 'passed') flash(e.to === me ? 'Your partner passed you a chip' : 'Chip passed', 1000);
@@ -556,8 +598,8 @@
     $('draw').textContent = `${c.freeDraw ? 'Draw (free)' : `Draw (${c.drawCost > 1 ? `costs ${c.drawCost}, ` : ''}${c.drawsLeft} left)`}${c.hand.length >= c.maxHand ? ' · put 1 back' : ''}${c.momentum > 1 ? ' · resets momentum' : ''}`;
     $('undo').disabled = !changed;
     $('pass').hidden = S.mode === 'solo';
-    $('pass').disabled = !mine || c.passesLeft === 0;
-    $('pass').textContent = c.passesLeft === null ? '🤝 Pass' : `🤝 Pass (${c.passesLeft})`;
+    $('pass').disabled = !mine || (c.passesLeft === 0 && !c.freePass);
+    $('pass').textContent = c.freePass ? `🤝 Pass (free · ${c.passesLeft})` : `🤝 Pass (${c.passesLeft})`;
     const sa = selectedAction();
     $('use').hidden = !sa;
     if (sa) {
@@ -795,10 +837,10 @@
       const name = `${p.big ? 'Big ' : ''}${P.name}`;
       const info = () => (power
         ? showInfo(P.icon, name, p.big ? 'big power pack' : 'power pack', `Pick 1 of ${n} power strings (rolled like the shop's: common, uncommon, rare). Needs a free slot.`, 'rare')
-        : showInfo(P.icon, name, p.big ? 'big chip pack' : 'chip pack', `Open it and pick 1 of ${n} chips to add to your bag: enhanced chips, wilds or action chips. Hold a chip inside to see what it does.`, p.big ? 'rare' : 'uncommon'));
+        : showInfo(P.icon, name, p.big ? 'big chip pack' : 'chip pack', `Open it and pick ${p.big ? RCCatalogue.BIG_PACK.chipPicks : 1} of ${n} chips to add to your bag: enhanced chips, wilds or action chips. Hold a chip inside to see what it does.`, p.big ? 'rare' : 'uncommon'));
       const tier = p.big ? 'rare' : undefined;
       if (p.taken) return offer(pk, P.icon, name, '', { done: 'Opened', hold: info, key: `pack${i}`, tier });
-      if (p.options) return offer(pk, P.icon, name, 'Open: pick one', { tap: () => showPack(i), hold: info, key: `pack${i}`, tier });
+      if (p.options) return offer(pk, P.icon, name, p.got && p.got.length ? 'Open: pick 1 more' : `Open: pick ${p.kind === 'chip' && p.big ? RCCatalogue.BIG_PACK.chipPicks : 'one'}`, { tap: () => showPack(i), hold: info, key: `pack${i}`, tier });
       offer(pk, P.icon, name, cost(price), { price, tier, tap: () => { myPack = i; socket.emit('open-pack', i); }, hold: info, key: `pack${i}` });
     });
 
@@ -832,7 +874,10 @@
         ? flash(`Your power strings are full (${S.rackSlots}): sell one first (open the bag and tap it), then open this again`, 3000)
         : socket.emit('pick-pack', { i, k })));
     }
-    pickChip(`${RCCatalogue.PACK.icon} ${p.big ? 'Big Chip Pack: pick' : 'Pick'} one of ${p.options.length} for your bag · hold to see what it does`, p.options.map((o, k) => ({ id: -1 - k, ...o })), (id) => socket.emit('pick-pack', { i, k: -1 - id }));
+    // a Big Chip Pack: pick 2 (it reopens after the first, without the one taken)
+    const left = p.big ? RCCatalogue.BIG_PACK.chipPicks - (p.got || []).length : 1;
+    const opts = p.options.map((o, k) => ({ id: -1 - k, ...o })).filter((o) => !(p.got || []).includes(-1 - o.id));
+    pickChip(`${RCCatalogue.PACK.icon} ${p.big ? `Big Chip Pack: pick ${left} more` : 'Pick one'} of ${opts.length} for your bag · hold to see what it does`, opts, (id) => { if (left > 1) myPack = i; socket.emit('pick-pack', { i, k: -1 - id }); });
   }
   // A service: pick a chip from its deal (14 random chips from the bag, the same each time you
   // open it this visit), then (for Enhance) the enhancement.

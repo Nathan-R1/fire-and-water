@@ -18,7 +18,7 @@
     { id: 'hothand', rarity: 'common', cost: 3, icon: '🔥', name: 'Hot Hand', desc: 'The first draw each combat is free.' },
     { id: 'banker', rarity: 'common', cost: 4, icon: '🏦', name: 'Banker', desc: '+1 coin for every unused draw when you win (on top of the usual +1 per 2).' },
     { id: 'peek', rarity: 'common', cost: 2, icon: '👀', name: 'Peek', desc: 'See the top 3 chips of the bag.' },
-    { id: 'generous', coop: true, rarity: 'common', cost: 2, icon: '🤝', name: 'Generous', desc: 'Passing a chip to your partner is unlimited.' },
+    { id: 'generous', coop: true, rarity: 'common', cost: 2, icon: '🤝', name: 'Generous', desc: 'Your first pass each turn is free (it doesn\'t use up the 2 a combat).' },
     { id: 'longarm', rarity: 'uncommon', cost: 6, icon: '📏', name: 'Long Arm', desc: 'Runs can skip one number: 4-5-7-8 is a run of 4.' },
     { id: 'lucky7', rarity: 'uncommon', cost: 6, icon: '7️⃣', name: 'Lucky Seven', desc: '7s are wild (still worth 7).' },
     { id: 'wraparound', rarity: 'uncommon', cost: 6, icon: '🔁', name: 'Wraparound', desc: 'Runs can wrap 13 → 1.' },
@@ -60,6 +60,7 @@
     { id: 'openhouse', rarity: 'uncommon', cost: 5, icon: '🏠', name: 'Open House', desc: 'Your max hand is 1 bigger for every meld on the board.' },
     { id: 'deeppockets', rarity: 'common', cost: 4, icon: '👖', name: 'Deep Pockets', desc: 'Your max hand is 6 bigger, but every combat has 6 fewer draws (at least 1 left).' },
     { id: 'trophycase', rarity: 'uncommon', cost: 6, icon: '🏆', name: 'Trophy Case', desc: 'Your max hand grows by 1 for every boss beaten from now on.' },
+    { id: 'bigcatch', rarity: 'uncommon', cost: 6, icon: '🎣', name: 'Big Catch', desc: 'Your max hand grows by 1 for every new big flush played from now on (+0 to start; lasts the run).' },
     { id: 'encore', rarity: 'uncommon', cost: 7, icon: '🎤', name: 'Encore', desc: 'The free fresh hand comes when you\'re down to 2 chips or fewer, not just 0.' },
     { id: 'crowd', rarity: 'uncommon', cost: 8, icon: '👥', name: 'Crowd', desc: '×1 board mult, +0.1 for every meld on the board.' },
     { id: 'steadyhands', rarity: 'uncommon', cost: 5, icon: '🧘', name: 'Steady Hands', desc: 'A draw halves your Momentum\'s gain instead of resetting it.' },
@@ -148,7 +149,7 @@
   const GLASS_CHANCE = 0.25, GLASS_LIFE = 3; // Glass
   const POWERBAG = { cost: 5, chance: 0.2, name: 'Power Pack', icon: '🔋', desc: 'Pick 1 of 3 power strings (rolled like the shop\'s: common, uncommon, rare). Needs a free slot.' };
   // either kind of pack can come Big (1 in 10): 5 to choose from instead of 3, for 1.5 × the price
-  const BIG_PACK = { chance: 0.1, options: 5, price: 1.5 };
+  const BIG_PACK = { chance: 0.1, options: 5, price: 1.5, chipPicks: 2 }; // a Big Chip Pack: pick 2 of the 5
   const packCost = (P, big) => (big ? Math.round(P.cost * BIG_PACK.price) : P.cost);
   const REROLL = { cost: 2 };
   // each service deals this many random chips from the bag to pick from (Balatro-style), the

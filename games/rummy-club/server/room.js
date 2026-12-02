@@ -19,8 +19,10 @@ const maxHand = (room) => (bagRule(room, 'maxHand') || MAX_HAND)
   + (has(room, 'biggrip') ? 2 : 0) // Big Grip: +2
   + (has(room, 'openhouse') && room.combat ? room.combat.board.length : 0) // Open House: +1 a meld on the board
   + (has(room, 'deeppockets') ? DEEP_POCKETS : 0) // Deep Pockets: +6 (and 6 fewer draws)
-  + (has(room, 'trophycase') ? trophies(room) : 0); // Trophy Case: +1 a boss beaten since you got it
+  + (has(room, 'trophycase') ? trophies(room) : 0) // Trophy Case: +1 a boss beaten since you got it
+  + (has(room, 'bigcatch') ? catches(room) : 0); // Big Catch: +1 a big flush played since you got it
 const DEEP_POCKETS = 6;
+const catches = (room) => Math.max(0, (room.counts.bigflush || 0) - (room.catchAt || 0));
 const trophies = (room) => Math.max(0, room.bossesBeaten - (room.trophyAt || 0));
 const rackSlots = (room) => bagRule(room, 'rack') || Cat.RACK_SLOTS;
 const hard = (room, id) => Cat.atLeast(room.diff, id); // difficulty: this level or above
@@ -44,7 +46,7 @@ function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 
     levels: {}, // meld type -> Level Ups bought (+1 mult, +20 chips each)
     counts: {}, // meld type -> melds of that type played this run (what the growing power strings count)
     scored: {}, // meld type -> what melds of that type scored on the winning boards, this run
-    bossesBeaten: 0, trophyAt: 0, // bosses beaten this run; the count when you got Trophy Case
+    bossesBeaten: 0, trophyAt: 0, catchAt: 0, // bosses beaten this run; the counts when you got Trophy Case / Big Catch
     powerAt: {}, // power string id -> its types' counts when you got it (it grows from there)
     permanent: [], // power strings that can't be sold (Airline Seat)
     glass: {},     // power string id -> combats left before it breaks (Glass)
@@ -253,16 +255,17 @@ function putBack(room, role, id) {
   return true;
 }
 
-// Hand your partner a chip (co-op; 2 per combat, unlimited with Generous).
+// Hand your partner a chip (co-op; 2 per combat; Generous: the first pass each turn is free).
 function pass(room, role, id) {
   const c = room.combat;
   if (!myTurn(room, role) || room.mode === 'solo') return false;
   const to = room.roles.find((r) => r !== role);
   const i = c.hands[role].indexOf(id);
-  if (i < 0 || (!has(room, 'generous') && c.passesLeft <= 0)) return false;
+  const free = has(room, 'generous') && c.freePassTurn !== c.turnNo;
+  if (i < 0 || (!free && c.passesLeft <= 0)) return false;
   c.hands[role].splice(i, 1);
   c.hands[to].push(id);
-  if (!has(room, 'generous')) c.passesLeft--;
+  if (free) c.freePassTurn = c.turnNo; else c.passesLeft--;
   ev(room, 'passed', { role, to });
   return true;
 }
@@ -304,8 +307,10 @@ function useAction(room, role, msg) {
     case 'refresh': {
       const ids = msg.chips;
       if (!others(ids) || ids.length < 1 || ids.length > 3) return false;
-      for (const x of ids) { hand.splice(hand.indexOf(x), 1); c.pile.splice(Math.floor(room.rand() * (c.pile.length + 1)), 0, x); }
+      // draw the new ones first, then shuffle yours back in: you never draw back what you put back
+      for (const x of ids) hand.splice(hand.indexOf(x), 1);
       for (let k = 0; k < ids.length && c.pile.length; k++) hand.push(c.pile.shift());
+      for (const x of ids) c.pile.splice(Math.floor(room.rand() * (c.pile.length + 1)), 0, x);
       break;
     }
     case 'stoke': c.momentum = Math.round((c.momentum + 0.3) * 10) / 10; break;
@@ -416,6 +421,7 @@ function addPower(room, id, flags = {}) {
   if (flags.permanent) room.permanent.push(id);
   if (flags.glass) room.glass[id] = Cat.GLASS_LIFE;
   if (id === 'trophycase') room.trophyAt = room.bossesBeaten; // counts from now
+  if (id === 'bigcatch') room.catchAt = room.counts.bigflush || 0; // counts from now
   if (Chips.EFFECTS[id]) room.powerAt[id] = Chips.EFFECTS[id].types.reduce((a, t) => a + (room.counts[t] || 0), 0);
 }
 const offerEnh = (room) => shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id)).slice(0, 2);
@@ -528,9 +534,13 @@ function pickPack(room, role, i, k) {
     ev(room, 'bought', { role, id });
     return true;
   }
+  // a Big Chip Pack: pick 2 of its 5
+  pk.got = pk.got || [];
+  if (pk.got.includes(k)) return false;
   const ch = newChip(room, pk.options[k]);
   room.bag.push(ch.id);
-  pk.taken = true;
+  pk.got.push(k);
+  if (pk.got.length >= (pk.big ? Cat.BIG_PACK.chipPicks : 1)) pk.taken = true;
   ev(room, 'added', { role, chip: ch });
   return true;
 }
@@ -573,6 +583,8 @@ function reroll(room, role) {
   room.shop.power = offerPower(room, 2);
   room.shop.flags = flagsFor(room, room.shop.power);
   room.shop.services = offerServices(room);
+  // fresh packs too (one opened but not yet picked from is kept)
+  room.shop.packs = room.shop.packs.length ? offerPacks(room).map((p, i) => (room.shop.packs[i] && room.shop.packs[i].options && !room.shop.packs[i].taken ? room.shop.packs[i] : p)) : [];
   return true;
 }
 
@@ -685,7 +697,7 @@ function snapshot(room, role) {
     phase: room.phase, result: room.result, ante: room.ante, blind: room.blind, antes: Cat.TARGETS.length, endless: !!room.endless,
     bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length, bagType: room.bagType, diff: room.diff, rackSlots: rackSlots(room),
     permanent: room.permanent.slice(), glass: { ...room.glass }, spike: room.spike, minBag: minBag(room),
-    levels: { ...room.levels }, counts: { ...room.counts }, scored: { ...room.scored }, powerAt: { ...room.powerAt }, trophies: has(room, 'trophycase') ? trophies(room) : 0,
+    levels: { ...room.levels }, counts: { ...room.counts }, scored: { ...room.scored }, powerAt: { ...room.powerAt }, trophies: has(room, 'trophycase') ? trophies(room) : 0, catches: has(room, 'bigcatch') ? catches(room) : 0,
     last: room.phase !== 'combat' ? room.lastCombat || null : null,
     bag: room.bag.map(chip), // the full bag (every chip the team owns, in play or not)
   };
@@ -695,7 +707,7 @@ function snapshot(room, role) {
     const seePartner = partner && room.watching[role];
     out.combat = {
       target: c.target, score: c.score, momentum: c.momentum, drawsLeft: c.drawsLeft, drawsMax: c.drawsMax, turn: c.turn, turnNo: c.turnNo,
-      passesLeft: has(room, 'generous') ? null : c.passesLeft, pileCount: c.pile.length,
+      passesLeft: c.passesLeft, freePass: has(room, 'generous') && c.freePassTurn !== c.turnNo, pileCount: c.pile.length,
       board: c.board.map((m) => m.map(chip)),
       hand: role && c.hands[role] ? c.hands[role].map(chip) : [],
       shown: !!(role && room.watching[role]),

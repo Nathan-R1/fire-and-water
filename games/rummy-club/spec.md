@@ -178,12 +178,12 @@ to set later.
   what it does):
   1. 2 random **power strings**; each slot has a 1 in 4 chance to be a **Level Up** instead
      (pick a meld type: +1 mult and +20 points for it for the rest of the run; stacks, no rack slot);
-  2. 2 **packs** (either can come **Big**, 1 in 10: pick 1 of 5 for 1.5 × the price), each a **Power Pack** 1 in 5 (cost 5) (pick 1 of 3 power strings rolled like the shop's;
+  2. 2 **packs** (either can come **Big**, 1 in 10: 5 to choose from for 1.5 × the price: a Big Chip Pack picks 2 of them, a Big Power Pack 1), each a **Power Pack** 1 in 5 (cost 5) (pick 1 of 3 power strings rolled like the shop's;
      needs a free slot) or otherwise a **chip pack**: open one and pick 1 of 3 chips for the bag (hold a chip to see what
      it does). Each is an action chip (1 in 4), a wild (1 in 10) or an enhanced number chip;
   3. 2 random **services**, each good once. Buying one opens the bag to pick the chip
      (then the colour, ±1 or enhancement where it needs one).
-  Along the bottom: **Reroll** (new power strings and services), **Bag**, **Next combat**.
+  Along the bottom: **Reroll** (new power strings, packs and services; a pack opened but not yet picked from is kept), **Bag**, **Next combat**.
 - **The bag view** (shop and combat): your power strings along the top (tap for details;
   sell one from its card in the shop), then the chips (hold one for details). In a combat,
   tap the title to switch between what's left in the bag and the full bag (every chip,
@@ -241,7 +241,7 @@ back. Rarities: common, uncommon, rare.
 | Hot Hand | common | Your first draw each combat: draw 2, keep 1, put the other back |
 | Banker | common | +1 extra coin per unused draw |
 | Peek | common | See the top 3 chips of the bag |
-| Generous | common | Passing a chip is unlimited |
+| Generous | common | The first pass each turn is free (doesn't use up the 2 a combat) |
 | Long Arm | uncommon | Runs can skip one number inside: 4-5-7-8 is a run of 4 (× 4, by its chips) |
 | Lucky Seven | uncommon | 7s are wild |
 | Wraparound | uncommon | Runs can wrap 13 → 1 |
@@ -268,6 +268,7 @@ back. Rarities: common, uncommon, rare.
 | Open House | uncommon | Max hand +1 per meld on the board |
 | Deep Pockets | common | Max hand +6, but 6 fewer draws a combat (at least 1) |
 | Trophy Case | uncommon | Max hand +1 per boss beaten since you got it |
+| Big Catch | uncommon | Max hand +0, +1 per new big flush played since you got it (lasts the run) |
 | Encore | uncommon | The free fresh hand comes at 2 chips or fewer, not just 0 |
 | Crowd | uncommon | ×1 board mult, +0.1 per meld on the board |
 | Steady Hands | uncommon | A draw halves Momentum's gain instead of resetting it |
