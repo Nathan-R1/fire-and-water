@@ -56,11 +56,14 @@ test('power chips and bosses bend the rules', () => {
   assert.equal(val([ch(4, 'r'), ch(5, 'r'), ch(6, 'r')], R([], 'longway')).ok, false, 'The Long Way');
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R([], 'splitter')).ok, false, 'The Splitter');
   assert.equal(val([ch(7, 'r'), W(), ch(7, 'y')], R([], 'purist')).ok, false, 'The Purist');
-  const lev = (cap) => Chips.rulesFor([], 'leveller', { levellerCap: cap });
-  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], lev(2)).value, 104, 'The Leveller: 52 points × (10 capped at 2)');
-  assert.equal(val([ch(2, 'r'), ch(3, 'r'), ch(4, 'r')], lev(5)).value, 27, 'under the cap: unchanged (9 × 3)');
-  assert.equal(val([ch(13, 'r', { enh: 'bonus' }), ch(13, 'b'), ch(13, 'y')], lev(2)).value, 118, 'chips still count in full: 59 × 2');
-  assert.deepEqual([600, 1350, 2550, 4500].map(Cat.levellerCap), [2, 5, 9, 15], 'the cap grows with the ante: target ÷ 300');
+  // The Grindstone: the type's mult and bonus points halved, the chips' own points in full
+  assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], R([], 'grindstone')).value, 260, '52 × (10 ÷ 2)');
+  assert.equal(val([ch(2, 'r'), ch(3, 'r'), ch(4, 'r')], R([], 'grindstone')).value, 14, '9 × 1.5, rounded');
+  // the colour bosses: that colour's chips are worth 0 (wilds have no colour)
+  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R([], 'stopsign')).value, 56, 'The Stop Sign: (0 + 7 + 7) × 4');
+  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R([], 'coldshoulder')).value, 56, 'The Cold Shoulder');
+  assert.equal(val([ch(7, 'k'), ch(7, 'b'), W()], R([], 'blackout')).value, 32, 'The Blackout: (0 + 7 + 1) × 4');
+  assert.equal(val([ch(7, 'y', { plus: 20 }), ch(7, 'b'), ch(7, 'r')], R([], 'coward')).value, 56, 'The Coward: polish too');
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R(['dealerserror'], 'splitter')).ok, true, 'Dealer\'s Error');
   assert.equal(val([ch(5, 'r', { enh: 'glass' }), ch(5, 'r'), ch(5, 'b')]).ok, true, 'Glass counts as any colour');
   assert.equal(val([ch(7, 'r', { enh: 'bonus' }), ch(7, 'b'), ch(7, 'y')]).value, 164, 'Bonus: (21 + 20 chips) × 4');
@@ -856,7 +859,7 @@ test('starting bags: picked when hosting, kept for a new run', () => {
   assert.equal(black.filter((c) => c.brick).length, 2, '2 bricks');
   assert.equal(g.rackSlots(make('black')), 4, 'one slot fewer');
   const spl = chipsOf(make('splattered'));
-  assert.equal(spl.length, 54, 'Splattered: 54 random chips');
+  assert.equal(spl.length, 55, 'Splattered: 54 random chips + the timed Starting wild');
   assert.ok(spl.every((c) => c.brick || c.wild || (c.n >= 1 && c.n <= 13)));
   const court = chipsOf(make('court'));
   assert.equal(court.length, 58); assert.ok(court.every((c) => c.wild || c.n >= 7), '7–13 only');
@@ -901,9 +904,13 @@ test('co-op: who starts alternates each combat', () => {
 test('difficulty: each level adds its rule to the ones above', () => {
   const D = (id) => Cat.DIFF[id];
   const mk = (diff, bag = 'classic') => g.createRoom('DIF', { mode: 'solo', seed: 7, bag, diff });
-  // Dining Chair: at most 10 coins a combat
-  const dc = mk(D('dining'), 'gold'); dc.coins = 50; g.winCombat(dc);
-  assert.equal(dc.coins, 60);
+  // Dining Chair: the Small blind pays no reward (interest and draws still do)
+  const dc = mk(D('dining')); dc.coins = 50; const left = dc.combat.drawsLeft; g.winCombat(dc);
+  assert.equal(dc.coins, 50 + 5 + Cat.drawCoins(left), 'no reward, +5 interest, draws');
+  const dc2 = mk(D('dining')); dc2.blind = 1; dc2.coins = 0; const left2 = dc2.combat.drawsLeft; g.winCombat(dc2);
+  assert.equal(dc2.coins, Cat.REWARD[1] + Cat.drawCoins(left2), 'the Big blind pays');
+  const sofa = mk(0); sofa.coins = 0; const l3 = sofa.combat.drawsLeft; g.winCombat(sofa);
+  assert.equal(sofa.coins, Cat.REWARD[0] + Cat.drawCoins(l3), 'Sofa: Small pays');
   // Lawn Chair: the final boss is 10,000; Ante 1 unchanged
   assert.equal(Cat.target(3, 2, D('lawn')), 10000);
   assert.equal(Cat.target(0, 0, D('lawn')), 300);
@@ -1073,4 +1080,58 @@ test('Refresh never draws back the chips just put back, even from a nearly empty
     assert.ok(g.useAction(r, 'p1', { id: rf.id, chips: back }));
     assert.ok(back.every((x) => !r.combat.hands.p1.includes(x)), `seed ${seed}`);
   }
+});
+
+test('The Heartbreaker switches a power string off each turn; The Wither takes levels', () => {
+  const r = room('solo', 95);
+  r.rack = ['multiplier', 'encore', 'polisher'];
+  r.bosses[0] = 'heartbreaker'; r.blind = 2;
+  r.coins = 1e9;
+  g.winCombat(r); r.blind = 1; g.next(r, 'p1');
+  assert.equal(r.blind, 2);
+  const c = r.combat;
+  assert.ok(r.rack.includes(c.off), 'one off from the start');
+  assert.equal(g.snapshot(r, 'p1').combat.off, c.off);
+  const seen = new Set([c.off]);
+  for (let k = 0; k < 30; k++) { c.turn = 'p1'; c.hands.p1.push(c.pile.shift()); g.draw(r, 'p1'); if (c.putBack) g.putBack(r, 'p1', c.hands.p1[0]); seen.add(c.off); c.drawsLeft = 10; }
+  assert.equal(seen.size, 3, 'a new one each turn');
+  // The Wither
+  const w = room('solo', 96);
+  w.bosses[0] = 'wither'; w.blind = 2; w.levels = { set3: 2 };
+  w.coins = 1e9; g.winCombat(w); w.blind = 1; g.next(w, 'p1');
+  const cw = w.combat; cw.turn = 'p1';
+  const mk = (n, col) => { const x = { id: w.nextId++, n, c: col, wild: false, enh: null }; w.chips[x.id] = x; cw.hands.p1.push(x.id); return x.id; };
+  const set = [mk(9, 'r'), mk(9, 'b'), mk(9, 'y')];
+  assert.ok(g.endTurn(w, 'p1', [set]));
+  assert.equal(w.levels.set3, 1, 'lost a level');
+});
+
+test('bosses: normal ones at Antes 1–3 (no repeats), a final one at the last ante', () => {
+  const finals = new Set(Cat.BOSSES.filter((b) => b.final).map((b) => b.id));
+  assert.deepEqual([...finals].sort(), ['grindstone', 'heartbreaker', 'wither']);
+  for (let seed = 1; seed <= 50; seed++) {
+    const r = room('solo', 4000 + seed);
+    const early = r.bosses.slice(0, 3);
+    assert.ok(early.every((b) => !finals.has(b)), `seed ${seed}: ${early}`);
+    assert.equal(new Set(early).size, 3, 'no repeats');
+    assert.ok(finals.has(r.bosses[3]), 'the last ante: a final boss');
+  }
+});
+
+test('Splattered: one Starting wild on a Timer, gone after the first combat', () => {
+  for (const mode of ['solo', 'coop']) {
+    const r = g.createRoom('SPL', { mode, seed: 5, bag: 'splattered' });
+    for (const role of r.roles) g.join(r, `s-${role}`);
+    const timed = Object.values(r.chips).filter((c) => c.timer);
+    assert.equal(timed.length, 1);
+    assert.ok(timed[0].wild && timed[0].enh === 'starting');
+    assert.equal(Object.values(r.chips).filter((c) => c.enh === 'starting').length, 1, `${mode}: the only Starting chip`);
+    assert.ok(r.roles.some((role) => r.combat.hands[role].includes(timed[0].id)), 'dealt into an opening hand');
+    r.coins = 0; g.winCombat(r);
+    assert.ok(!r.bag.includes(timed[0].id), 'gone from the bag');
+  }
+  // other bags: unchanged
+  const c = g.createRoom('CLS', { mode: 'coop', seed: 5 });
+  assert.equal(Object.values(c.chips).filter((x) => x.timer).length, 0);
+  assert.equal(Object.values(c.chips).filter((x) => x.enh === 'starting').length, 2);
 });

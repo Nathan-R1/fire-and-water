@@ -49,7 +49,8 @@ scores **points × mult**; the board's total is the **score**.
 - **Starting bags** (picked when hosting, after co-op or solo; a new run keeps it):
   **Classic** (above); **Big Bag** (two of everything, 106; max hand 18); **Wild Bag** (Classic
   + 4 more wilds); **Splattered** (54 chips, each one of the 54 kinds at random: 52 numbers, a
-  wild, a brick); **Black Bag** (black and blue, two of each, no wilds, 2 bricks; 4 power
+  wild, a brick; its only Starting chip is one extra wild on a ⏲ Timer, gone for good after
+  the first combat); **Black Bag** (black and blue, two of each, no wilds, 2 bricks; 4 power
   string slots); **Court** (7–13, two of each colour); **Gilded** (8 random chips enhanced);
   **Gold** (start with 10 coins); **Powerhouse** (6 power string slots, 6 draws a combat);
   **Creative** (Classic + 2 bricks; the first shop is 3 free Level Ups and nothing else; no Remove,
@@ -57,7 +58,7 @@ scores **points × mult**; the board's total is the **score**.
 - **Bricks**: duds. A brick takes a place in your hand and can't go in any meld; put it back
   when your hand is full, pass it, Refresh it, or Remove it in the shop.
 - **Difficulty** (picked after the bag; each level adds its rule to all those above; shown in
-  ⚙ → Difficulty): **Sofa** (none) · **Dining Chair** (at most 10 coins a combat) · **Lawn
+  ⚙ → Difficulty): **Sofa** (none) · **Dining Chair** (the Small blind pays no reward) · **Lawn
   Chair** (targets grow faster by ante, final boss 10,000) · **Airline Seat** (power strings
   1 in 4 permanent: can't be sold) · **Brick Wall** (2 bricks to start) · **Glass** (power
   strings 1 in 4 glass: break after 3 combats) · **Diamond Spike** (each purchase costs a draw
@@ -150,18 +151,24 @@ These are placeholders to tune by playing. The draw budget also tightens with th
 
 - **Skipping**: a Small or Big combat can be **skipped** for a **tag** (a free reward, e.g.
   "next shop: a free power string").
-- **Boss combats** bend a rule, one per ante from a pool:
+- **Boss combats** bend a rule, one per ante. Antes 1–3 draw from the **normal** pool
+  (no repeats in a run); the last ante draws from the **final** pool (the build breakers);
+  endless antes draw from either.
 
-| Boss | Rule |
-|---|---|
-| The Miser | Every draw costs 2 draws (with 1 left, a draw takes the last one) |
-| The Purist | Wilds count as nothing |
-| The Long Way | Runs must be 4 or more |
-| The Splitter | No sets (flushes and runs still count) |
-| The Fog | Your partner's melds are face down until you add to them |
-| The Tax | Every 3rd turn costs a draw, even if you play |
-| The Mirror | You can only add to melds your partner laid, and the other way round |
-| The Leveller | Every meld's mult is at most ×N, N = the target ÷ 300 (×2, ×5, ×9, ×15 by ante): about 10 melds of ~30 chips to win |
+| Boss | Pool | Rule |
+|---|---|---|
+| The Miser | normal | Every draw costs 2 draws (with 1 left, a draw takes the last one) |
+| The Purist | normal | Wilds can't be played |
+| The Long Way | normal | Runs must be 4 or more |
+| The Splitter | normal | No sets (flushes and runs still count) |
+| The Tax | normal | Every 3rd turn costs a draw, even if you play |
+| The Stop Sign | normal | Red chips are worth 0 points |
+| The Cold Shoulder | normal | Blue chips are worth 0 points |
+| The Coward | normal | Yellow chips are worth 0 points |
+| The Blackout | normal | Black chips are worth 0 points (wilds have no colour) |
+| The Heartbreaker | final | Each turn, one random power string is switched off (greyed with 💔) |
+| The Wither | final | Every meld type you play loses a level, for good |
+| The Grindstone | final | Every meld type's mult and bonus points are halved (the chips' own points count in full) |
 
 ## 5. The shop
 
@@ -173,7 +180,10 @@ to set later.
 - **Income** (kept now so the economy is ready when prices are set):
   - a base reward per combat (Small 3, Big 4, Boss 5);
   - +1 per 2 unused draws (Banker: +1 more per draw);
-  - interest of +1 per 5 coins held (up to +5).
+  - interest of +1 per 5 coins held (up to +5, from 25 held). When you win, a cash-out sits
+    under "Target beaten" with the winning board (each of these in turn, then the total)
+    until you tap To the shop; the score breakdown still opens meanwhile. The shop shows
+    what the coins you keep will earn.
 - **Layout**, top to bottom, each offer a square box with its icon (tap to buy, hold for
   what it does):
   1. 2 random **power strings**; each slot has a 1 in 4 chance to be a **Level Up** instead

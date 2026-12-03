@@ -39,7 +39,7 @@
   };
   // How many of a power string's types were played since you got it.
   // prog: { levels: {type: n}, counts: {type: played this run}, at: {powerId: counts when bought},
-  //         combatCounts: {type: played this combat}, levellerCap }
+  //         combatCounts: {type: played this combat} }
   const round2 = (x) => Math.round(x * 100) / 100; // 1 + 0.1 × 3 is 1.3, not 1.30000004
   const playedSince = (id, prog) => EFFECTS[id].types.reduce((a, t) => a + ((prog.counts || {})[t] || 0), 0) - ((prog.at || {})[id] || 0);
   // A scoring power string's value now: { x } (× the board) or { chips, mult } (on its types);
@@ -83,15 +83,18 @@
       runX2: { r: has('redhot'), b: has('bluemoon'), y: has('yellowbelly'), k: has('blacktie') },
       minRun: boss === 'longway' ? 4 : 3,
       noSets: boss === 'splitter', purist: boss === 'purist',
-      // The Leveller: every meld's mult is at most ×N (N from the combat's target, see the catalogue)
-      multCap: boss === 'leveller' ? (prog.levellerCap || Infinity) : Infinity,
+      // The Grindstone: every meld type's mult and bonus points are halved
+      halveBase: boss === 'grindstone',
+      // the colour bosses: that colour's chips are worth 0 points
+      zeroColour: { stopsign: 'r', coldshoulder: 'b', coward: 'y', blackout: 'k' }[boss] || null,
     };
   }
 
   const isWild = (ch, rules) => ch.wild || (rules.lucky7 && ch.n === 7);
   const anyColour = (ch) => ch.enh === 'glass' || ch.enh === 'plastic';
   // a wild is worth 1; a Lucky Seven 7 still 7; plus what Polisher has added to it
-  const chipValue = (ch) => (ch.brick ? 0 : ch.wild ? 1 : ch.n) + (ch.plus || 0);
+  // a chip's points (a colour boss makes its colour's worth 0: wilds have no colour)
+  const chipValue = (ch, rules) => (rules && rules.zeroColour && !ch.wild && ch.c === rules.zeroColour ? 0 : (ch.brick ? 0 : ch.wild ? 1 : ch.n) + (ch.plus || 0));
 
   // Is this a valid set? Returns { ok, reason, display } (display: [{ chip, n, c }]).
   function asSet(chips, rules) {
@@ -168,20 +171,20 @@
   // A meld type's mult and extra chips with levels and power strings (before its chips' own enhancements).
   const typeMult = (kind, len, rules) => baseMult(kind, len, rules) + ((rules.addMult || {})[meldType(kind, len)] || 0);
   const typeChips = (kind, len, rules) => (rules.addChips || {})[meldType(kind, len)] || 0;
-  const chipSum = (chips) => chips.reduce((a, c) => a + chipValue(c), 0);
+  const chipSum = (chips, rules) => chips.reduce((a, c) => a + chipValue(c, rules), 0);
 
   function value(kind, chips, info, rules) {
     const len = chips.length;
     const count = (e) => chips.filter((c) => c.enh === e).length;
     // points × mult: Bonus +20 points, High Roller +10 points (a meld of only 11s, 12s and 13s,
     // wilds fitting in); Mult +5 mult, Glass ×2 mult (each), the colour and Rainbow power
-    // strings ×2 mult; then The Leveller's cap on the mult
+    // strings ×2 mult. The Grindstone halves the type's mult and bonus points (not the chips' own)
+    const half = rules.halveBase ? 0.5 : 1;
     const highRoller = rules.highRoller && chips.every((c) => isWild(c, rules) || c.n >= 11);
-    const chipsTotal = chipSum(chips) + typeChips(kind, len, rules) + 20 * count('bonus') + (highRoller ? 10 : 0);
-    let mult = (typeMult(kind, len, rules) + 5 * count('mult')) * Math.pow(2, count('glass'));
+    const chipsTotal = chipSum(chips, rules) + typeChips(kind, len, rules) * half + 20 * count('bonus') + (highRoller ? 10 : 0);
+    let mult = (typeMult(kind, len, rules) * half + 5 * count('mult')) * Math.pow(2, count('glass'));
     if (kind === 'run' && info.colour && rules.runX2[info.colour]) mult *= 2;
     if (kind === 'set' && rules.rainbow && len === 4 && new Set(chips.map((c) => c.c)).size === 4 && chips.every((c) => !isWild(c, rules))) mult *= 2;
-    mult = Math.min(mult, rules.multCap === undefined ? Infinity : rules.multCap);
     return Math.round(chipsTotal * mult);
   }
 

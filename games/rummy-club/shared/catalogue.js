@@ -92,13 +92,21 @@
     { id: 'clone', cost: 5, icon: '🪞', name: 'Clone', desc: 'A copy of a chip in your hand, for this combat only. Select the chip with it, then Use.' },
   ];
 
+  // Bosses: the normal ones turn up at Antes 1–3; the final ones (final: true, the build
+  // breakers) only at the last ante; endless draws from either.
   const BOSSES = [
     { id: 'miser', icon: '💰', name: 'The Miser', desc: 'Every draw costs 2 draws.' },
     { id: 'purist', icon: '🚫', name: 'The Purist', desc: 'Wilds can\'t be played.' },
     { id: 'longway', icon: '🛤', name: 'The Long Way', desc: 'Runs must be 4 or more.' },
     { id: 'splitter', icon: '✂', name: 'The Splitter', desc: 'No sets (flushes and runs still count).' },
     { id: 'tax', icon: '🧾', name: 'The Tax', desc: 'Every 3rd turn costs a draw, even if you play.' },
-    { id: 'leveller', icon: '📉', name: 'The Leveller', desc: 'Every meld\'s mult is at most ×N, N growing with the ante (the target ÷ 300: ×2, ×5, ×9, ×15).' },
+    { id: 'heartbreaker', final: true, icon: '💔', name: 'The Heartbreaker', desc: 'Each turn, one random power string is switched off.' },
+    { id: 'wither', final: true, icon: '🥀', name: 'The Wither', desc: 'Every meld type you play loses a level, for good.' },
+    { id: 'grindstone', final: true, icon: '🪨', name: 'The Grindstone', desc: 'Every meld type\'s mult and bonus points are halved (the chips\' own points still count in full).' },
+    { id: 'stopsign', icon: '🛑', name: 'The Stop Sign', desc: 'Red chips are worth 0 points.' },
+    { id: 'coldshoulder', icon: '🧊', name: 'The Cold Shoulder', desc: 'Blue chips are worth 0 points.' },
+    { id: 'coward', icon: '🐔', name: 'The Coward', desc: 'Yellow chips are worth 0 points.' },
+    { id: 'blackout', icon: '🌑', name: 'The Blackout', desc: 'Black chips are worth 0 points.' },
   ];
 
   const SERVICES = [
@@ -119,7 +127,7 @@
     { id: 'classic', icon: '🎒', name: 'Classic', desc: '1–13 in each of 4 colours, and 2 wilds (54 chips).' },
     { id: 'big', icon: '🧳', name: 'Big Bag', desc: 'Two of everything and 2 wilds (106 chips): flushes possible, each chip rarer. Max hand 18.', maxHand: 18 },
     { id: 'wild', icon: '🃏', name: 'Wild Bag', desc: 'Classic and 4 more wilds (58 chips): easy melds, but a wild is only 1 point.' },
-    { id: 'splattered', icon: '🎨', name: 'Splattered', desc: '54 chips, each one of 54 kinds at random (any number and colour, a wild or a brick): no two runs alike.' },
+    { id: 'splattered', icon: '🎨', name: 'Splattered', desc: '54 chips, each one of 54 kinds at random (any number and colour, a wild or a brick): no two runs alike. Its Starting wild is on a ⏲ Timer: gone for good after the first combat.' },
     { id: 'black', icon: '🖤', name: 'Black Bag', desc: 'Black and blue only, two of each, no wilds, 2 bricks (54 chips): no sets. Only 4 power string slots.', rack: 4 },
     { id: 'court', icon: '👑', name: 'Court', desc: '7–13 only, two of each colour, and 2 wilds (58 chips): big points, fewer runs.' },
     { id: 'gilded', icon: '✨', name: 'Gilded', desc: 'Classic, with 8 random chips already enhanced.' },
@@ -129,12 +137,14 @@
   ];
   // A brick: a dud chip. It takes a place in your hand and can't go in any meld (put it back,
   // pass it, Refresh it away, or Remove it from the bag).
+  // a chip on a Timer: taken out of the bag for good when its combat ends
+  const TIMER = { icon: '⏲', name: 'Timer', desc: 'Gone for good from your bag when this combat ends.' };
   const BRICK = { icon: '🧱', name: 'Brick', desc: 'A dud: it takes up a place in your hand and can\'t be played in any meld. Put it back when your hand is full, pass it, Refresh it, or Remove it in the shop.' };
 
   // Difficulty, picked when hosting. Each level adds its rule to every level above it.
   const DIFFICULTIES = [
     { id: 'sofa', icon: '🛋', name: 'Sofa', desc: 'No modifiers.' },
-    { id: 'dining', icon: '🪑', name: 'Dining Chair', desc: 'At most 10 coins earned per combat.' },
+    { id: 'dining', icon: '🪑', name: 'Dining Chair', desc: 'The Small blind pays no reward (unused draws, interest and gold still pay).' },
     { id: 'lawn', icon: '🏖', name: 'Lawn Chair', desc: 'Targets grow faster: the final boss needs 10,000.' },
     { id: 'airline', icon: '💺', name: 'Airline Seat', desc: 'Power strings have a 1 in 4 chance to come permanent: they can\'t be sold.' },
     { id: 'brickwall', icon: '🧱', name: 'Brick Wall', desc: 'You start with 2 bricks in the bag.' },
@@ -143,7 +153,9 @@
   ];
   const DIFF = Object.fromEntries(DIFFICULTIES.map((d, i) => [d.id, i])); // id -> level (0 Sofa … 6 Diamond Spike)
   const atLeast = (diff, id) => (diff || 0) >= DIFF[id];
-  const INCOME_CAP = 10;              // Dining Chair
+  // interest when you win: +1 coin for every 5 you hold, at most +5 (from 25 held)
+  const INTEREST = { per: 5, max: 5 };
+  const interest = (coins) => Math.min(INTEREST.max, Math.floor(Math.max(0, coins) / INTEREST.per));
   const LAWN_FINAL = 10000;           // Lawn Chair: the final boss's target
   const PERMANENT_CHANCE = 0.25;      // Airline Seat
   const GLASS_CHANCE = 0.25, GLASS_LIFE = 3; // Glass
@@ -158,8 +170,6 @@
 
   // 4 antes × (Small, Big, Boss): target scores and draws per combat.
   const BLINDS = ['Small', 'Big', 'Boss'];
-  // The Leveller's mult cap: about 10 melds of ~30 chips to reach the target
-  const levellerCap = (target) => Math.max(1, Math.round(target / 300));
   const TARGETS = [[300, 450, 600], [750, 1050, 1350], [1650, 2100, 2550], [3000, 3750, 4500]];
   // Endless (after the final boss): each ante's boss is the final boss × 10 for the first,
   // × 500 three antes later, growing evenly in between (× 50^(1/3) ≈ 3.68 an ante);
@@ -183,8 +193,8 @@
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
-    PRICES_ON, price, SERVICE_DEAL, levellerCap, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK,
-    DIFFICULTIES, DIFF, atLeast, INCOME_CAP, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD, drawCoins,
+    PRICES_ON, price, SERVICE_DEAL, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK, TIMER,
+    DIFFICULTIES, DIFF, atLeast, INTEREST, interest, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD, drawCoins,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,
   };

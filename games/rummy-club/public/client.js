@@ -53,7 +53,8 @@
   function chipInfo(ch) {
     const act = ch.action && ACTION_BY_ID[ch.action];
     const enh = ch.enh && ENH_BY_ID[ch.enh];
-    const extra = (enh ? ` ${enh.icon} ${enh.name}: ${enh.desc}` : '') + (ch.plus ? ` Polished: +${ch.plus} points.` : '');
+    const T = RCCatalogue.TIMER;
+    const extra = (enh ? ` ${enh.icon} ${enh.name}: ${enh.desc}` : '') + (ch.plus ? ` Polished: +${ch.plus} points.` : '') + (ch.timer ? ` ${T.icon} ${T.name}: ${T.desc}` : '');
     if (ch.brick) return showInfo(RCCatalogue.BRICK.icon, RCCatalogue.BRICK.name, 'dud chip', RCCatalogue.BRICK.desc, '');
     if (act) return showInfo(act.icon, act.name, 'action chip', `${act.desc} Play it on its own (tap it, then Use); used up for that combat.${extra}`, 'action');
     if (ch.wild) return showInfo('★', 'Wild', 'wild chip', `Stands in for any chip in a meld. Worth ${1 + (ch.plus || 0)} points.${extra}`, 'wild');
@@ -143,13 +144,14 @@
   // hold (or tap) the boss name at the top for what this ante's boss does
   tapHold($('bossinfo'), () => bossCard(), () => bossCard());
   // A boss's rule for an ante (The Leveller's cap depends on it).
-  const bossText = (b, ante) => (b.id === 'leveller' ? `Every meld's mult is at most ×${RCCatalogue.levellerCap(RCCatalogue.target(ante, 2, S && S.diff))}.` : b.desc);
+  const bossText = (b) => b.desc;
   function bossCard() {
     if (!S || !S.bosses) return;
     const b = BOSS_BY_ID[S.bosses[S.ante]];
     if (!b) return;
     const when = S.blind < 2 ? `ante ${S.ante + 1} boss · up in ${2 - S.blind} combat${S.blind === 1 ? '' : 's'}` : S.boss ? 'this combat\'s boss' : 'this combat\'s boss · cancelled by Dealer\'s Error';
-    showInfo(b.icon, b.name, when, b.id === 'leveller' ? `${bossText(b, S.ante)} (The cap grows with the ante: the target ÷ 300.)` : b.desc, 'rare');
+    const off = b.id === 'heartbreaker' && S.combat && S.combat.off ? ` Off this turn: ${POWER_BY_ID[S.combat.off].icon} ${POWER_BY_ID[S.combat.off].name}.` : '';
+    showInfo(b.icon, b.name, when, b.desc + off, 'rare');
   }
   // ⚙ → Difficulty: the level, every rule it brings (each level adds to the ones above), and the bag's own
   $('diffbtn').addEventListener('click', () => {
@@ -214,15 +216,19 @@
     else if (e.type === 'scored') {
       if (e.gained) bumpScore();
       const notes = [`Momentum ×${e.momentum.toFixed(1)}`, ...(e.grew || []).map((x) => `${POWER_BY_ID[x.id].icon} ${POWER_BY_ID[x.id].name} grew: ${x.x ? `×${x.x}` : `+${x.chips} points`}`), ...(e.polished ? [`🧽 ${e.polished} chip${e.polished > 1 ? 's' : ''} polished: +10 for good`] : [])];
-      scoreToast(e, notes, (e.grew && e.grew.length) || e.polished ? 2600 : 2000);
+      // the winning turn: no toast, it goes in the cash-out (the one end-of-round box)
+      if (S && S.combat && e.score >= S.combat.target) lastPlay = { e, notes };
+      else scoreToast(e, notes, (e.grew && e.grew.length) || e.polished ? 2600 : 2000);
     } else if (e.type === 'rejected' && e.role === me) showMsg(e.reason);
     else if (e.type === 'drew') { if (e.lostMomentum) flash(`${who(e.role)} drew: momentum ${e.momentum > 1 ? 'halved' : 'back'} to ×${(e.momentum || 1).toFixed(1)}`, 1300); else if (e.role !== me) flash(`${who(e.role)} drew a chip`, 900); }
-    else if (e.type === 'won') toastMore(`<b>Target beaten!</b> ${e.score} / ${e.target}<br>🪙 +${e.income.capped ? `${RCCatalogue.INCOME_CAP} (capped: Dining Chair)` : e.income.base + e.income.draws + e.income.interest + e.income.gold}${e.shattered ? `<br>${e.shattered} glass chip${e.shattered > 1 ? 's' : ''} shattered` : ''}`, 2800);
+    else if (e.type === 'won') lastWon = e; // shown in the cash-out (or, at the end of the run, a flash)
     else if (e.type === 'power-broke') flash(`⏳ ${POWER_BY_ID[e.id].icon} ${POWER_BY_ID[e.id].name} was glass: it broke`, 2400);
     else if (e.type === 'combat') flash(`<b>Ante ${e.ante + 1} · ${BLINDS[e.blind]}</b><br>Target ${e.target.toLocaleString()}${S && S.mode === 'coop' && e.first ? `<br>${e.first === me ? 'You start' : `${aiOn() ? 'The AI' : 'Your partner'} starts`}` : ''}${e.spiked ? `<br>💎 ${e.spiked} draw${e.spiked > 1 ? 's' : ''} fewer (Diamond Spike)` : ''}${e.boss ? `<br>${BOSS_BY_ID[e.boss].icon} ${BOSS_BY_ID[e.boss].name}: ${bossText(BOSS_BY_ID[e.boss], e.ante)}` : ''}`, 2600);
     else if (e.type === 'freedraw' && e.first) toastMore(`🎁 <b>Free solo draw</b><br><small>In solo, every turn you play draws you a chip: no draw spent, Momentum kept.</small>`, 3200);
     else if (e.type === 'refilled') toastMore(`🎉 ${who(e.role)} played out the whole hand: ${e.count} fresh chips`, 2600);
     else if (e.type === 'tax') flash('🧾 The Tax takes a draw', 1200);
+    else if (e.type === 'heartbreak' && !e.start) toastMore(`💔 ${POWER_BY_ID[e.id].icon} ${POWER_BY_ID[e.id].name} is off this turn`, 1600);
+    else if (e.type === 'withered') toastMore(`🥀 The Wither: ${e.types.map((t) => RCChips.TYPE_NAME[t]).join(', ')} lost a level`, 2000);
     else if (e.type === 'secondwind') flash('💨 Second Wind: 2 more draws', 1500);
     else if (e.type === 'passed') flash(e.to === me ? 'Your partner passed you a chip' : 'Chip passed', 1000);
     else if (e.type === 'action') { const a = ACTION_BY_ID[e.action]; flash(`${e.role === me ? 'You' : 'Partner'} used ${a.icon} ${a.name}`, 1000); }
@@ -240,24 +246,67 @@
   const chips = new Map(); // id -> chip, for everything you can see
   const myTurn = () => S && S.phase === 'combat' && me && S.combat.turn === me && !S.combat.putBack;
 
-  // A combat just won: keep the table up with the winning board for a moment before the
-  // shop (or the end of the run) shows, so you can see what got played.
+  // A combat just won: the table stays up with the winning board and the cash-out under
+  // "Target beaten" until you tap To the shop (the score breakdown still opens meanwhile).
+  // The end of the run (no shop) holds for a moment instead.
   const SHOW_WIN_MS = 3000;
-  let holdUntil = 0, held = null;
+  let holdUntil = 0, held = null, cashing = false, lastPlay = null, lastWon = null;
   socket.on('state', (s) => {
     const prev = S;
     if (prev && prev.phase === 'combat' && prev.combat && s.phase !== 'combat' && s.last) {
-      holdUntil = Date.now() + SHOW_WIN_MS;
       const onBoard = new Set(s.last.board.flat().map((x) => x.id));
       const keep = (list) => list && list.filter((x) => !onBoard.has(x.id));
       const pc = prev.combat;
       applyState({ ...prev, coins: s.coins, combat: { ...pc, board: s.last.board, score: s.last.score, momentum: s.last.momentum, won: s.last, turn: null, putBack: null, scout: null,
         hand: keep(pc.hand), partner: pc.partner && { ...pc.partner, hand: keep(pc.partner.hand) } } });
-      setTimeout(() => { if (held) { const h = held; held = null; applyState(h); } }, SHOW_WIN_MS);
+      if (s.phase === 'shop' && s.last.income) { cashing = true; held = s; cashOut(s.last.income, s.blind); return; }
+      if (lastWon) flash(`<b>Target beaten!</b> ${lastWon.score} / ${lastWon.target}`, SHOW_WIN_MS);
+      lastPlay = null; lastWon = null;
+      holdUntil = Date.now() + SHOW_WIN_MS;
+      setTimeout(() => { if (held && !cashing) { const h = held; held = null; applyState(h); } }, SHOW_WIN_MS);
     }
-    if (Date.now() < holdUntil) { held = s; return; }
+    if (cashing || Date.now() < holdUntil) { held = s; return; }
     applyState(s);
   });
+  // The cash-out: each source of coins in turn (the interest highlighted), then the total.
+  function cashOut(inc, blind) {
+    const box = $('cashout'); box.innerHTML = '';
+    const add = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; box.append(d); return d; };
+    const I = RCCatalogue.INTEREST;
+    // the title: the target beaten; then the winning turn: who played what, and what grew
+    const won = lastWon || (S && S.combat && S.combat.won);
+    if (won) add('cohead', `🏆 Target beaten <b>${won.score.toLocaleString()} / ${won.target.toLocaleString()}</b>`);
+    if (lastPlay) {
+      const { e, notes } = lastPlay;
+      add('coplay', `<span>${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}</span><b>+${e.gained.toLocaleString()}</b>`);
+      add('conotes', notes.map((n) => `<div>${n}</div>`).join(''));
+    }
+    if (lastWon && lastWon.shattered) add('conotes', `<div>💥 ${lastWon.shattered} glass chip${lastWon.shattered > 1 ? 's' : ''} shattered</div>`);
+    lastPlay = null; lastWon = null;
+    add('cotitle', '🪙 Cash out');
+    const rows = [
+      [`🏆 ${BLINDS[blind]} blind${inc.noReward ? ' <small>(🪑 Dining Chair: no reward)</small>' : ''}`, inc.base],
+      [`🎴 Unused draws <small>(${inc.drawsLeft} left)</small>`, inc.draws],
+      [`🏦 Interest <small>(🪙 ${inc.held} held: +1 per ${I.per}, at most ${I.max})</small>`, inc.interest, 'int'],
+      ...(inc.gold ? [['🟨 Gold chips', inc.gold]] : []),
+    ];
+    const els = rows.map(([label, v, cls]) => add(`corow wait${cls ? ` ${cls}` : ''}`, `<span>${label}</span><b>+${v}</b>`));
+    const total = add('cototal wait', `<span>Total</span><b>+0</b>`);
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'primary'; go.textContent = 'To the shop ▶';
+    go.addEventListener('click', () => {
+      box.hidden = true; cashing = false;
+      if (held) { const h = held; held = null; applyState(h); }
+    });
+    box.append(go);
+    box.hidden = false;
+    els.forEach((r, i) => setTimeout(() => { r.classList.remove('wait'); r.classList.add('in'); }, 250 + i * 380));
+    setTimeout(() => {
+      total.classList.remove('wait'); total.classList.add('in');
+      const b = total.querySelector('b'), start = performance.now();
+      const tick = (now) => { const k = Math.max(0, Math.min(1, (now - start) / 600)); b.textContent = `+${Math.round(inc.total * k)}`; if (k < 1) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }, 250 + els.length * 380);
+  }
   function applyState(s) {
     S = s;
     if (s.combat) for (const ch of [...s.combat.board.flat(), ...s.combat.hand, ...(s.combat.partner && s.combat.partner.hand || [])]) chips.set(ch.id, ch);
@@ -306,7 +355,7 @@
     previewTimer = setTimeout(() => { if (myTurn() && work) socket.emit('preview', work.board); }, 150);
   }
 
-  const rules = () => RCChips.rulesFor(S.rack, S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt, levellerCap: RCCatalogue.levellerCap(RCCatalogue.target(S.ante, S.blind, S.diff)), combatCounts: S.combat ? S.combat.counts : {} });
+  const rules = () => RCChips.rulesFor(S.rack.filter((id) => !(S.combat && S.combat.off === id)), S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt, combatCounts: S.combat ? S.combat.counts : {} });
   // move the selected chips into a meld (index), a new meld (-1), or back to your hand ('hand')
   function moveSelected(to) {
     if (!myTurn() || !selected.size) return;
@@ -482,6 +531,7 @@
     if (act) d.title = `${act.name}: ${act.desc}`;
     if (opts.as && ch.wild) { const a = document.createElement('span'); a.className = 'as'; a.textContent = opts.as; d.append(a); }
     if (ch.plus) { const p = document.createElement('span'); p.className = 'plus'; p.textContent = `+${ch.plus}`; d.append(p); }
+    if (ch.timer) { const t = document.createElement('span'); t.className = 'timer'; t.textContent = RCCatalogue.TIMER.icon; t.title = `${RCCatalogue.TIMER.name}: ${RCCatalogue.TIMER.desc}`; d.append(t); }
     if (ch.enh) { const e = document.createElement('span'); e.className = 'enh'; e.textContent = ENH_BY_ID[ch.enh].icon; e.title = `${ENH_BY_ID[ch.enh].name}: ${ENH_BY_ID[ch.enh].desc}`; d.append(e); }
     if (opts.sel) d.classList.add('sel');
     if (opts.isNew) d.classList.add('new');
@@ -520,7 +570,9 @@
       const d = document.createElement('div'); d.className = 'pchip'; d.textContent = p.icon; d.title = `${p.name}: ${p.desc}`;
       const gt = growthText(id);
       if (gt) { const b = document.createElement('span'); b.className = 'grow'; b.textContent = gt.replace(' points', ''); d.append(b); }
-      const tag = S.permanent.includes(id) ? '🔒' : S.glass[id] ? `⏳${S.glass[id]}` : '';
+      const off = S.phase === 'combat' && S.combat && S.combat.off === id; // The Heartbreaker
+      if (off) { d.classList.add('off'); d.title = `${p.name}: switched off this turn (The Heartbreaker)`; }
+      const tag = off ? '💔' : S.permanent.includes(id) ? '🔒' : S.glass[id] ? `⏳${S.glass[id]}` : '';
       if (tag) { const b = document.createElement('span'); b.className = 'ptag'; b.textContent = tag; d.append(b); }
       d.addEventListener('click', () => powerInfo(id));
       rack.append(d);
@@ -792,6 +844,7 @@
     const h = (tag, text, parent = el, cls) => { const x = document.createElement(tag); if (text !== undefined) x.textContent = text; if (cls) x.className = cls; parent.append(x); return x; };
     const head = h('div', undefined, el, 'shophead');
     h('h2', 'Shop', head); h('span', `🪙 ${S.coins}`, head, 'coins');
+    h('div', interestLine(S.coins), el, 'interest');
     h('div', `Next: ${BLINDS[nextBlind]} · target ${RCCatalogue.target(nextAnte, nextBlind, S.diff).toLocaleString()}${nb ? ` · ${nb.icon} ${nb.name}: ${bossText(nb, nextAnte)}` : ''}`, el, 'nextup');
     h('div', `Tap to buy · hold for details${RCCatalogue.PRICES_ON ? '' : ' · everything is free for now'}`, el, 'hint');
     const cost = (n) => `🪙 ${RCCatalogue.price(n)}`;
@@ -861,6 +914,13 @@
 
     // the pack you opened has its chips: show them
     if (myPack !== null && sh.packs[myPack] && sh.packs[myPack].options) { const i = myPack; myPack = null; if (!sh.packs[i].taken) showPack(i); }
+  }
+  // Interest: what you'll get for the coins you keep, and how far to the next coin.
+  function interestLine(coins) {
+    const I = RCCatalogue.INTEREST, now = RCCatalogue.interest(coins);
+    if (now >= I.max) return `🏦 Keep 🪙 ${coins}: +${now} interest when you win (the most there is)`;
+    const more = I.per * (now + 1) - coins;
+    return `🏦 Keep 🪙 ${coins}: +${now} interest when you win · ${more} more for +${now + 1}`;
   }
   function showPack(i) {
     const p = S.shop.packs[i];

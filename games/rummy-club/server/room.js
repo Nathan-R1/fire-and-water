@@ -66,9 +66,16 @@ function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 
     const enh = Cat.ENHANCEMENTS.map((e) => e.id).filter((e) => e !== 'starting');
     shuffle(room, room.bag.filter((id) => !room.chips[id].wild)).slice(0, 8).forEach((id) => { room.chips[id].enh = enh[Math.floor(room.rand() * enh.length)]; });
   }
-  // a steadier opening: a Starting wild in each player's opening hand (solo 1, co-op both)
-  room.bag.filter((id) => room.chips[id].wild).slice(0, roles.length).forEach((id) => { room.chips[id].enh = 'starting'; });
-  room.bosses = Array.from({ length: Cat.TARGETS.length }, () => Cat.BOSSES[Math.floor(room.rand() * Cat.BOSSES.length)].id);
+  // a steadier opening: a Starting wild in each player's opening hand (solo 1, co-op both).
+  // Splattered instead gets one extra Starting wild on a Timer: gone for good after the first combat.
+  if (room.bagType === 'splattered') {
+    const w = { id: nextId(), n: null, c: null, wild: true, enh: 'starting', timer: true };
+    room.chips[w.id] = w; room.bag.push(w.id);
+  } else room.bag.filter((id) => room.chips[id].wild).slice(0, roles.length).forEach((id) => { room.chips[id].enh = 'starting'; });
+  // Antes 1–3: normal bosses, no repeats; the last ante: a final boss
+  const normal = shuffle(room, Cat.BOSSES.filter((b) => !b.final).map((b) => b.id));
+  const final = Cat.BOSSES.filter((b) => b.final).map((b) => b.id);
+  room.bosses = [...normal.slice(0, Cat.TARGETS.length - 1), final[Math.floor(room.rand() * final.length)]];
   startCombat(room);
   return room;
 }
@@ -78,9 +85,11 @@ const shuffle = (room, list) => {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(room.rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 };
-const has = (room, id) => room.rack.includes(id);
+// a power string you have and that's working (The Heartbreaker switches one off each turn)
+const has = (room, id) => room.rack.includes(id) && !(room.combat && room.combat.off === id);
+const activeRack = (room) => room.rack.filter((id) => !(room.combat && room.combat.off === id));
 const bossNow = (room) => (room.blind === 2 ? room.bosses[room.ante] : null);
-const rules = (room) => Chips.rulesFor(room.rack, bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, levellerCap: Cat.levellerCap(targetOf(room)), combatCounts: room.combat ? room.combat.counts : {} });
+const rules = (room) => Chips.rulesFor(activeRack(room), bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, combatCounts: room.combat ? room.combat.counts : {} });
 const bossActive = (room) => (has(room, 'dealerserror') ? null : bossNow(room));
 // a seat is taken by a player here, or by the AI partner
 const seated = (room, r) => !!(room.players[r].socketId || room.players[r].bot);
@@ -123,14 +132,25 @@ function startCombat(room) {
   room.phase = 'combat';
   room.shop = null;
   ev(room, 'combat', { ante: room.ante, blind: room.blind, target: room.combat.target, boss: bossActive(room), first, spiked });
+  heartbreak(room);
 }
 
 const myTurn = (room, role) => room.phase === 'combat' && room.combat.turn === role && !room.combat.putBack;
 
 // The next player's turn (your partner, if they're here). The Tax: every 3rd turn costs a draw.
+// The Heartbreaker: a random power string off for this turn (none to pick: nothing off)
+function heartbreak(room) {
+  const c = room.combat;
+  c.off = null;
+  if (bossActive(room) !== 'heartbreaker' || !room.rack.length) return;
+  c.off = room.rack[Math.floor(room.rand() * room.rack.length)];
+  ev(room, 'heartbreak', { id: c.off, start: c.turnNo === 0 });
+}
+
 function nextTurn(room) {
   const c = room.combat;
   c.turnNo++;
+  heartbreak(room);
   if (bossActive(room) === 'tax' && c.turnNo % 3 === 0) {
     if (!spendDraw(room)) return;
     ev(room, 'tax');
@@ -182,6 +202,12 @@ function endTurn(room, role, after) {
       c.counts[t] = (c.counts[t] || 0) + 1;
       playedTypes.push(t);
     }
+  }
+  // The Wither: each meld type played loses a level, for good (before this turn's score)
+  if (bossActive(room) === 'wither') {
+    const lost = [...new Set(playedTypes)].filter((t) => (room.levels[t] || 0) > 0);
+    for (const t of lost) room.levels[t]--;
+    if (lost.length) ev(room, 'withered', { role, types: lost });
   }
   // the growing power strings that just grew
   const prog = { counts: room.counts, at: room.powerAt, combatCounts: c.counts };
@@ -347,20 +373,26 @@ function showHand(room, role) {
 
 function winCombat(room) {
   const c = room.combat;
+  c.off = null; // (The Heartbreaker's done)
   if (room.blind === 2) room.bossesBeaten++;
   const gold = c.board.flat().filter((id) => room.chips[id].enh === 'gold').length;
   const income = {
-    base: Cat.REWARD[room.blind],
+    // Dining Chair: the Small blind pays no reward
+    base: hard(room, 'dining') && room.blind === 0 ? 0 : Cat.REWARD[room.blind],
+    noReward: hard(room, 'dining') && room.blind === 0,
+    drawsLeft: c.drawsLeft,
     draws: Cat.drawCoins(c.drawsLeft, has(room, 'banker')),
-    interest: Math.min(5, Math.floor(room.coins / 5)),
+    interest: Cat.interest(room.coins),
     gold: gold * 2,
   };
-  // Dining Chair: at most 10 coins a combat
-  income.capped = hard(room, 'dining') && income.base + income.draws + income.interest + income.gold > Cat.INCOME_CAP;
-  room.coins += income.capped ? Cat.INCOME_CAP : income.base + income.draws + income.interest + income.gold;
+  income.held = room.coins; // what the interest was paid on
+  income.total = income.base + income.draws + income.interest + income.gold;
+  room.coins += income.total;
   // glass chips played this combat may shatter
   const shattered = has(room, 'tempered') ? [] : [...c.played].filter((id) => room.chips[id].enh === 'glass' && room.rand() < 0.25); // Tempered: never
   if (shattered.length) room.bag = room.bag.filter((id) => !shattered.includes(id));
+  // Timer chips: out of the bag for good once the combat's over
+  room.bag = room.bag.filter((id) => !room.chips[id].timer);
   // the run's tally: what each meld type scored on this winning board
   for (const m of c.board) {
     const a = Chips.analyse(m.map((id) => room.chips[id]), rules(room));
@@ -374,7 +406,7 @@ function winCombat(room) {
     ev(room, 'power-broke', { id });
   }
   // the winning board, for the clients to show for a moment before the shop
-  room.lastCombat = { board: c.board.map((m) => m.map((id) => ({ ...room.chips[id] }))), score: c.score, target: c.target, momentum: c.momentum };
+  room.lastCombat = { board: c.board.map((m) => m.map((id) => ({ ...room.chips[id] }))), score: c.score, target: c.target, momentum: c.momentum, income };
   if (!room.endless && room.ante === Cat.TARGETS.length - 1 && room.blind === 2) {
     room.phase = 'over'; room.result = 'victory';
     ev(room, 'run-over', { result: 'victory' });
@@ -595,7 +627,7 @@ function next(room, role) {
   if (present(room).every((r) => room.shop.ready[r] || room.players[r].bot)) { // the AI's always ready
     room.blind++;
     if (room.blind > 2) { room.blind = 0; room.ante++; }
-    // endless: each new ante rolls its boss
+    // endless: each new ante rolls its boss from either pool (normal or final)
     while (room.bosses.length <= room.ante) room.bosses.push(Cat.BOSSES[Math.floor(room.rand() * Cat.BOSSES.length)].id);
     startCombat(room);
   }
@@ -717,7 +749,7 @@ function snapshot(room, role) {
       left: c.pile.map(chip).sort((a, b) => (a.action ? 1 : 0) - (b.action ? 1 : 0) || (a.wild - b.wild) || String(a.c).localeCompare(String(b.c)) || (a.n - b.n)),
       scout: c.scout && c.scout.role === role ? c.scout.ids.map(chip) : null,
       putBack: c.putBack, maxHand: maxHand(room), counts: { ...c.counts },
-      freeDraw: c.freeDraw, drawCost: bossActive(room) === 'miser' ? 2 : 1, canRecycle: has(room, 'recycler') && !c.recycled,
+      off: c.off || null, freeDraw: c.freeDraw, drawCost: bossActive(room) === 'miser' ? 2 : 1, canRecycle: has(room, 'recycler') && !c.recycled,
     };
   }
   if (room.shop) {
