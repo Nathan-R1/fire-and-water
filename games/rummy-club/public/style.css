@@ -4,19 +4,15 @@ body { display: flex; flex-direction: column; }
 button { font: inherit; color: inherit; border: 0; border-radius: 8px; background: #24493b; padding: 8px 12px; cursor: pointer; }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
-#hud { display: flex; align-items: center; gap: 12px; padding: 6px 10px; background: rgba(0, 0, 0, 0.3); flex-wrap: wrap; }
+#hud { display: flex; align-items: center; gap: 12px; padding: 6px 10px; background: #2b2e2d; flex-wrap: wrap; } /* grey, set apart from the green table */
 #scorebox { cursor: pointer;  background: #0b261c; border: 2px solid #e0a43a; border-radius: 10px; padding: 2px 12px; min-width: 120px; line-height: 1.05; }
 #score { font-size: 30px; font-weight: 800; color: #ffd27a; transition: transform 0.2s; display: inline-block; }
 #score.bump { transform: scale(1.25); }
 #scorebox small { font-size: 16px; opacity: 0.85; }
 #scorelabel { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+#scorebox #momentum { font-size: 12px; margin-left: 0; }
 #momentum { color: #7fd1a8; font-weight: 800; font-size: 13px; margin-left: 4px; }
 #momentum.flat { opacity: 0.5; color: inherit; }
-#runinfo { display: flex; flex-direction: column; font-size: 13px; }
-#bossinfo { color: #ff9b8a; font-size: 12px; }
-#draws { display: flex; gap: 3px; flex-wrap: wrap; max-width: 160px; }
-#draws i { width: 10px; height: 14px; border-radius: 3px; background: #7fd1a8; display: inline-block; }
-#draws i.used { background: rgba(255, 255, 255, 0.15); }
 #coins { font-weight: 700; }
 #rack { display: flex; gap: 4px; }
 .pchip { width: 34px; height: 34px; border-radius: 50%; background: #3c2b5c; border: 2px solid #b48cff; display: flex; align-items: center; justify-content: center; font-size: 16px; }
@@ -26,7 +22,7 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 #settings[hidden], #picker[hidden], #shop[hidden], #over[hidden], #msg[hidden], #flash[hidden], #scoretoast[hidden], #peek[hidden] { display: none; }
 #settings button { text-align: left; }
 #table { flex: 1; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
-#partner { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; opacity: 0.9; }
+#partner { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; background: rgba(0, 0, 0, 0.35); margin: -8px -10px 0; padding: 8px 10px; } /* the same darker strip as your hand's tray, edge to edge */
 #turn { font-weight: 700; font-size: 15px; }
 #turn.mine { color: #ffd27a; }
 #board { display: flex; flex-wrap: wrap; gap: 10px; align-content: flex-start; min-height: 80px; }
@@ -40,7 +36,8 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 #hand { touch-action: pan-y; display: flex; flex-wrap: wrap; gap: 4px; min-height: 60px; padding: 4px; border-radius: 10px; }
 #hand.target { outline: 2px dashed rgba(255, 255, 255, 0.4); }
 #peek { font-size: 13px; display: flex; gap: 4px; align-items: center; }
-#actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+#actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: stretch; }
+#actions button { min-height: 46px; } /* all as tall as Draw (with its dashes) */
 .chip { width: 40px; height: 54px; border-radius: 7px; background: #f6efdc; box-shadow: 0 2px 0 #b9ae93, 0 3px 6px rgba(0,0,0,0.35); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; font-size: 22px; position: relative; cursor: pointer; transition: transform 0.1s; }
 .chip.sm { width: 26px; height: 36px; font-size: 15px; }
 .chip.r { color: #d7372f; } .chip.b { color: #2263c8; } .chip.y { color: #c48a00; } .chip.k { color: #1d1d1d; }
@@ -122,10 +119,9 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
   #hud { gap: 8px; }
 }
 
-/* holding a meld to pick it up: a bar fills over 2 s; then it follows your finger */
+/* dragging a meld on your turn: press and move, it follows your finger (no scrolling from a meld) */
 .meld { position: relative; }
-.meld.holding::after { content: ''; position: absolute; left: 6px; bottom: 2px; height: 4px; width: 0; border-radius: 2px; background: #ffd27a; animation: holdfill 2s linear forwards; }
-@keyframes holdfill { to { width: calc(100% - 12px); } }
+#board.arranging .meld { touch-action: none; }
 .meld.lifted { opacity: 0.3; }
 .meld.ghost { position: fixed; z-index: 40; pointer-events: none; opacity: 0.9; box-shadow: 0 10px 24px rgba(0,0,0,0.5); transform: rotate(-2deg); background: #1d5a43; }
 .meld.drop-before { box-shadow: -6px 0 0 #ffd27a; }
@@ -160,7 +156,6 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 .plabel { background: none; padding: 4px 6px; font-size: 14px; text-decoration: underline dotted; text-underline-offset: 4px; }
 .pchip { position: relative; }
 .pchip .grow { position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 800; background: #e0a43a; color: #1d1405; border-radius: 6px; padding: 0 3px; white-space: nowrap; line-height: 1.3; }
-#bossinfo { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .offer { position: relative; }
 .offer.partner-focus { box-shadow: 0 0 0 3px #7fd1a8, 0 0 14px rgba(127, 209, 168, 0.6); }
 .offer .watcher { position: absolute; top: -9px; right: -6px; background: #7fd1a8; color: #0b261c; font-size: 11px; font-weight: 800; border-radius: 8px; padding: 1px 6px; }
@@ -202,3 +197,60 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 
 /* a chip on a Timer (gone after this combat) */
 .chip .timer { position: absolute; bottom: 1px; left: 2px; font-size: 11px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6)); }
+
+/* End turn while the board isn't a valid turn yet: darker, but tap it to see why */
+button.primary.dim { filter: brightness(0.55) saturate(0.6); }
+/* the bag: an icon at the bottom left of the board, staying put as the board scrolls */
+/* the bag: an icon at the bottom left of the board, staying put as the board scrolls */
+#bagbtn { position: sticky; bottom: 0; align-self: flex-start; margin-top: auto; font-size: 22px; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.2); z-index: 2; }
+
+/* Draw: the label, and under it a dash for every draw this combat (used ones darken) */
+#draw { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-top: 7px; padding-bottom: 6px; min-height: 46px; }
+#draws { display: flex; gap: 2px; justify-content: center; }
+#draws i { width: 7px; height: 4px; border-radius: 2px; background: #7fd1a8; display: inline-block; }
+#draws i.used { background: rgba(255, 255, 255, 0.15); }
+
+/* Pass: a tall arrow on the right, from your hand up to your partner's strip; tap it anywhere */
+#pass { position: fixed; right: 8px; width: 46px; z-index: 12; padding: 6px 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; border-radius: 23px; background: rgba(224, 164, 58, 0.92); color: #1d1405; font-weight: 800; border: 0; box-shadow: 0 4px 14px rgba(0,0,0,0.45); animation: stin 0.15s ease-out; }
+#pass[hidden] { display: none; }
+#pass .arrow { font-size: 20px; line-height: 1; }
+#pass .word { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 16px; letter-spacing: 3px; text-transform: uppercase; }
+#pass #passcount { font-size: 10px; font-weight: 700; writing-mode: vertical-rl; transform: rotate(180deg); opacity: 0.8; }
+#pass .tail { width: 4px; flex: 0 0 10px; border-radius: 2px; background: rgba(29, 20, 5, 0.35); }
+#pass.dim { filter: brightness(0.55) saturate(0.5); }
+
+/* the ante panel (tap the ante in the top bar) */
+#antepanel { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 26; display: flex; align-items: center; justify-content: center; padding: 16px; }
+#antepanel[hidden] { display: none; }
+#antepanel .box { background: #0b261c; border: 2px solid #e0a43a; border-radius: 12px; padding: 12px 14px; max-height: 88%; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; width: min(360px, 100%); box-sizing: border-box; }
+#antepanel .antehead { font-size: 20px; font-weight: 900; display: flex; justify-content: space-between; align-items: baseline; }
+#antepanel .antehead span { font-size: 16px; font-weight: 700; color: #ffd27a; }
+#antepanel .antetable { width: 100%; border-collapse: collapse; font-size: 15px; }
+#antepanel .antetable th { text-align: left; font-size: 11px; text-transform: uppercase; opacity: 0.6; padding: 2px 6px; }
+#antepanel .antetable td { padding: 5px 6px; border-top: 1px solid rgba(255,255,255,0.08); font-variant-numeric: tabular-nums; }
+#antepanel .antetable td:first-child { width: 18px; color: #7fe0a6; }
+#antepanel .antetable td:last-child { text-align: right; font-weight: 700; }
+#antepanel .antetable tr.now { background: rgba(255, 210, 122, 0.12); }
+#antepanel .antetable tr.now td:first-child { color: #ffd27a; }
+#antepanel .antetable tr.done { opacity: 0.55; }
+#antepanel details { border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; padding: 6px 10px; }
+#antepanel summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+#antepanel summary small { font-weight: 400; opacity: 0.7; }
+#antepanel details p { margin: 6px 0; font-size: 14px; line-height: 1.35; }
+#antepanel details p.pool { font-size: 12px; opacity: 0.6; }
+#antepanel .nowtag { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; background: #ffd27a; color: #1d1405; border-radius: 6px; padding: 1px 6px; margin-left: 4px; vertical-align: middle; }
+#antepanel .antetable tr.now { outline: 2px solid #ffd27a; outline-offset: -2px; }
+
+/* the ante in the top bar: a card that opens the ante panel */
+#runinfo { display: flex; flex-direction: column; gap: 2px; font-size: 13px; cursor: pointer; padding: 5px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 210, 122, 0.45); box-shadow: 0 2px 0 rgba(0,0,0,0.35); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: background 0.15s, transform 0.08s; }
+#runinfo:hover { background: rgba(255, 255, 255, 0.12); }
+#runinfo:active { transform: translateY(1px); box-shadow: none; }
+#runinfo .rirow { display: flex; align-items: center; gap: 8px; }
+#blindname { font-size: 14px; }
+#blindpips { display: inline-flex; gap: 3px; }
+#blindpips i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.5); display: inline-block; box-sizing: border-box; }
+#blindpips i.boss { border-radius: 2px; transform: rotate(45deg) scale(0.9); border-color: #ff9b8a; }
+#blindpips i.done { background: rgba(255,255,255,0.5); }
+#blindpips i.now { background: #ffd27a; border-color: #ffd27a; box-shadow: 0 0 6px rgba(255, 210, 122, 0.8); }
+#runinfo .rimore { margin-left: auto; font-size: 13px; color: #ffd27a; opacity: 0.9; }
+#bossinfo { color: #ff9b8a; font-size: 12px; }

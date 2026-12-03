@@ -4,7 +4,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, ACTION_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
-  const PROTOCOL = 11;
+  const PROTOCOL = 12;
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
@@ -142,25 +142,41 @@
     socket.emit('ai', !aiOn());
   });
   // hold (or tap) the boss name at the top for what this ante's boss does
-  tapHold($('bossinfo'), () => bossCard(), () => bossCard());
-  // A boss's rule for an ante (The Leveller's cap depends on it).
+  // A boss's rule (kept as a function: some rules may depend on the ante).
   const bossText = (b) => b.desc;
-  function bossCard() {
+  // Tap the ante (top bar): this ante's three targets and where you are; then the boss and the
+  // difficulty, each folding open.
+  const esch = (t) => esc(t).replace(/\n/g, '<br>');
+  function anteCard() {
     if (!S || !S.bosses) return;
+    const endless = S.ante >= S.antes;
+    const rows = BLINDS.map((name, i) => {
+      const t = RCCatalogue.target(S.ante, i, S.diff);
+      const state = i < S.blind || (i === S.blind && S.phase !== 'combat') ? 'done' : i === S.blind ? 'now' : 'next';
+      const mark = { done: '✓', now: '📍', next: '' }[state];
+      const bossName = i === 2 && BOSS_BY_ID[S.bosses[S.ante]] ? ` <small>${BOSS_BY_ID[S.bosses[S.ante]].icon}</small>` : '';
+      return `<tr class="${state}"><td>${mark}</td><td>${name}${bossName}${state === 'now' ? ' <span class="nowtag">you are here</span>' : ''}</td><td>${t.toLocaleString()}</td></tr>`;
+    }).join('');
+    let html = `<div class="antehead">${endless ? '♾ ' : ''}Ante ${S.ante + 1}${endless ? ' · endless' : `/${S.antes}`}<span>🪙 ${S.coins}</span></div>
+      <table class="antetable"><tr><th></th><th>Combat</th><th>Target</th></tr>${rows}</table>`;
     const b = BOSS_BY_ID[S.bosses[S.ante]];
-    if (!b) return;
-    const when = S.blind < 2 ? `ante ${S.ante + 1} boss · up in ${2 - S.blind} combat${S.blind === 1 ? '' : 's'}` : S.boss ? 'this combat\'s boss' : 'this combat\'s boss · cancelled by Dealer\'s Error';
-    const off = b.id === 'heartbreaker' && S.combat && S.combat.off ? ` Off this turn: ${POWER_BY_ID[S.combat.off].icon} ${POWER_BY_ID[S.combat.off].name}.` : '';
-    showInfo(b.icon, b.name, when, b.desc + off, 'rare');
-  }
-  // ⚙ → Difficulty: the level, every rule it brings (each level adds to the ones above), and the bag's own
-  $('diffbtn').addEventListener('click', () => {
-    if (!S) return;
+    if (b) {
+      const when = S.blind < 2 ? `up in ${2 - S.blind} combat${S.blind === 1 ? '' : 's'}` : S.boss ? 'this combat' : 'this combat · cancelled by Dealer\'s Error';
+      const off = b.id === 'heartbreaker' && S.combat && S.combat.off ? ` Off this turn: ${POWER_BY_ID[S.combat.off].icon} ${POWER_BY_ID[S.combat.off].name}.` : '';
+      html += `<details${S.blind === 2 ? ' open' : ''}><summary>${b.icon} Boss: ${esch(b.name)}</summary><p class="pool">${when[0].toUpperCase() + when.slice(1)}</p><p>${esch(bossText(b) + off)}</p><p class="pool">${b.final ? 'A final boss' : 'A normal boss'}</p></details>`;
+    }
     const D = RCCatalogue.DIFFICULTIES, d = D[S.diff || 0], bag = RCCatalogue.BAG_BY_ID[S.bagType];
     const rules = D.slice(1, (S.diff || 0) + 1).map((x) => `${x.icon} ${x.name}: ${x.desc}`);
-    showInfo(d.icon, `Difficulty: ${d.name}`, `level ${(S.diff || 0) + 1} of ${D.length}`,
-      `${rules.length ? rules.join('\n') : 'No modifiers.'}\n\nBag: ${bag ? `${bag.icon} ${bag.name}: ${bag.desc}` : 'Classic'}`, 'rare');
-  });
+    html += `<details><summary>${d.icon} Difficulty: ${esch(d.name)} <small>· level ${(S.diff || 0) + 1} of ${D.length}</small></summary><p>${esch(rules.length ? rules.join('\n') : 'No modifiers.')}</p></details>`;
+    // the starting bag picked when hosting
+    const B = bag || RCCatalogue.BAG_BY_ID.classic;
+    html += `<details><summary>${B.icon} Bag: ${esch(B.name)}</summary><p>${esch(B.desc)}</p></details>`;
+    $('antebody').innerHTML = html;
+    $('antepanel').hidden = false;
+  }
+  tapHold($('runinfo'), () => anteCard(), () => anteCard());
+  $('anteclose').addEventListener('click', () => { $('antepanel').hidden = true; });
+  $('antepanel').addEventListener('click', (e) => { if (e.target === $('antepanel')) $('antepanel').hidden = true; });
   $('devwin').addEventListener('click', () => socket.emit('dev-win'));
   $('devcoins').addEventListener('click', () => socket.emit('dev-coins'));
   $('devpower').addEventListener('click', () => pickFrom('Give a power string (debug)', RCCatalogue.POWER.map((p) => ({ label: `${p.icon} ${p.name} · ${p.rarity}`, value: p.id })), (id) => socket.emit('dev-power', id)));
@@ -226,6 +242,7 @@
     else if (e.type === 'combat') flash(`<b>Ante ${e.ante + 1} · ${BLINDS[e.blind]}</b><br>Target ${e.target.toLocaleString()}${S && S.mode === 'coop' && e.first ? `<br>${e.first === me ? 'You start' : `${aiOn() ? 'The AI' : 'Your partner'} starts`}` : ''}${e.spiked ? `<br>💎 ${e.spiked} draw${e.spiked > 1 ? 's' : ''} fewer (Diamond Spike)` : ''}${e.boss ? `<br>${BOSS_BY_ID[e.boss].icon} ${BOSS_BY_ID[e.boss].name}: ${bossText(BOSS_BY_ID[e.boss], e.ante)}` : ''}`, 2600);
     else if (e.type === 'freedraw' && e.first) toastMore(`🎁 <b>Free solo draw</b><br><small>In solo, every turn you play draws you a chip: no draw spent, Momentum kept.</small>`, 3200);
     else if (e.type === 'refilled') toastMore(`🎉 ${who(e.role)} played out the whole hand: ${e.count} fresh chips`, 2600);
+    else if (e.type === 'undone') flash(`↶ ${e.role === me ? 'You' : who(e.role)} undid ${e.by === e.role ? (e.role === me ? 'your' : 'their') : e.by === me ? 'your' : who(e.by) === 'AI' ? 'the AI\'s' : 'your partner\'s'} last move`, 1500);
     else if (e.type === 'tax') flash('🧾 The Tax takes a draw', 1200);
     else if (e.type === 'heartbreak' && !e.start) toastMore(`💔 ${POWER_BY_ID[e.id].icon} ${POWER_BY_ID[e.id].name} is off this turn`, 1600);
     else if (e.type === 'withered') toastMore(`🥀 The Wither: ${e.types.map((t) => RCChips.TYPE_NAME[t]).join(', ')} lost a level`, 2000);
@@ -371,6 +388,26 @@
     sendPreview();
     render();
   }
+  // A chip on the board tapped: a double tap sends it back to your hand (if it came from your
+  // hand this turn); with only chips of this meld selected it joins them (pick out any number,
+  // then tap where they go); with other chips selected, they move into this meld.
+  const DOUBLE_TAP_MS = 350;
+  let lastTap = { id: null, t: 0 };
+  function boardTap(id, meld) {
+    if (Date.now() - dragEndedAt < 300 || !myTurn()) return;
+    const now = Date.now();
+    if (lastTap.id === id && now - lastTap.t < DOUBLE_TAP_MS) {
+      lastTap = { id: null, t: 0 };
+      selected.delete(id);
+      if (!work.fromHand.has(id)) { render(); return showMsg('Chips that were on the board stay on the board: only chips from your hand this turn can go back'); }
+      selected.clear(); selected.add(id);
+      return moveSelected('hand');
+    }
+    const here = new Set(work.board[meld] || []);
+    if (!selected.size || selected.has(id) || [...selected].every((x) => here.has(x))) { lastTap = { id, t: now }; return toggle(id); }
+    lastTap = { id: null, t: 0 };
+    moveSelected(meld);
+  }
   function toggle(id) {
     if (!myTurn()) return;
     lastDrawn = null;
@@ -378,15 +415,40 @@
     render();
   }
 
-  $('undo').addEventListener('click', () => { resetWork(); sendPreview(); render(); });
+  // ⚙ → Undo: first your arrangement this turn (back to how the board was), otherwise the last
+  // move made (if it drew nothing; in co-op, whoever made it)
+  const arranged = () => {
+    const c = S && S.phase === 'combat' && S.combat;
+    return !!(c && myTurn() && work && (work.hand.length !== c.hand.length || JSON.stringify(work.board) !== JSON.stringify(c.board.map((m) => m.map((x) => x.id)))));
+  };
+  $('undo').addEventListener('click', () => {
+    if (S && S.canUndo) socket.emit('undo');
+    setSettings(false);
+  });
+  // ⟲ Reset (by Pass, while you have changes on the board): back to how this turn started
+  $('reset').addEventListener('click', () => { if (arranged()) { resetWork(); sendPreview(); render(); } });
+  // your arrangement as it stands: { ok } or { ok: false, reason } (End turn is dimmed if not ok)
+  const checkTurn = () => RCTurn.validate({ before: S.combat.board.map((m) => m.map((x) => x.id)), hand: S.combat.hand.map((x) => x.id), after: work.board, chips: Object.fromEntries(chips), rules: rules() });
   $('end').addEventListener('click', () => {
-    if (!myTurn()) return;
-    const v = RCTurn.validate({ before: S.combat.board.map((m) => m.map((x) => x.id)), hand: S.combat.hand.map((x) => x.id), after: work.board, chips: Object.fromEntries(chips), rules: rules() });
+    if (!myTurn() || !work) return;
+    const v = checkTurn();
     if (!v.ok) return showMsg(v.reason);
     socket.emit('end-turn', work.board);
   });
   $('draw').addEventListener('click', () => { if (myTurn()) socket.emit('draw'); });
+  // the Pass arrow spans from the top of your hand's tray to the bottom of your partner's strip
+  function placePass() {
+    const p = $('pass');
+    if (p.hidden) return;
+    const top = Math.max($('partner').getBoundingClientRect().bottom, $('table').getBoundingClientRect().top) + 6;
+    const bottom = $('tray').getBoundingClientRect().top - 6;
+    p.style.top = `${top}px`;
+    p.style.height = `${Math.max(80, bottom - top)}px`;
+  }
+  addEventListener('resize', placePass);
   $('pass').addEventListener('click', () => {
+    const c = S && S.combat;
+    if (c && c.passesLeft === 0 && !c.freePass) return showMsg('No passes left this combat');
     const ids = [...selected].filter((id) => work && work.fromHand.has(id) && work.hand.includes(id));
     if (ids.length !== 1) return showMsg('Select one chip from your hand to pass');
     socket.emit('pass', ids[0]);
@@ -452,27 +514,19 @@
   swipeSorts($('bagchips'));
   swipeSorts($('partner'));
 
-  // ---- Moving a whole meld: hold it 2 s, then drag it to a new place on the board ----
+  // ---- Moving a whole meld: drag it (press on it and move) to a new place on the board ----
   // (your turn only; the order goes with your End turn, and your partner sees it in the preview)
-  const HOLD_MS = 2000;
+  const DRAG_PX = 8; // this far from where you pressed: it's a drag, not a tap
   let hold = null, drag = null, renderPending = false, dragEndedAt = 0;
   function startHold(el, index, e) {
     if (!myTurn() || e.button > 0) return;
-    cancelHold();
-    el.classList.add('holding');
-    hold = { el, index, x: e.clientX, y: e.clientY, timer: setTimeout(() => lift(e.pointerId), HOLD_MS) };
+    hold = { el, index, x: e.clientX, y: e.clientY };
   }
-  function cancelHold() {
-    if (!hold) return;
-    clearTimeout(hold.timer);
-    hold.el.classList.remove('holding');
-    hold = null;
-  }
+  function cancelHold() { hold = null; }
   function lift() {
     const { el, index, x, y } = hold;
-    $('info').hidden = true; // held long enough to drag: the chip's card (from the first moment) goes
+    $('info').hidden = true; // (a chip's card from holding it goes)
     hold = null;
-    el.classList.remove('holding');
     const r = el.getBoundingClientRect();
     const ghost = el.cloneNode(true);
     ghost.classList.add('ghost');
@@ -496,7 +550,7 @@
     return null;
   }
   addEventListener('pointermove', (e) => {
-    if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) cancelHold(); // moving: it's a scroll or a tap
+    if (hold && !drag && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > DRAG_PX) lift(); // pressed and moved: pick the meld up
     if (!drag) return;
     drag.ghost.style.left = `${e.clientX - drag.dx}px`;
     drag.ghost.style.top = `${e.clientY - drag.dy}px`;
@@ -556,14 +610,14 @@
     if (drag) { renderPending = true; return; } // don't rebuild the board under a meld being dragged
     // HUD
     const c = S.combat;
-    { const d = RCCatalogue.DIFFICULTIES[S.diff || 0]; $('diffbtn').textContent = `${d.icon} Difficulty: ${d.name}`; }
     $('aibtn').hidden = S.mode !== 'coop' || !me;
     $('aibtn').textContent = `🤖 AI partner: ${aiOn() ? 'on' : 'off'}`;
     $('aibtn').title = aiOn() ? 'Turn the AI off (you\'ll play alone until a partner joins)' : S.present.includes(partnerRole()) ? 'Your partner\'s seat is taken by a player' : 'Let the AI play your partner\'s seat until someone joins';
     $('blindname').textContent = S.ante >= S.antes ? `♾ Ante ${S.ante + 1} · ${BLINDS[S.blind]}` : `Ante ${S.ante + 1}/${S.antes} · ${BLINDS[S.blind]}`;
+    // where you are in the ante: Small, Big, Boss (done, now, to come)
+    $('blindpips').innerHTML = BLINDS.map((n, i) => `<i class="${i < S.blind ? 'done' : i === S.blind ? 'now' : ''}${i === 2 ? ' boss' : ''}" title="${n}"></i>`).join('');
     const boss = S.boss && BOSS_BY_ID[S.boss];
-    $('bossinfo').textContent = boss ? `${boss.icon} ${boss.name}: ${bossText(boss, S.ante)}` : S.blind < 2 ? `Boss: ${BOSS_BY_ID[S.bosses[S.ante]].name}` : '';
-    $('coins').textContent = `🪙 ${S.coins}`;
+    $('bossinfo').textContent = boss ? `${boss.icon} ${boss.name}: ${boss.short || boss.desc}` : S.blind < 2 ? `Boss: ${BOSS_BY_ID[S.bosses[S.ante]].name}` : '';
     const rack = $('rack'); rack.innerHTML = '';
     for (const id of S.rack) {
       const p = POWER_BY_ID[id];
@@ -593,15 +647,19 @@
     $('momentum').textContent = `×${c.momentum.toFixed(1)} momentum`;
     $('momentum').classList.toggle('flat', c.momentum <= 1);
     $('target').textContent = c.target;
+    // the draws left: a dash each under the Draw button, darkening as they're used
     const pips = $('draws'); pips.innerHTML = '';
     for (let i = 0; i < Math.max(c.drawsMax, c.drawsLeft); i++) { const p = document.createElement('i'); if (i >= c.drawsLeft) p.className = 'used'; pips.append(p); }
-    pips.title = `${c.drawsLeft} draws left${c.freeDraw ? ' (the first is free: Hot Hand)' : ''}`;
+    $('draw').title = `${c.drawsLeft} draw${c.drawsLeft === 1 ? '' : 's'} left this combat${c.freeDraw ? ' (the next is free: Hot Hand)' : ''}`;
     // partner
     const pt = $('partner'); pt.innerHTML = '';
     if (c.partner) {
       // tap the label to see your partner's hand, tap again to hide it
       const lbl = document.createElement('button'); lbl.type = 'button'; lbl.className = 'plabel';
-      lbl.textContent = `${aiOn() ? '🤖 AI partner' : `Partner${S.present.includes(c.partner.role) ? '' : ' (away)'}`}: ${c.partner.count} chips · ${c.partner.hand ? 'tap to hide 🙈' : 'tap to see them 👁'}`;
+      // hidden: how many and how to see them; showing: just the name (tap it again to hide)
+      const name = aiOn() ? '🤖 AI partner' : `Partner${S.present.includes(c.partner.role) ? '' : ' (away)'}`;
+      lbl.textContent = c.partner.hand ? name : `${name}: ${c.partner.count} chips – tap to show`;
+      lbl.title = c.partner.hand ? 'Tap to hide your partner\'s chips' : 'Tap to see your partner\'s chips';
       lbl.addEventListener('click', () => socket.emit('show'));
       pt.append(lbl);
       if (c.partner.hand) for (const ch of sortObjs(c.partner.hand)) pt.append(chipEl(ch, { small: true, onClick: () => chipInfo(ch), onHold: () => chipInfo(ch) }));
@@ -613,6 +671,7 @@
     const R = rules();
     const boardIds = mine && work ? work.board : preview ? preview.board : c.board.map((m) => m.map((x) => x.id));
     const b = $('board'); b.innerHTML = '';
+    b.classList.toggle('arranging', mine); // (melds drag instead of scrolling the page)
     boardIds.forEach((ids, i) => {
       const list = ids.map((id) => chips.get(id)).filter(Boolean);
       const a = RCChips.analyse(list, R);
@@ -622,11 +681,11 @@
       const shown = a.ok ? a.display : list.map((ch) => ({ chip: ch, n: ch.n }));
       for (const d of shown) {
         const id = d.chip.id;
-        m.append(chipEl(d.chip, { as: d.n, sel: selected.has(id), isNew: mine && work.fromHand.has(id), onHold: () => chipInfo(d.chip), onClick: () => { if (Date.now() - dragEndedAt < 300) return; if (selected.size && !selected.has(id)) moveSelected(i); else toggle(id); } }));
+        m.append(chipEl(d.chip, { as: d.n, sel: selected.has(id), isNew: mine && work.fromHand.has(id), onHold: () => chipInfo(d.chip), onClick: () => boardTap(id, i) }));
       }
       m.addEventListener('click', () => { if (Date.now() - dragEndedAt > 300) moveSelected(i); });
       m.dataset.index = i;
-      if (mine && a.ok) m.addEventListener('pointerdown', (e) => startHold(m, i, e));
+      if (mine) m.addEventListener('pointerdown', (e) => startHold(m, i, e));
       b.append(m);
     });
     if (mine) {
@@ -645,13 +704,19 @@
     if (c.peek) { const pk = $('peek'); pk.innerHTML = '👀 Next in the bag: '; for (const ch of c.peek) pk.append(chipEl(ch, { small: true })); }
     // actions
     const changed = mine && work && (work.hand.length !== c.hand.length || JSON.stringify(work.board) !== JSON.stringify(c.board.map((m) => m.map((x) => x.id))));
-    $('end').disabled = !mine || !work || work.hand.length === c.hand.length; // a turn plays at least one chip
+    // End turn: off when it's not your go; dimmed (but tappable, to say why) when the board isn't a valid turn
+    $('end').disabled = !mine || !work;
+    $('end').classList.toggle('dim', !!(mine && work && !checkTurn().ok));
     $('draw').disabled = !mine;
-    $('draw').textContent = `${c.freeDraw ? 'Draw (free)' : `Draw (${c.drawCost > 1 ? `costs ${c.drawCost}, ` : ''}${c.drawsLeft} left)`}${c.hand.length >= c.maxHand ? ' · put 1 back' : ''}${c.momentum > 1 ? ' · resets momentum' : ''}`;
-    $('undo').disabled = !changed;
-    $('pass').hidden = S.mode === 'solo';
-    $('pass').disabled = !mine || (c.passesLeft === 0 && !c.freePass);
-    $('pass').textContent = c.freePass ? `🤝 Pass (free · ${c.passesLeft})` : `🤝 Pass (${c.passesLeft})`;
+    $('drawlabel').textContent = `${c.freeDraw ? 'Draw (free)' : c.drawCost > 1 ? `Draw (costs ${c.drawCost})` : 'Draw'}${c.hand.length >= c.maxHand ? ' · put 1 back' : ''}${c.momentum > 1 ? ' · resets momentum' : ''}`;
+    $('undo').disabled = !!c.won || !S.canUndo; // (target beaten: no undoing)
+    $('reset').hidden = !changed;
+    // Pass: only with exactly one chip selected, and it's in your hand
+    const passable = mine && work && selected.size === 1 && work.hand.includes([...selected][0]);
+    $('pass').hidden = S.mode === 'solo' || !passable;
+    $('pass').classList.toggle('dim', c.passesLeft === 0 && !c.freePass);
+    $('passcount').textContent = c.freePass ? `free · ${c.passesLeft}` : `${c.passesLeft} left`;
+    placePass();
     const sa = selectedAction();
     $('use').hidden = !sa;
     if (sa) {
@@ -834,6 +899,7 @@
   // ---- Shop: 2 power strings, 2 chip packs, 2 services. Tap to buy, hold for details ----
   let myPack = null; // the pack you just opened: show its chips when they arrive
   function renderShop() {
+    if (S.phase !== 'combat') { $('undo').disabled = true; $('pass').hidden = true; } // (only in a combat)
     const sh = S.shop;
     const el = $('shop');
     el.hidden = S.phase !== 'shop' || !sh;

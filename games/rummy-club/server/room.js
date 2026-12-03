@@ -8,7 +8,7 @@ const Cat = require('../shared/catalogue');
 const { rng } = require('./rng');
 const Bot = require('./bot');
 
-const PROTOCOL = 11;
+const PROTOCOL = 12;
 const ROLES = ['p1', 'p2'];
 const HAND = 14;
 const MAX_HAND = 15; // draw at (or over) this and you put a chip back in the bag after
@@ -97,6 +97,7 @@ const present = (room) => room.roles.filter((r) => seated(room, r));
 const ev = (room, type, extra = {}) => room.events.push({ type, ...extra });
 
 function startCombat(room) {
+  room.undo = null;
   for (const id of Object.keys(room.chips)) if (room.chips[id].temp) delete room.chips[id]; // last combat's Clones
   const pile = shuffle(room, room.bag);
   const hands = Object.fromEntries(room.roles.map((r) => [r, []]));
@@ -692,10 +693,54 @@ function botAct(room) {
   const r = botDue(room);
   if (!r) return false;
   const c = room.combat;
-  if (c.putBack === r) return putBack(room, r, Bot.putBackChoice(c.hands[r], room.chips, rules(room)));
-  const move = Bot.plan(c.board, c.hands[r], room.chips, rules(room));
-  if (move && endTurn(room, r, move.board)) return true;
-  return draw(room, r);
+  // the AI's moves aren't undone on their own (it would only play them again): one with no
+  // draw leaves the undo as it was, so Undo takes back your move and the AI's reply together
+  const keep = room.undo;
+  const pile = c.pile.slice();
+  let ok;
+  if (c.putBack === r) ok = putBack(room, r, Bot.putBackChoice(c.hands[r], room.chips, rules(room)));
+  else {
+    const move = Bot.plan(c.board, c.hands[r], room.chips, rules(room));
+    ok = (move && endTurn(room, r, move.board)) || draw(room, r);
+  }
+  room.undo = room.phase === 'combat' && room.combat === c && samePile(pile, c.pile) ? keep : null;
+  return ok;
+}
+
+// ---- Undo: the last move, if it drew nothing (anyone at the table can take it back) ----
+// What a move can change: everything but who's connected, the events, the dice and the undo.
+const NOT_SAVED = new Set(['players', 'events', 'rand', 'undo', 'watching']);
+function saveState(room) {
+  const s = {};
+  for (const k of Object.keys(room)) if (!NOT_SAVED.has(k)) s[k] = room[k];
+  return { state: structuredClone(s), rng: room.rand.save() };
+}
+const samePile = (a, b) => a.length === b.length && a.every((id, i) => id === b[i]);
+// Run a combat move (End turn, Pass, an action chip…); if it worked, didn't touch the bag
+// (no draw, no refill, no Refresh/Scout/Recycle) and the combat's still on, it can be undone.
+function record(room, role, fn) {
+  const before = room.phase === 'combat' && room.combat ? saveState(room) : null;
+  const ok = fn();
+  if (!ok) return ok;
+  const c = room.combat;
+  room.undo = before && room.phase === 'combat' && room.combatNo === before.state.combatNo && samePile(before.state.combat.pile, c.pile)
+    ? { role, ...before } : null;
+  return ok;
+}
+// Any other move that changes the game: no undoing past it.
+function clearing(room, fn) {
+  const ok = fn();
+  if (ok) room.undo = null;
+  return ok;
+}
+function undo(room, role) {
+  const u = room.undo;
+  if (!u || !room.roles.includes(role) || room.phase !== 'combat' || room.combatNo !== u.state.combatNo) return false;
+  for (const k of Object.keys(u.state)) room[k] = u.state[k];
+  room.rand.load(u.rng);
+  room.undo = null;
+  ev(room, 'undone', { role, by: u.role });
+  return true;
 }
 function leave(room, socketId) {
   for (const r of room.roles) {
@@ -727,7 +772,7 @@ function snapshot(room, role) {
   const out = {
     v: PROTOCOL, mode: room.mode, roles: room.roles, me: role, present: present(room), bots: room.roles.filter((r) => room.players[r].bot),
     phase: room.phase, result: room.result, ante: room.ante, blind: room.blind, antes: Cat.TARGETS.length, endless: !!room.endless,
-    bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length, bagType: room.bagType, diff: room.diff, rackSlots: rackSlots(room),
+    canUndo: !!(room.undo && room.roles.includes(role) && room.phase === 'combat'), bosses: room.bosses, boss: bossActive(room), seen: room.seen.slice(), coins: room.coins, rack: room.rack.slice(), bagSize: room.bag.length, bagType: room.bagType, diff: room.diff, rackSlots: rackSlots(room),
     permanent: room.permanent.slice(), glass: { ...room.glass }, spike: room.spike, minBag: minBag(room),
     levels: { ...room.levels }, counts: { ...room.counts }, scored: { ...room.scored }, powerAt: { ...room.powerAt }, trophies: has(room, 'trophycase') ? trophies(room) : 0, catches: has(room, 'bigcatch') ? catches(room) : 0,
     last: room.phase !== 'combat' ? room.lastCombat || null : null,
@@ -760,5 +805,5 @@ function snapshot(room, role) {
 
 module.exports = {
   PROTOCOL, ROLES, HAND, MAX_HAND, minBag, MOMENTUM, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
-  goEndless, addPower, rackSlots, setBot, botDue, botAct, endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
+  goEndless, addPower, rackSlots, record, clearing, undo, setBot, botDue, botAct, endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
 };

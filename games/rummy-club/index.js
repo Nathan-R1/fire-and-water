@@ -95,15 +95,19 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
     });
 
     const mine = (fn) => (...args) => { if (role) fn(...args); };
-    on('end-turn', mine((board) => game.endTurn(entry.state, role, board)));
-    on('draw', mine(() => game.draw(entry.state, role)));
-    on('put-back', mine((id) => game.putBack(entry.state, role, id)));
-    on('pass', mine((id) => game.pass(entry.state, role, id)));
-    on('recycle', mine((id) => game.recycle(entry.state, role, id)));
+    // combat moves: undoable if they drew nothing (record); the rest end the undo (clearing)
+    const rec = (fn) => () => game.record(entry.state, role, fn);
+    const clr = (fn) => () => game.clearing(entry.state, fn);
+    on('end-turn', mine((board) => rec(() => game.endTurn(entry.state, role, board))()));
+    on('draw', mine(() => clr(() => game.draw(entry.state, role))()));
+    on('put-back', mine((id) => clr(() => game.putBack(entry.state, role, id))()));
+    on('pass', mine((id) => rec(() => game.pass(entry.state, role, id))()));
+    on('recycle', mine((id) => clr(() => game.recycle(entry.state, role, id))()));
+    on('undo', mine(() => game.undo(entry.state, role)));
     on('ai', mine((on) => game.setBot(entry.state, role, !!on)));
     on('show', mine(() => game.showHand(entry.state, role)));
-    on('use', mine((m) => game.useAction(entry.state, role, m)));
-    on('scout-pick', mine((id) => game.scoutPick(entry.state, role, id)));
+    on('use', mine((m) => rec(() => game.useAction(entry.state, role, m))()));
+    on('scout-pick', mine((id) => clr(() => game.scoutPick(entry.state, role, id))()));
     on('buy', mine((m) => (m && typeof m === 'object' ? game.buyPower(entry.state, role, m.i, m.type) : game.buyPower(entry.state, role, m))));
     on('sell', mine((id) => game.sell(entry.state, role, id)));
     on('open-pack', mine((i) => game.openPack(entry.state, role, i)));

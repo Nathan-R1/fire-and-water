@@ -94,19 +94,20 @@
 
   // Bosses: the normal ones turn up at Antes 1–3; the final ones (final: true, the build
   // breakers) only at the last ante; endless draws from either.
+  // short: the few words in the top bar (hold the name for the whole rule)
   const BOSSES = [
-    { id: 'miser', icon: '💰', name: 'The Miser', desc: 'Every draw costs 2 draws.' },
-    { id: 'purist', icon: '🚫', name: 'The Purist', desc: 'Wilds can\'t be played.' },
-    { id: 'longway', icon: '🛤', name: 'The Long Way', desc: 'Runs must be 4 or more.' },
-    { id: 'splitter', icon: '✂', name: 'The Splitter', desc: 'No sets (flushes and runs still count).' },
-    { id: 'tax', icon: '🧾', name: 'The Tax', desc: 'Every 3rd turn costs a draw, even if you play.' },
-    { id: 'heartbreaker', final: true, icon: '💔', name: 'The Heartbreaker', desc: 'Each turn, one random power string is switched off.' },
-    { id: 'wither', final: true, icon: '🥀', name: 'The Wither', desc: 'Every meld type you play loses a level, for good.' },
-    { id: 'grindstone', final: true, icon: '🪨', name: 'The Grindstone', desc: 'Every meld type\'s mult and bonus points are halved (the chips\' own points still count in full).' },
-    { id: 'stopsign', icon: '🛑', name: 'The Stop Sign', desc: 'Red chips are worth 0 points.' },
-    { id: 'coldshoulder', icon: '🧊', name: 'The Cold Shoulder', desc: 'Blue chips are worth 0 points.' },
-    { id: 'coward', icon: '🐔', name: 'The Coward', desc: 'Yellow chips are worth 0 points.' },
-    { id: 'blackout', icon: '🌑', name: 'The Blackout', desc: 'Black chips are worth 0 points.' },
+    { id: 'miser', icon: '💰', name: 'The Miser', short: 'Draws cost 2', desc: 'Every draw costs 2 draws.' },
+    { id: 'purist', icon: '🚫', name: 'The Purist', short: 'No wilds', desc: 'Wilds can\'t be played.' },
+    { id: 'longway', icon: '🛤', name: 'The Long Way', short: 'Runs of 4+', desc: 'Runs must be 4 or more.' },
+    { id: 'splitter', icon: '✂', name: 'The Splitter', short: 'No sets', desc: 'No sets (flushes and runs still count).' },
+    { id: 'tax', icon: '🧾', name: 'The Tax', short: 'Every 3rd turn costs a draw', desc: 'Every 3rd turn costs a draw, even if you play.' },
+    { id: 'heartbreaker', final: true, icon: '💔', name: 'The Heartbreaker', short: 'A power string off each turn', desc: 'Each turn, one random power string is switched off.' },
+    { id: 'wither', final: true, icon: '🥀', name: 'The Wither', short: 'Played types lose a level', desc: 'Every meld type you play loses a level, for good.' },
+    { id: 'grindstone', final: true, icon: '🪨', name: 'The Grindstone', short: 'Half type mult and points', desc: 'Every meld type\'s mult and bonus points are halved (the chips\' own points still count in full).' },
+    { id: 'stopsign', icon: '🛑', name: 'The Stop Sign', short: 'Red chips: 0 points', desc: 'Red chips are worth 0 points.' },
+    { id: 'coldshoulder', icon: '🧊', name: 'The Cold Shoulder', short: 'Blue chips: 0 points', desc: 'Blue chips are worth 0 points.' },
+    { id: 'coward', icon: '🐔', name: 'The Coward', short: 'Yellow chips: 0 points', desc: 'Yellow chips are worth 0 points.' },
+    { id: 'blackout', icon: '🌑', name: 'The Blackout', short: 'Black chips: 0 points', desc: 'Black chips are worth 0 points.' },
   ];
 
   const SERVICES = [

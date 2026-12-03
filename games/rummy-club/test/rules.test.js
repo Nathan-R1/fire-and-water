@@ -1135,3 +1135,88 @@ test('Splattered: one Starting wild on a Timer, gone after the first combat', ()
   assert.equal(Object.values(c.chips).filter((x) => x.timer).length, 0);
   assert.equal(Object.values(c.chips).filter((x) => x.enh === 'starting').length, 2);
 });
+
+test('Undo: the last move if it drew nothing, by either player; never past a draw', () => {
+  const r = room('coop', 97);
+  const c0 = r.combat;
+  const first = c0.turn, other = r.roles.find((x) => x !== first);
+  const id = c0.hands[first][0];
+  const before = JSON.stringify(g.snapshot(r, first).combat);
+  // a pass: undoable, and the partner can undo it
+  assert.ok(g.record(r, first, () => g.pass(r, first, id)));
+  assert.ok(g.snapshot(r, other).canUndo, 'either player');
+  assert.ok(g.undo(r, other));
+  assert.equal(JSON.stringify(g.snapshot(r, first).combat), before, 'back as it was');
+  assert.equal(g.undo(r, first), false, 'one move only');
+  // an action chip (Clone): undoable, the copy gone again
+  const t = withAction(r, first, 'clone');
+  const src = r.combat.hands[first].find((x) => !r.chips[x].action);
+  const n = r.nextId;
+  assert.ok(g.record(r, first, () => g.useAction(r, first, { id: t.id, target: src })));
+  assert.ok(g.undo(r, first));
+  assert.equal(r.nextId, n);
+  assert.ok(r.combat.hands[first].includes(t.id), 'the Clone chip back in hand');
+  // a draw: not undoable, and it ends any undo
+  assert.ok(g.record(r, first, () => g.pass(r, first, id)));
+  assert.ok(g.clearing(r, () => g.draw(r, first)));
+  assert.equal(g.snapshot(r, first).canUndo, false);
+  assert.equal(g.undo(r, first), false);
+});
+
+test('Undo: an End turn (no draw) comes back with its score; a refill or free draw makes it final', () => {
+  const r = room('solo', 98);
+  const c = r.combat;
+  const mk = (n, col) => { const x = { id: r.nextId++, n, c: col, wild: false, enh: null }; r.chips[x.id] = x; c.hands.p1.push(x.id); return x.id; };
+  // solo: a played turn draws a free chip, so it can't be undone
+  const set = [mk(9, 'r'), mk(9, 'b'), mk(9, 'y')];
+  assert.ok(g.record(r, 'p1', () => g.endTurn(r, 'p1', [set])));
+  assert.equal(g.snapshot(r, 'p1').canUndo, false, 'the free solo draw');
+  // co-op: no free draw
+  const k = room('coop', 99);
+  const kc = k.combat, p = kc.turn;
+  const mk2 = (n, col) => { const x = { id: k.nextId++, n, c: col, wild: false, enh: null }; k.chips[x.id] = x; kc.hands[p].push(x.id); return x.id; };
+  const s2 = [mk2(9, 'r'), mk2(9, 'b'), mk2(9, 'y')];
+  const hand = kc.hands[p].slice();
+  k.rack.push('polisher');
+  const dice = k.rand.save();
+  assert.ok(g.record(k, p, () => g.endTurn(k, p, [s2])));
+  assert.ok(k.combat.score > 0);
+  assert.notEqual(k.combat.turn, p, 'the turn passed');
+  assert.ok(g.undo(k, k.combat.turn), 'the partner undoes it');
+  assert.equal(k.combat.score, 0);
+  assert.equal(k.combat.turn, p);
+  assert.deepEqual(k.combat.hands[p], hand);
+  assert.equal(k.rand.save(), dice, 'the dice too: no rerolling Polisher');
+  assert.ok(s2.every((id) => !k.chips[id].plus), 'no polish kept');
+});
+
+test('Undo with the AI: its no-draw reply goes with your move; a draw by it ends the undo', () => {
+  const r = room('coop', 100);
+  const c = r.combat;
+  const me = c.turn, ai = r.roles.find((x) => x !== me);
+  g.setBot(r, ai, true);
+  assert.ok(g.record(r, me, () => g.pass(r, me, c.hands[me][0])));
+  c.turn = ai; // the AI's go
+  const pileBefore = r.combat.pile.length;
+  g.botAct(r);
+  if (r.combat.pile.length === pileBefore) assert.ok(g.snapshot(r, me).canUndo, 'played without drawing: still undoable');
+  else assert.equal(g.snapshot(r, me).canUndo, false, 'it drew: final');
+});
+
+test('Undo: never once the target is beaten or the game is over', () => {
+  const k = room('coop', 101);
+  const kc = k.combat, p = kc.turn;
+  kc.target = 1;
+  const mk = (n, col) => { const x = { id: k.nextId++, n, c: col, wild: false, enh: null }; k.chips[x.id] = x; kc.hands[p].push(x.id); return x.id; };
+  assert.ok(g.record(k, p, () => g.endTurn(k, p, [[mk(9, 'r'), mk(9, 'b'), mk(9, 'y')]])));
+  assert.equal(k.phase, 'shop');
+  assert.equal(g.snapshot(k, p).canUndo, false);
+  assert.equal(g.undo(k, p), false, 'target beaten');
+  const l = room('coop', 102);
+  const q = l.combat.turn;
+  assert.ok(g.record(l, q, () => g.pass(l, q, l.combat.hands[q][0])));
+  l.combat.drawsLeft = 0; l.combat.secondWind = false;
+  g.clearing(l, () => g.draw(l, q));
+  assert.equal(l.phase, 'over');
+  assert.equal(g.undo(l, q), false, 'game over');
+});

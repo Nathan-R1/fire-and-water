@@ -341,8 +341,17 @@ lessons apply.
 - **Built in from the start** (from Fire & Water's backlog): server-reserved room codes, a
   room cap, rate limits, a small `maxHttpBufferSize`, try/catch per room and handler, and
   a protocol version check.
-- **Controls**: drag and drop, with tap-to-select then tap-to-place as an alternative on
-  phones. Sort your rack by colour or number. Undo within your turn.
+- **Controls**: drag a meld (press on it and move) to reorder the board. Tap chips to select
+  them, then tap where they go (a meld, + New meld, or your hand). On the board, tapping more
+  chips of the same meld selects them too, so any number can move together. Double tap a chip
+  on the board to send it back to your hand (only chips from your hand this turn; others say
+  so). Sort your rack by colour or number. ⟲ Reset (by Pass, while you have changes on the board) puts this turn's
+  arrangement back. Pass shows only with exactly one chip from your hand selected. End turn is
+  dimmed while the board isn't a valid turn (tap it to see why). The 👜 bag is an icon at the
+  bottom left of the board. Undo (⚙): the last move
+  made (End turn, Pass, an action chip…) as long as it drew nothing (no draw, refill, free solo
+  draw, Refresh, Scout or Recycle); the dice go back too. In co-op either player can undo the
+  last move, whoever made it; an AI reply that drew nothing is undone along with it.
 
 ## 9. Milestones
 
