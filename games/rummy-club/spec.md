@@ -48,13 +48,14 @@ scores **points × mult**; the board's total is the **score**.
   **Starting** enhancement: one in solo, both in co-op (so each player opens with one). Both players draw from it, and the shop changes it.
 - **Starting bags** (picked when hosting, after co-op or solo; a new run keeps it):
   **Classic** (above); **Big Bag** (two of everything, 106; max hand 18); **Wild Bag** (Classic
-  + 4 more wilds); **Splattered** (54 chips, each one of the 54 kinds at random: 52 numbers, a
-  wild, a brick; its only Starting chip is one extra wild on a ⏲ Timer, gone for good after
-  the first combat); **Black Bag** (black and blue, two of each, no wilds, 2 bricks; 4 power
+  + 4 more wilds); **Black Bag** (black and blue, two of each, no wilds, 2 bricks; 4 power
   string slots); **Court** (7–13, two of each colour); **Gilded** (8 random chips enhanced);
   **Gold** (start with 10 coins); **Powerhouse** (6 power string slots, 6 draws a combat);
   **Creative** (Classic + 2 bricks; the first shop is 3 free Level Ups and nothing else; no Remove,
-  ever). Each player gets a Starting wild when the bag has wilds.
+  ever); **Splattered**, last (54 chips, each one of the 53 kinds at random: 52 numbers or a
+  wild, no bricks; starts with 📏 Long Arm, permanent, so runs can skip a number; its only
+  Starting chip is one extra wild on a ⏲ Timer, gone for good after the first combat). Each
+  player gets a Starting wild when the bag has wilds.
 - **Bricks**: duds. A brick takes a place in your hand and can't go in any meld; put it back
   when your hand is full, pass it, Refresh it, or Remove it in the shop.
 - **Difficulty** (picked after the bag; each level adds its rule to all those above; shown in
