@@ -55,7 +55,7 @@
   $('rcnew').addEventListener('click', () => {
     const list = $('rcbags');
     list.innerHTML = '';
-    // a bag from Splattered on opens once a run's been won with the bag before it
+    // after the first three, a bag opens once a run's been won with the bag before it
     const ids = Cat.BAGS.map((b) => b.id), w = Save.wins();
     Cat.BAGS.forEach((bag, i) => {
       const open = Save.bagUnlocked(ids, bag.id);

@@ -1,7 +1,7 @@
 // Rummy Club's saves in this browser (the GitHub Pages build): the run in progress, and each
 // bag's best difficulty won. A difficulty is open on a bag once the one before it has been
-// won on that bag (Sofa always is). The bags up to Wild are open from the start; from
-// Splattered on, each opens once a run has been won (any difficulty) with the bag before it.
+// won on that bag (Sofa always is). The first three bags (Classic, Big, Wild) are open from the
+// start; after them, each opens once a run has been won (any difficulty) with the bag before it.
 // Used by the in-browser host (local.js) and the Pages splash. Storage can be missing or full
 // (private windows): then nothing is kept, and everything still works.
 (function (root, factory) {
@@ -25,12 +25,13 @@
   // the highest level open on this bag (levels: how many there are)
   const highestUnlocked = (bag, levels) => Math.min(levels - 1, (wins()[bag] ?? -1) + 1);
   const unlocked = (bag, diff, levels) => diff <= highestUnlocked(bag, levels);
-  // bags: the bag ids in order (the catalogue's). Open: before Splattered, or the one before won.
-  const FIRST_LOCKED_BAG = 'splattered';
+  // bags: the bag ids in order (the catalogue's). Open: one of the first three, or the one
+  // before it won.
+  const OPEN_BAGS = 3;
   function bagUnlocked(bags, bag) {
-    const i = bags.indexOf(bag), first = bags.indexOf(FIRST_LOCKED_BAG);
+    const i = bags.indexOf(bag);
     if (i < 0) return false;
-    if (first < 0 || i < first) return true;
+    if (i < OPEN_BAGS) return true;
     return wins()[bags[i - 1]] !== undefined;
   }
 

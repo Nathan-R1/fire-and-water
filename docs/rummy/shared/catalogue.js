@@ -123,18 +123,19 @@
   // Starting bags, picked when hosting. Contents are built in chips.js (startingBag).
   // Starting bags, picked when hosting. Contents are built in chips.js (startingBag); the
   // rest of a bag's rules: rack (power string slots), draws (per combat), coins (to start),
-  // maxHand, noRemove (no Remove in any shop), firstShop ('levelups': 3 Level Ups, nothing else).
+  // maxHand, noRemove (no Remove in any shop), firstShop ('levelups': 3 Level Ups, nothing else),
+  // starter (the first shop's power string row is one free pack of exactly these: pick 1).
   const BAGS = [
     { id: 'classic', icon: '🎒', name: 'Classic', desc: '1–13 in each of 4 colours, and 2 wilds (54 chips).' },
     { id: 'big', icon: '🧳', name: 'Big Bag', desc: 'Two of everything and 2 wilds (106 chips): flushes possible, each chip rarer. Max hand 18.', maxHand: 18 },
     { id: 'wild', icon: '🃏', name: 'Wild Bag', desc: 'Classic and 4 more wilds (58 chips): easy melds, but a wild is only 1 point.' },
-    { id: 'splattered', icon: '🎨', name: 'Splattered', desc: '54 chips, each one of 54 kinds at random (any number and colour, a wild or a brick): no two runs alike. Its Starting wild is on a ⏲ Timer: gone for good after the first combat.' },
     { id: 'black', icon: '🖤', name: 'Black Bag', desc: 'Black and blue only, two of each, no wilds, 2 bricks (54 chips): no sets. Only 4 power string slots.', rack: 4 },
     { id: 'court', icon: '👑', name: 'Court', desc: '7–13 only, two of each colour, and 2 wilds (58 chips): big points, fewer runs.' },
     { id: 'gilded', icon: '✨', name: 'Gilded', desc: 'Classic, with 8 random chips already enhanced.' },
     { id: 'gold', icon: '💰', name: 'Gold', desc: 'Classic, and you start with 10 coins.', coins: 10 },
     { id: 'powerhouse', icon: '⚡', name: 'Powerhouse', desc: 'Classic, 6 power string slots, but only 6 draws a combat.', rack: 6, draws: 6 },
     { id: 'creative', icon: '🖌', name: 'Creative', desc: 'Classic and 2 bricks (56 chips). The first shop is 3 free Level Ups and nothing else; no shop ever offers Remove.', noRemove: true, firstShop: 'levelups' },
+    { id: 'splattered', icon: '🎨', name: 'Splattered', desc: '54 chips, each one of 53 kinds at random (any number and colour, or a wild): no two runs alike. The first shop has a free pick: 📏 Long Arm or 🎨 Colour Blind. Its Starting wild is on a ⏲ Timer: gone after the first combat.', starter: ['longarm', 'colorblind'] },
   ];
   // A brick: a dud chip. It takes a place in your hand and can't go in any meld (put it back,
   // pass it, Refresh it away, or Remove it from the bag).
@@ -165,6 +166,8 @@
   const BIG_PACK = { chance: 0.1, options: 5, price: 1.5, chipPicks: 2 }; // a Big Chip Pack: pick 2 of the 5
   const packCost = (P, big) => (big ? Math.round(P.cost * BIG_PACK.price) : P.cost);
   const REROLL = { cost: 2 };
+  // a bag's starter pack (see BAGS' starter): free, in the first shop's power string row
+  const STARTER = { name: 'Starter pack', icon: '🎁', desc: 'Free: pick one of these power strings to start the run with.' };
   // each service deals this many random chips from the bag to pick from (Balatro-style), the
   // same deal however often you open it; a reroll deals again
   const SERVICE_DEAL = 14;
@@ -194,7 +197,7 @@
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
-    PRICES_ON, price, SERVICE_DEAL, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK, TIMER,
+    PRICES_ON, price, SERVICE_DEAL, STARTER, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK, TIMER,
     DIFFICULTIES, DIFF, atLeast, INTEREST, interest, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD, drawCoins,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,

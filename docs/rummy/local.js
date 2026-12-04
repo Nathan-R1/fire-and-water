@@ -224,10 +224,9 @@
         function splatteredBag(nextId, rand) {
           const bag = [];
           for (let k = 0; k < 54; k++) {
-            const i = Math.floor(rand() * 54);
+            const i = Math.floor(rand() * 53);
             if (i < 52) bag.push({ id: nextId(), n: i % 13 + 1, c: COLORS[Math.floor(i / 13)], wild: false, enh: null });
-            else if (i === 52) bag.push({ id: nextId(), n: null, c: null, wild: true, enh: null });
-            else bag.push(brick(nextId()));
+            else bag.push({ id: nextId(), n: null, c: null, wild: true, enh: null });
           }
           return bag;
         }
@@ -398,13 +397,13 @@
           { id: "classic", icon: "\u{1F392}", name: "Classic", desc: "1\u201313 in each of 4 colours, and 2 wilds (54 chips)." },
           { id: "big", icon: "\u{1F9F3}", name: "Big Bag", desc: "Two of everything and 2 wilds (106 chips): flushes possible, each chip rarer. Max hand 18.", maxHand: 18 },
           { id: "wild", icon: "\u{1F0CF}", name: "Wild Bag", desc: "Classic and 4 more wilds (58 chips): easy melds, but a wild is only 1 point." },
-          { id: "splattered", icon: "\u{1F3A8}", name: "Splattered", desc: "54 chips, each one of 54 kinds at random (any number and colour, a wild or a brick): no two runs alike. Its Starting wild is on a \u23F2 Timer: gone for good after the first combat." },
           { id: "black", icon: "\u{1F5A4}", name: "Black Bag", desc: "Black and blue only, two of each, no wilds, 2 bricks (54 chips): no sets. Only 4 power string slots.", rack: 4 },
           { id: "court", icon: "\u{1F451}", name: "Court", desc: "7\u201313 only, two of each colour, and 2 wilds (58 chips): big points, fewer runs." },
           { id: "gilded", icon: "\u2728", name: "Gilded", desc: "Classic, with 8 random chips already enhanced." },
           { id: "gold", icon: "\u{1F4B0}", name: "Gold", desc: "Classic, and you start with 10 coins.", coins: 10 },
           { id: "powerhouse", icon: "\u26A1", name: "Powerhouse", desc: "Classic, 6 power string slots, but only 6 draws a combat.", rack: 6, draws: 6 },
-          { id: "creative", icon: "\u{1F58C}", name: "Creative", desc: "Classic and 2 bricks (56 chips). The first shop is 3 free Level Ups and nothing else; no shop ever offers Remove.", noRemove: true, firstShop: "levelups" }
+          { id: "creative", icon: "\u{1F58C}", name: "Creative", desc: "Classic and 2 bricks (56 chips). The first shop is 3 free Level Ups and nothing else; no shop ever offers Remove.", noRemove: true, firstShop: "levelups" },
+          { id: "splattered", icon: "\u{1F3A8}", name: "Splattered", desc: "54 chips, each one of 53 kinds at random (any number and colour, or a wild): no two runs alike. The first shop has a free pick: \u{1F4CF} Long Arm or \u{1F3A8} Colour Blind. Its Starting wild is on a \u23F2 Timer: gone after the first combat.", starter: ["longarm", "colorblind"] }
         ];
         const TIMER = { icon: "\u23F2", name: "Timer", desc: "Gone for good from your bag when this combat ends." };
         const BRICK = { icon: "\u{1F9F1}", name: "Brick", desc: "A dud: it takes up a place in your hand and can't be played in any meld. Put it back when your hand is full, pass it, Refresh it, or Remove it in the shop." };
@@ -428,6 +427,7 @@
         const BIG_PACK = { chance: 0.1, options: 5, price: 1.5, chipPicks: 2 };
         const packCost = (P, big) => big ? Math.round(P.cost * BIG_PACK.price) : P.cost;
         const REROLL = { cost: 2 };
+        const STARTER = { name: "Starter pack", icon: "\u{1F381}", desc: "Free: pick one of these power strings to start the run with." };
         const SERVICE_DEAL = 14;
         const BLINDS = ["Small", "Big", "Boss"];
         const TARGETS = [[300, 450, 600], [750, 1050, 1350], [1650, 2100, 2550], [3e3, 3750, 4500]];
@@ -453,6 +453,7 @@
           PRICES_ON,
           price,
           SERVICE_DEAL,
+          STARTER,
           POWER,
           LEVELUP,
           LEVELUP_CHANCE,
@@ -1092,10 +1093,12 @@
       function openShop(room) {
         room.shopsOpened++;
         const creative = bagRule(room, "firstShop") === "levelups" && room.shopsOpened === 1;
-        const power = creative ? [Cat.LEVELUP.id, Cat.LEVELUP.id, Cat.LEVELUP.id] : offerPower(room, 2);
+        const starter = bagRule(room, "starter") && room.shopsOpened === 1 ? { options: bagRule(room, "starter").slice(), taken: false } : null;
+        const power = creative ? [Cat.LEVELUP.id, Cat.LEVELUP.id, Cat.LEVELUP.id] : starter ? [] : offerPower(room, 2);
         room.shop = {
           power,
           flags: flagsFor(room, power),
+          starter,
           packs: creative ? [] : offerPacks(room),
           services: creative ? [] : offerServices(room),
           rerolls: 0,
@@ -1132,6 +1135,15 @@
         addPower(room, p.id, (s.flags || [])[i]);
         s.power[i] = null;
         ev(room, "bought", { role, id: p.id });
+        return true;
+      }
+      function pickStarter(room, role, k) {
+        const st = room.phase === "shop" && room.shop.starter;
+        const id = st && !st.taken && st.options[k];
+        if (!id || room.rack.length >= rackSlots(room) || room.rack.includes(id)) return false;
+        addPower(room, id);
+        st.taken = true;
+        ev(room, "bought", { role, id });
         return true;
       }
       function sell(room, role, id) {
@@ -1229,7 +1241,7 @@
         if (!canPay(room, cost)) return false;
         pay(room, cost);
         room.shop.rerolls++;
-        room.shop.power = offerPower(room, 2);
+        room.shop.power = room.shop.starter ? [] : offerPower(room, 2);
         room.shop.flags = flagsFor(room, room.shop.power);
         room.shop.services = offerServices(room);
         room.shop.packs = room.shop.packs.length ? offerPacks(room).map((p, i) => room.shop.packs[i] && room.shop.packs[i].options && !room.shop.packs[i].taken ? room.shop.packs[i] : p) : [];
@@ -1471,6 +1483,7 @@
         scoutPick,
         winCombat,
         buyPower,
+        pickStarter,
         sell,
         openPack,
         pickPack,
@@ -1611,6 +1624,7 @@
           on("scout-pick", mine((id) => clr(() => game.scoutPick(entry.state, role, id))()));
           on("buy", mine((m) => m && typeof m === "object" ? game.buyPower(entry.state, role, m.i, m.type) : game.buyPower(entry.state, role, m)));
           on("sell", mine((id) => game.sell(entry.state, role, id)));
+          on("starter", mine((k) => game.pickStarter(entry.state, role, Number(k))));
           on("open-pack", mine((i) => game.openPack(entry.state, role, i)));
           on("pick-pack", mine((m) => m && game.pickPack(entry.state, role, m.i, m.k)));
           on("service", mine((m) => game.service(entry.state, role, m)));
@@ -1730,11 +1744,11 @@
         }
         const highestUnlocked = (bag, levels) => Math.min(levels - 1, (wins()[bag] ?? -1) + 1);
         const unlocked = (bag, diff, levels) => diff <= highestUnlocked(bag, levels);
-        const FIRST_LOCKED_BAG = "splattered";
+        const OPEN_BAGS = 3;
         function bagUnlocked(bags, bag) {
-          const i = bags.indexOf(bag), first = bags.indexOf(FIRST_LOCKED_BAG);
+          const i = bags.indexOf(bag);
           if (i < 0) return false;
-          if (first < 0 || i < first) return true;
+          if (i < OPEN_BAGS) return true;
           return wins()[bags[i - 1]] !== void 0;
         }
         const SKIP = /* @__PURE__ */ new Set(["players", "events", "rand", "undo"]);

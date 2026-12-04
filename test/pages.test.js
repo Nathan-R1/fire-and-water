@@ -106,19 +106,19 @@ test('Pages build: a locked difficulty asked for in the URL falls back to the hi
   assert.equal(JSON.parse(storage.getItem('rc-run')).state.diff, 0);
 });
 
-test('Pages saves: bags up to Wild open; from Splattered on, each opens with a win on the bag before', () => {
+test('Pages saves: the first three bags open; after them, each opens with a win on the bag before', () => {
   const storage = memoryStorage();
   const sb = { localStorage: storage }; sb.self = sb;
   vm.createContext(sb);
   vm.runInContext(fs.readFileSync(path.join(RC, 'save.js'), 'utf8'), sb);
   const S = sb.RCSave;
-  const ids = ['classic', 'big', 'wild', 'splattered', 'black', 'court'];
+  const ids = ['classic', 'big', 'wild', 'black', 'court', 'splattered'];
   assert.deepEqual(ids.map((b) => S.bagUnlocked(ids, b)), [true, true, true, false, false, false]);
   S.recordWin('wild', 0);
-  assert.deepEqual(ids.map((b) => S.bagUnlocked(ids, b)), [true, true, true, true, false, false], 'won with Wild: Splattered');
-  S.recordWin('splattered', 3);
-  assert.ok(S.bagUnlocked(ids, 'black'), 'any difficulty counts');
-  assert.ok(!S.bagUnlocked(ids, 'court'));
+  assert.deepEqual(ids.map((b) => S.bagUnlocked(ids, b)), [true, true, true, true, false, false], 'won with Wild: Black Bag');
+  S.recordWin('black', 3);
+  assert.ok(S.bagUnlocked(ids, 'court'), 'any difficulty counts');
+  assert.ok(!S.bagUnlocked(ids, 'splattered'), 'Splattered last');
 });
 
 test('Pages build: a locked bag asked for in the URL starts Classic; debug is on', async () => {

@@ -977,7 +977,15 @@
       const buy = () => (full ? flash(`Your power strings are full (${S.rackSlots}): open the bag and tap one to sell it`, 2500) : socket.emit('buy', i));
       offer(pr, p.icon, tagged + p.name, cost(p.cost), { key: `power${i}`, price: p.cost, tier: p.rarity, tap: buy, hold: () => powerInfo(id, { label: `Buy · ${cost(p.cost)}`, fn: buy }, fl) });
     });
-    if (!sh.power.length) h('div', 'Nothing left to offer.', pr, 'none');
+    // a bag's starter pack (the first shop): free, one of exactly these
+    if (sh.starter) {
+      const St = RCCatalogue.STARTER, st = sh.starter;
+      const pick = () => (full ? flash(`Your power strings are full (${S.rackSlots}): open the bag and tap one to sell it`, 2500)
+        : pickFrom(`${St.icon} ${St.name}: pick one, free`, st.options.map((id, k) => { const x = POWER_BY_ID[id]; return { label: `${x.icon} ${x.name} · ${x.rarity}: ${x.desc}`, value: k }; }), (k) => socket.emit('starter', k)));
+      if (st.taken) offer(pr, St.icon, St.name, '', { done: 'Taken', hold: () => {}, key: 'starter' });
+      else offer(pr, St.icon, St.name, 'Free · pick 1', { key: 'starter', tier: 'rare', price: 0, tap: pick,
+        hold: () => showInfo(St.icon, St.name, 'free pack', `${St.desc}\n\n${st.options.map((id) => `${POWER_BY_ID[id].icon} ${POWER_BY_ID[id].name}: ${POWER_BY_ID[id].desc}`).join('\n')}`, 'rare', { label: 'Pick one · free', fn: pick }) });
+    } else if (!sh.power.length) h('div', 'Nothing left to offer.', pr, 'none');
 
     const pk = sh.packs.length ? section('Packs') : null;
     sh.packs.forEach((p, i) => {
