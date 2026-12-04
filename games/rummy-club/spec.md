@@ -344,6 +344,12 @@ lessons apply.
 - **Built in from the start** (from Fire & Water's backlog): server-reserved room codes, a
   room cap, rate limits, a small `maxHttpBufferSize`, try/catch per room and handler, and
   a protocol version check.
+- **Screen**: one dark rail around a felt board, split by hairlines. Top rail (one line):
+  score, the ante card (tap: the ante panel), ⚙. Seat row: your partner (tag, chips face
+  down; tap to see them on a line underneath) and the team's power strings on the right
+  (solo: just the strings). The felt: the board, 👜 bottom left. Your side: your hand on a
+  recessed rack, a hairline, the buttons. Gold marks what you tap, purple power strings;
+  melds show green / red only while a board is being arranged.
 - **Controls**: drag a meld (press on it and move) to reorder the board. Tap chips to select
   them, then tap where they go (a meld, + New meld, or your hand). On the board, tapping more
   chips of the same meld selects them too, so any number can move together. Double tap a chip
