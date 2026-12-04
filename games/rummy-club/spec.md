@@ -53,7 +53,8 @@ scores **points × mult**; the board's total is the **score**.
   **Gold** (start with 10 coins); **Powerhouse** (6 power string slots, 6 draws a combat);
   **Creative** (Classic + 2 bricks; the first shop is 3 free Level Ups and nothing else; no Remove,
   ever); **Splattered**, last (54 chips, each one of the 53 kinds at random: 52 numbers or a
-  wild, no bricks; starts with 📏 Long Arm, permanent, so runs can skip a number; its only
+  wild, no bricks; the first shop's power string row is a free 🎁 Starter pack: pick 📏 Long
+  Arm (runs can skip a number) or 🎨 Colour Blind (sets may repeat a colour); its only
   Starting chip is one extra wild on a ⏲ Timer, gone for good after the first combat). Each
   player gets a Starting wild when the bag has wilds.
 - **Bricks**: duds. A brick takes a place in your hand and can't go in any meld; put it back

@@ -862,9 +862,6 @@ test('starting bags: picked when hosting, kept for a new run', () => {
   assert.equal(spl.length, 55, 'Splattered: 54 random chips + the timed Starting wild');
   assert.ok(spl.every((c) => c.wild || (c.n >= 1 && c.n <= 13)), 'no bricks');
   for (let seed = 1; seed <= 30; seed++) { const x = g.createRoom('S', { mode: 'solo', seed, bag: 'splattered' }); assert.ok(!x.bag.some((id) => x.chips[id].brick), `seed ${seed}: no bricks`); }
-  const sr = make('splattered');
-  assert.deepEqual(sr.rack, ['longarm'], 'Splattered starts with Long Arm');
-  assert.deepEqual(sr.permanent, ['longarm'], 'for good');
   assert.equal(Cat.BAGS[Cat.BAGS.length - 1].id, 'splattered', 'last in the list');
   const court = chipsOf(make('court'));
   assert.equal(court.length, 58); assert.ok(court.every((c) => c.wild || c.n >= 7), '7–13 only');
@@ -1224,4 +1221,32 @@ test('Undo: never once the target is beaten or the game is over', () => {
   g.clearing(l, () => g.draw(l, q));
   assert.equal(l.phase, 'over');
   assert.equal(g.undo(l, q), false, 'game over');
+});
+
+test('Splattered: the first shop is a free starter pack (Long Arm or Colour Blind) in the power row', () => {
+  const r = g.createRoom('SPL', { mode: 'solo', seed: 8, bag: 'splattered' });
+  for (const role of r.roles) g.join(r, `s-${role}`);
+  assert.deepEqual(r.rack, [], 'nothing to start with');
+  r.coins = 0;
+  g.winCombat(r);
+  const sh = r.shop;
+  assert.deepEqual(sh.starter, { options: ['longarm', 'colorblind'], taken: false });
+  assert.deepEqual(sh.power, [], 'it takes the power string row');
+  assert.ok(sh.packs.length && sh.services.length, 'the rest of the shop as usual');
+  assert.equal(g.pickStarter(r, 'p1', 5), false);
+  assert.ok(g.pickStarter(r, 'p1', 1), 'free');
+  assert.deepEqual(r.rack, ['colorblind']);
+  assert.equal(r.coins >= 0, true);
+  assert.equal(g.pickStarter(r, 'p1', 0), false, 'one or the other');
+  r.coins = 100;
+  assert.ok(g.reroll(r, 'p1'));
+  assert.deepEqual(r.shop.power, [], 'a reroll keeps the starter pack in the row');
+  assert.ok(r.shop.starter.taken);
+  // the next shop is ordinary
+  g.next(r, 'p1'); r.coins = 0; g.winCombat(r);
+  assert.equal(r.shop.starter, null);
+  assert.equal(r.shop.power.length, 2);
+  // other bags: no starter pack
+  const c = room('solo', 9); c.coins = 0; g.winCombat(c);
+  assert.equal(c.shop.starter, null);
 });
