@@ -1,0 +1,7 @@
+/* The Pages splash: what the online splash doesn't have */
+.menu-soon { width: 100%; margin-bottom: 16px; opacity: 0.45; background: #2a2838 !important; }
+.menu-soon small { display: block; font-size: 12px; font-weight: 400; opacity: 0.8; }
+.bag-option.locked { opacity: 0.5; cursor: default; }
+.bag-option .lock { margin-left: auto; font-size: 18px; flex: none; }
+.bag-option .won { margin-left: auto; font-size: 16px; flex: none; }
+#rccontinue small.cont { display: block; font-size: 12px; font-weight: 400; opacity: 0.85; margin-top: 2px; }

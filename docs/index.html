@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14121f">
+  <title>Arcade</title>
+  <link rel="stylesheet" href="splash.css">
+  <link rel="stylesheet" href="pages.css">
+</head>
+<body>
+  <!-- The GitHub Pages build: single player, in this browser only. -->
+  <main id="menu">
+    <div class="menu-card" data-panel="home">
+      <h1>Arcade</h1>
+      <p class="menu-sub">Single player, right here in your browser. Progress is saved on this device.</p>
+      <button type="button" class="menu-rc" data-go="rc">🀄 Rummy Club</button>
+      <button type="button" class="menu-soon" disabled>🔥 Fire &amp; Water 💧 <small>coming soon</small></button>
+      <button type="button" class="menu-soon" disabled>🧳 Baggage Battle <small>coming soon</small></button>
+    </div>
+    <!-- Rummy Club: continue the saved run, or a new one -->
+    <div class="menu-card" data-panel="rc" hidden>
+      <h1>🀄 Rummy Club</h1>
+      <p class="menu-sub">Lay sets and runs to beat each target before your draws run out.</p>
+      <button type="button" id="rccontinue" class="menu-primary" hidden></button>
+      <button type="button" id="rcnew" class="menu-rc">New run</button>
+      <button type="button" class="menu-back" data-back>← Back</button>
+    </div>
+    <div class="menu-card" data-panel="rcbag" hidden>
+      <h1>🎒 Starting bag</h1>
+      <p class="menu-sub">The chips your run starts with. The shop changes them as you go.</p>
+      <div id="rcbags" class="bag-list"></div>
+      <button type="button" class="menu-back" data-back>← Back</button>
+    </div>
+    <div class="menu-card" data-panel="rcdiff" hidden>
+      <h1>🪑 Difficulty</h1>
+      <p class="menu-sub">Each level adds its rule to all the ones above it. Win a level with this bag to open the next.</p>
+      <div id="rcdiffs" class="bag-list"></div>
+      <p id="rcreplace" class="menu-hint" hidden>Starting a new run replaces your saved one.</p>
+      <button type="button" class="menu-back" data-back>← Back</button>
+    </div>
+  </main>
+  <script src="rummy/shared/catalogue.js"></script>
+  <script src="rummy/save.js"></script>
+  <script src="splash.js"></script>
+</body>
+</html>
