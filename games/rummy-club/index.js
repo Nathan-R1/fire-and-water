@@ -110,6 +110,7 @@ function mount(app, io, { dev = false, codes, emptyRoomMs = 60 * 1000 } = {}) {
     on('scout-pick', mine((id) => clr(() => game.scoutPick(entry.state, role, id))()));
     on('buy', mine((m) => (m && typeof m === 'object' ? game.buyPower(entry.state, role, m.i, m.type) : game.buyPower(entry.state, role, m))));
     on('sell', mine((id) => game.sell(entry.state, role, id)));
+    on('starter', mine((k) => game.pickStarter(entry.state, role, Number(k))));
     on('open-pack', mine((i) => game.openPack(entry.state, role, i)));
     on('pick-pack', mine((m) => m && game.pickPack(entry.state, role, m.i, m.k)));
     on('service', mine((m) => game.service(entry.state, role, m)));

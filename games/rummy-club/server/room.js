@@ -72,8 +72,6 @@ function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 
     const w = { id: nextId(), n: null, c: null, wild: true, enh: 'starting', timer: true };
     room.chips[w.id] = w; room.bag.push(w.id);
   } else room.bag.filter((id) => room.chips[id].wild).slice(0, roles.length).forEach((id) => { room.chips[id].enh = 'starting'; });
-  // a bag's own power string (Splattered: Long Arm), there for good
-  if (bagRule(room, 'power')) addPower(room, bagRule(room, 'power'), { permanent: true });
   // Antes 1–3: normal bosses, no repeats; the last ante: a final boss
   const normal = shuffle(room, Cat.BOSSES.filter((b) => !b.final).map((b) => b.id));
   const final = Cat.BOSSES.filter((b) => b.final).map((b) => b.id);
@@ -477,9 +475,11 @@ function openShop(room) {
   room.shopsOpened++;
   // Creative: the first shop is 3 Level Ups and nothing else
   const creative = bagRule(room, 'firstShop') === 'levelups' && room.shopsOpened === 1;
-  const power = creative ? [Cat.LEVELUP.id, Cat.LEVELUP.id, Cat.LEVELUP.id] : offerPower(room, 2);
+  // a bag's starter pack (Splattered: Long Arm or Colour Blind): the first shop's power string row
+  const starter = bagRule(room, 'starter') && room.shopsOpened === 1 ? { options: bagRule(room, 'starter').slice(), taken: false } : null;
+  const power = creative ? [Cat.LEVELUP.id, Cat.LEVELUP.id, Cat.LEVELUP.id] : starter ? [] : offerPower(room, 2);
   room.shop = {
-    power, flags: flagsFor(room, power),
+    power, flags: flagsFor(room, power), starter,
     packs: creative ? [] : offerPacks(room),
     services: creative ? [] : offerServices(room),
     rerolls: 0, ready: {}, noReroll: creative,
@@ -514,6 +514,17 @@ function buyPower(room, role, i, type) {
   addPower(room, p.id, (s.flags || [])[i]);
   s.power[i] = null;
   ev(room, 'bought', { role, id: p.id });
+  return true;
+}
+
+// The starter pack (a bag's first shop): option k, free. One pick, and it needs a free slot.
+function pickStarter(room, role, k) {
+  const st = room.phase === 'shop' && room.shop.starter;
+  const id = st && !st.taken && st.options[k];
+  if (!id || room.rack.length >= rackSlots(room) || room.rack.includes(id)) return false;
+  addPower(room, id);
+  st.taken = true;
+  ev(room, 'bought', { role, id });
   return true;
 }
 
@@ -615,7 +626,7 @@ function reroll(room, role) {
   if (!canPay(room, cost)) return false;
   pay(room, cost);
   room.shop.rerolls++;
-  room.shop.power = offerPower(room, 2);
+  room.shop.power = room.shop.starter ? [] : offerPower(room, 2); // (the starter pack stays)
   room.shop.flags = flagsFor(room, room.shop.power);
   room.shop.services = offerServices(room);
   // fresh packs too (one opened but not yet picked from is kept)
@@ -807,5 +818,5 @@ function snapshot(room, role) {
 
 module.exports = {
   PROTOCOL, ROLES, HAND, MAX_HAND, minBag, MOMENTUM, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
-  goEndless, addPower, rackSlots, record, clearing, undo, setBot, botDue, botAct, endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, sell, openPack, pickPack, service, reroll, next,
+  goEndless, addPower, rackSlots, record, clearing, undo, setBot, botDue, botAct, endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, pickStarter, sell, openPack, pickPack, service, reroll, next,
 };
