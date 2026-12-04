@@ -185,6 +185,14 @@
   // After a turn is played: who, the points gained counting up, and a bar sliding from the
   // old score to the new one against the target (red when it went down).
   let toastTimer = null, toastAnim = null;
+  // the toast sits centred on your hand (not over the board, so the chips just played show),
+  // kept on screen
+  function placeToast() {
+    const t = $('scoretoast'), h = $('hand').getBoundingClientRect();
+    const half = t.offsetHeight / 2 || 80;
+    const y = Math.min(innerHeight - half - 8, Math.max(half + 8, h.top + h.height / 2));
+    t.style.top = `${y}px`;
+  }
   function scoreToast(e, notes, ms) {
     const t = $('scoretoast');
     const target = (S && S.combat && S.combat.target) || Math.max(1, e.score);
@@ -201,6 +209,7 @@
     const ins = (el, w) => { el.style.transition = 'none'; el.style.width = w; };
     ins(fill, pct(down ? e.score : from)); ins(ghost, pct(down ? from : e.score));
     t.hidden = false;
+    placeToast();
     void fill.offsetWidth; // apply the start before animating
     fill.style.transition = ''; ghost.style.transition = '';
     requestAnimationFrame(() => { if (down) ghost.style.width = pct(e.score); else fill.style.width = pct(e.score); });
@@ -221,6 +230,7 @@
     const t = $('scoretoast');
     if (t.hidden) return flash(html, ms);
     const d = document.createElement('div'); d.innerHTML = html; $('stmore').append(d);
+    placeToast(); // (taller now)
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms + 600);
   }
   socket.on('event', (e) => {
@@ -440,7 +450,7 @@
   function placePass() {
     const p = $('pass');
     if (p.hidden) return;
-    const top = Math.max($('partner').getBoundingClientRect().bottom, $('table').getBoundingClientRect().top) + 6;
+    const top = $('table').getBoundingClientRect().top + 6; // (the seat row sits just above the board)
     const bottom = $('tray').getBoundingClientRect().top - 6;
     p.style.top = `${top}px`;
     p.style.height = `${Math.max(80, bottom - top)}px`;
@@ -512,7 +522,7 @@
   swipeSorts($('hand'));
   swipeSorts($('pickerlist'));
   swipeSorts($('bagchips'));
-  swipeSorts($('partner'));
+  swipeSorts($('partnerhand'));
 
   // ---- Moving a whole meld: drag it (press on it and move) to a new place on the board ----
   // (your turn only; the order goes with your End turn, and your partner sees it in the preview)
@@ -652,20 +662,35 @@
     for (let i = 0; i < Math.max(c.drawsMax, c.drawsLeft); i++) { const p = document.createElement('i'); if (i >= c.drawsLeft) p.className = 'used'; pips.append(p); }
     $('draw').title = `${c.drawsLeft} draw${c.drawsLeft === 1 ? '' : 's'} left this combat${c.freeDraw ? ' (the next is free: Hot Hand)' : ''}`;
     // partner
+    // The seat row: your partner on the left, the team's power strings on the right (solo: just
+    // the power strings; nothing to show, no row). Your partner: a tag (who, how many), then
+    // their chips face down, shrinking to fit; tap the row to see them face up on a line of
+    // their own underneath (tap the tag or 🙈 to hide).
     const pt = $('partner'); pt.innerHTML = '';
+    pt.hidden = !c.partner;
+    $('seat').hidden = !c.partner && !S.rack.length;
+    const ph = $('partnerhand'); ph.innerHTML = '';
+    ph.hidden = !(c.partner && c.partner.hand);
     if (c.partner) {
-      // tap the label to see your partner's hand, tap again to hide it
-      const lbl = document.createElement('button'); lbl.type = 'button'; lbl.className = 'plabel';
-      // hidden: how many and how to see them; showing: just the name (tap it again to hide)
-      const name = aiOn() ? '🤖 AI partner' : `Partner${S.present.includes(c.partner.role) ? '' : ' (away)'}`;
-      lbl.textContent = c.partner.hand ? name : `${name}: ${c.partner.count} chips – tap to show`;
-      lbl.title = c.partner.hand ? 'Tap to hide your partner\'s chips' : 'Tap to see your partner\'s chips';
-      lbl.addEventListener('click', () => socket.emit('show'));
-      pt.append(lbl);
-      if (c.partner.hand) for (const ch of sortObjs(c.partner.hand)) pt.append(chipEl(ch, { small: true, onClick: () => chipInfo(ch), onHold: () => chipInfo(ch) }));
-    } else pt.textContent = 'Solo';
+      const shown = !!c.partner.hand;
+      const away = !aiOn() && !S.present.includes(c.partner.role);
+      const tag = document.createElement('button'); tag.type = 'button'; tag.className = `ptag2${away ? ' away' : ''}`;
+      tag.textContent = `${aiOn() ? '🤖' : '🤝'} ${c.partner.count}`;
+      tag.title = `${aiOn() ? 'AI partner' : `Partner${away ? ' (away)' : ''}`}: ${c.partner.count} chips · tap to ${shown ? 'hide' : 'show'} them`;
+      tag.addEventListener('click', (e) => { e.stopPropagation(); socket.emit('show'); });
+      pt.append(tag);
+      const row = document.createElement('div'); row.className = 'prow';
+      if (shown) for (const ch of sortObjs(c.partner.hand)) ph.append(chipEl(ch, { small: true, onClick: () => chipInfo(ch), onHold: () => chipInfo(ch) }));
+      else for (let k = 0; k < c.partner.count; k++) { const d = document.createElement('div'); d.className = 'chip sm back'; row.append(d); }
+      row.addEventListener('click', () => socket.emit('show'));
+      if (!shown) pt.append(row); // (face up, they're on their own line underneath)
+      const eye = document.createElement('button'); eye.type = 'button'; eye.className = 'peye'; eye.textContent = shown ? '🙈' : '👁';
+      eye.title = shown ? 'Hide your partner\'s chips' : 'Show your partner\'s chips';
+      eye.addEventListener('click', (e) => { e.stopPropagation(); socket.emit('show'); });
+      pt.append(eye);
+    }
     const mine = myTurn();
-    $('turn').textContent = c.won ? `🏆 Target beaten: ${c.won.score} / ${c.won.target}` : mine ? 'Your turn: lay chips, then End turn (or Draw)' : aiOn() && c.turn === partnerRole() ? '🤖 AI\'s turn: thinking…' : `Partner's turn${preview ? ': arranging…' : ''}`;
+    $('turn').textContent = c.won ? '' : mine ? 'Your turn: lay chips, then End turn (or Draw)' : aiOn() && c.turn === partnerRole() ? '🤖 AI\'s turn: thinking…' : `Partner's turn${preview ? ': arranging…' : ''}`;
     $('turn').classList.toggle('mine', mine);
     // board: yours while you arrange, your partner's preview, or the server's
     const R = rules();
@@ -676,7 +701,8 @@
       const list = ids.map((id) => chips.get(id)).filter(Boolean);
       const a = RCChips.analyse(list, R);
       const m = document.createElement('div');
-      m.className = `meld ${a.ok ? 'good' : 'bad'}${!mine && preview ? ' preview' : ''}`;
+      // green / red only while a board is being arranged (yours, or your partner's preview)
+      m.className = `meld${mine || preview ? (a.ok ? ' good' : ' bad') : ''}${!mine && preview ? ' preview' : ''}`;
       m.title = a.ok ? { set: 'Set', run: 'Run', flush: list.length >= 5 ? 'Big flush' : 'Flush' }[a.kind] : a.reason;
       const shown = a.ok ? a.display : list.map((ch) => ({ chip: ch, n: ch.n }));
       for (const d of shown) {
