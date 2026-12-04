@@ -123,18 +123,19 @@
   // Starting bags, picked when hosting. Contents are built in chips.js (startingBag).
   // Starting bags, picked when hosting. Contents are built in chips.js (startingBag); the
   // rest of a bag's rules: rack (power string slots), draws (per combat), coins (to start),
-  // maxHand, noRemove (no Remove in any shop), firstShop ('levelups': 3 Level Ups, nothing else).
+  // maxHand, noRemove (no Remove in any shop), firstShop ('levelups': 3 Level Ups, nothing else),
+  // power (a power string the run starts with, permanent: it can't be sold).
   const BAGS = [
     { id: 'classic', icon: '🎒', name: 'Classic', desc: '1–13 in each of 4 colours, and 2 wilds (54 chips).' },
     { id: 'big', icon: '🧳', name: 'Big Bag', desc: 'Two of everything and 2 wilds (106 chips): flushes possible, each chip rarer. Max hand 18.', maxHand: 18 },
     { id: 'wild', icon: '🃏', name: 'Wild Bag', desc: 'Classic and 4 more wilds (58 chips): easy melds, but a wild is only 1 point.' },
-    { id: 'splattered', icon: '🎨', name: 'Splattered', desc: '54 chips, each one of 54 kinds at random (any number and colour, a wild or a brick): no two runs alike. Its Starting wild is on a ⏲ Timer: gone for good after the first combat.' },
     { id: 'black', icon: '🖤', name: 'Black Bag', desc: 'Black and blue only, two of each, no wilds, 2 bricks (54 chips): no sets. Only 4 power string slots.', rack: 4 },
     { id: 'court', icon: '👑', name: 'Court', desc: '7–13 only, two of each colour, and 2 wilds (58 chips): big points, fewer runs.' },
     { id: 'gilded', icon: '✨', name: 'Gilded', desc: 'Classic, with 8 random chips already enhanced.' },
     { id: 'gold', icon: '💰', name: 'Gold', desc: 'Classic, and you start with 10 coins.', coins: 10 },
     { id: 'powerhouse', icon: '⚡', name: 'Powerhouse', desc: 'Classic, 6 power string slots, but only 6 draws a combat.', rack: 6, draws: 6 },
     { id: 'creative', icon: '🖌', name: 'Creative', desc: 'Classic and 2 bricks (56 chips). The first shop is 3 free Level Ups and nothing else; no shop ever offers Remove.', noRemove: true, firstShop: 'levelups' },
+    { id: 'splattered', icon: '🎨', name: 'Splattered', desc: '54 chips, each one of 53 kinds at random (any number and colour, or a wild): no two runs alike. Starts with 📏 Long Arm, for good (runs can skip a number: 4-5-7). Its Starting wild is on a ⏲ Timer: gone after the first combat.', power: 'longarm' },
   ];
   // A brick: a dud chip. It takes a place in your hand and can't go in any meld (put it back,
   // pass it, Refresh it away, or Remove it from the bag).

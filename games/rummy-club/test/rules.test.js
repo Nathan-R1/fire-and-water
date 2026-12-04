@@ -860,7 +860,12 @@ test('starting bags: picked when hosting, kept for a new run', () => {
   assert.equal(g.rackSlots(make('black')), 4, 'one slot fewer');
   const spl = chipsOf(make('splattered'));
   assert.equal(spl.length, 55, 'Splattered: 54 random chips + the timed Starting wild');
-  assert.ok(spl.every((c) => c.brick || c.wild || (c.n >= 1 && c.n <= 13)));
+  assert.ok(spl.every((c) => c.wild || (c.n >= 1 && c.n <= 13)), 'no bricks');
+  for (let seed = 1; seed <= 30; seed++) { const x = g.createRoom('S', { mode: 'solo', seed, bag: 'splattered' }); assert.ok(!x.bag.some((id) => x.chips[id].brick), `seed ${seed}: no bricks`); }
+  const sr = make('splattered');
+  assert.deepEqual(sr.rack, ['longarm'], 'Splattered starts with Long Arm');
+  assert.deepEqual(sr.permanent, ['longarm'], 'for good');
+  assert.equal(Cat.BAGS[Cat.BAGS.length - 1].id, 'splattered', 'last in the list');
   const court = chipsOf(make('court'));
   assert.equal(court.length, 58); assert.ok(court.every((c) => c.wild || c.n >= 7), '7–13 only');
   const gilded = chipsOf(make('gilded'));

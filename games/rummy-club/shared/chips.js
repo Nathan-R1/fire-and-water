@@ -219,14 +219,13 @@
   // The starting bag: 1–13 in each colour, once, and 2 wilds (54 chips): small enough that
   // a chip you change turns up often.
   const brick = (id) => ({ id, n: null, c: null, wild: false, enh: null, brick: true });
-  // Splattered: 54 chips, each one of the 54 kinds (52 numbers, a wild, a brick) at random.
+  // Splattered: 54 chips, each one of the 53 kinds (52 numbers, a wild; no bricks) at random.
   function splatteredBag(nextId, rand) {
     const bag = [];
     for (let k = 0; k < 54; k++) {
-      const i = Math.floor(rand() * 54);
+      const i = Math.floor(rand() * 53);
       if (i < 52) bag.push({ id: nextId(), n: (i % 13) + 1, c: COLORS[Math.floor(i / 13)], wild: false, enh: null });
-      else if (i === 52) bag.push({ id: nextId(), n: null, c: null, wild: true, enh: null });
-      else bag.push(brick(nextId()));
+      else bag.push({ id: nextId(), n: null, c: null, wild: true, enh: null });
     }
     return bag;
   }
