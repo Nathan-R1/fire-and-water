@@ -1,8 +1,9 @@
 // Rummy Club's saves in this browser (the GitHub Pages build): the run in progress, and each
 // bag's best difficulty won. A difficulty is open on a bag once the one before it has been
-// won on that bag (Sofa always is). Used by the in-browser host (local.js) and the Pages
-// splash. Storage can be missing or full (private windows): then nothing is kept, and
-// everything still works.
+// won on that bag (Sofa always is). The bags up to Wild are open from the start; from
+// Splattered on, each opens once a run has been won (any difficulty) with the bag before it.
+// Used by the in-browser host (local.js) and the Pages splash. Storage can be missing or full
+// (private windows): then nothing is kept, and everything still works.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.RCSave = factory();
@@ -24,6 +25,14 @@
   // the highest level open on this bag (levels: how many there are)
   const highestUnlocked = (bag, levels) => Math.min(levels - 1, (wins()[bag] ?? -1) + 1);
   const unlocked = (bag, diff, levels) => diff <= highestUnlocked(bag, levels);
+  // bags: the bag ids in order (the catalogue's). Open: before Splattered, or the one before won.
+  const FIRST_LOCKED_BAG = 'splattered';
+  function bagUnlocked(bags, bag) {
+    const i = bags.indexOf(bag), first = bags.indexOf(FIRST_LOCKED_BAG);
+    if (i < 0) return false;
+    if (first < 0 || i < first) return true;
+    return wins()[bags[i - 1]] !== undefined;
+  }
 
   // ---- The run in progress ----
   // The room is plain data except a Set (the chips played this combat) and the dice (saved
@@ -60,5 +69,5 @@
   }
   const clearRun = () => remove(RUN);
 
-  return { recordWin, highestUnlocked, unlocked, wins, saveRun, loadRun, runSummary, clearRun };
+  return { recordWin, highestUnlocked, unlocked, bagUnlocked, wins, saveRun, loadRun, runSummary, clearRun };
 });

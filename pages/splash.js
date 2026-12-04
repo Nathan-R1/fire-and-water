@@ -1,10 +1,11 @@
-// The Pages splash: Rummy Club only for now (the others are coming). Continue the saved run,
+// The Pages splash: Fire & Water (campaign or challenge), Baggage Battle (solo), and Rummy
+// Club. Rummy: continue the saved run,
 // or pick a starting bag and a difficulty: a difficulty opens on a bag once the one before it
 // has been won with that bag (saved in this browser, see rummy/save.js).
 (() => {
   const $ = (id) => document.getElementById(id);
-  const PANELS = { '#rc': 'rc', '#rcbag': 'rcbag', '#rcdiff': 'rcdiff' };
-  const PARENT = { rc: '', rcbag: '#rc', rcdiff: '#rcbag' };
+  const PANELS = { '#fw': 'fw', '#rc': 'rc', '#rcbag': 'rcbag', '#rcdiff': 'rcdiff' };
+  const PARENT = { fw: '', rc: '', rcbag: '#rc', rcdiff: '#rcbag' };
   const showPanel = () => {
     const want = PANELS[location.hash] || 'home';
     for (const p of document.querySelectorAll('[data-panel]')) p.hidden = p.dataset.panel !== want;
@@ -12,6 +13,8 @@
   };
   addEventListener('hashchange', showPanel);
   for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => { location.hash = b.dataset.go; });
+  // straight into a game (Fire & Water, Baggage Battle): the page it lives on, relative
+  for (const b of document.querySelectorAll('[data-play]')) b.addEventListener('click', () => { location.href = b.dataset.play; });
   for (const b of document.querySelectorAll('[data-back]')) {
     b.addEventListener('click', () => {
       history.replaceState(null, '', location.pathname + PARENT[b.closest('[data-panel]').dataset.panel]);
@@ -52,11 +55,18 @@
   $('rcnew').addEventListener('click', () => {
     const list = $('rcbags');
     list.innerHTML = '';
-    for (const bag of Cat.BAGS) {
-      const x = option(bag);
-      x.addEventListener('click', () => showDiffs(bag));
+    // a bag from Splattered on opens once a run's been won with the bag before it
+    const ids = Cat.BAGS.map((b) => b.id), w = Save.wins();
+    Cat.BAGS.forEach((bag, i) => {
+      const open = Save.bagUnlocked(ids, bag.id);
+      const x = option(bag, open ? bag.desc : `Win a run with ${Cat.BAGS[i - 1].name} to open this.`);
+      const tag = document.createElement('span');
+      if (!open) { x.classList.add('locked'); x.disabled = true; tag.className = 'lock'; tag.textContent = '🔒'; }
+      else if (w[bag.id] !== undefined) { tag.className = 'won'; tag.textContent = '🏆'; tag.title = 'A run won with this bag'; }
+      x.append(tag);
+      if (open) x.addEventListener('click', () => showDiffs(bag));
       list.append(x);
-    }
+    });
     location.hash = 'rcbag';
   });
   // the difficulties for a bag: open ones to play, the rest locked until the one before is won

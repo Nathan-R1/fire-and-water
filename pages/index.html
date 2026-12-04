@@ -15,8 +15,17 @@
       <h1>Arcade</h1>
       <p class="menu-sub">Single player, right here in your browser. Progress is saved on this device.</p>
       <button type="button" class="menu-rc" data-go="rc">🀄 Rummy Club</button>
-      <button type="button" class="menu-soon" disabled>🔥 Fire &amp; Water 💧 <small>coming soon</small></button>
-      <button type="button" class="menu-soon" disabled>🧳 Baggage Battle <small>coming soon</small></button>
+      <button type="button" class="menu-primary" data-go="fw">🔥 Fire &amp; Water 💧</button>
+      <button type="button" class="menu-bb" data-play="baggage/?room=LOCAL&amp;mode=solo">🧳 Baggage Battle</button>
+    </div>
+    <!-- Fire & Water: campaign or challenge; one player plays both characters -->
+    <div class="menu-card" data-panel="fw" hidden>
+      <h1>🔥 Fire &amp; Water 💧</h1>
+      <p class="menu-sub">One puzzle, two characters, and you play both: switch with ⇄ (or Tab / Q).</p>
+      <button type="button" class="menu-primary" data-play="fire-and-water/?room=LOCAL">Campaign</button>
+      <button type="button" class="menu-challenge" data-play="fire-and-water/?room=LOCAL&amp;mode=challenge">Challenge run ☠</button>
+      <p class="menu-hint">Challenge: 10 random rooms and 2 bosses. Shared hearts, items and powers.</p>
+      <button type="button" class="menu-back" data-back>← Back</button>
     </div>
     <!-- Rummy Club: continue the saved run, or a new one -->
     <div class="menu-card" data-panel="rc" hidden>

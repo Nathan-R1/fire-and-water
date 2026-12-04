@@ -1730,6 +1730,13 @@
         }
         const highestUnlocked = (bag, levels) => Math.min(levels - 1, (wins()[bag] ?? -1) + 1);
         const unlocked = (bag, diff, levels) => diff <= highestUnlocked(bag, levels);
+        const FIRST_LOCKED_BAG = "splattered";
+        function bagUnlocked(bags, bag) {
+          const i = bags.indexOf(bag), first = bags.indexOf(FIRST_LOCKED_BAG);
+          if (i < 0) return false;
+          if (first < 0 || i < first) return true;
+          return wins()[bags[i - 1]] !== void 0;
+        }
         const SKIP = /* @__PURE__ */ new Set(["players", "events", "rand", "undo"]);
         const replacer = (k, v) => v instanceof Set ? { __set: [...v] } : v;
         const reviver = (k, v) => v && typeof v === "object" && Array.isArray(v.__set) ? new Set(v.__set) : v;
@@ -1764,7 +1771,7 @@
           return { v: s.v, bag: s.state.bagType, diff: s.state.diff, ante: s.state.ante, blind: s.state.blind, phase: s.state.phase, at: s.at };
         }
         const clearRun = () => remove(RUN);
-        return { recordWin, highestUnlocked, unlocked, wins, saveRun, loadRun, runSummary, clearRun };
+        return { recordWin, highestUnlocked, unlocked, bagUnlocked, wins, saveRun, loadRun, runSummary, clearRun };
       });
     }
   });
@@ -1783,7 +1790,8 @@
           const saved = Save.loadRun(game, code);
           if (saved) return saved;
         }
-        const bag = Cat.BAG_BY_ID[msg.bag] ? msg.bag : "classic";
+        const ids = Cat.BAGS.map((b) => b.id);
+        const bag = Cat.BAG_BY_ID[msg.bag] && Save.bagUnlocked(ids, msg.bag) ? msg.bag : "classic";
         const diff = Math.min(Number(msg.diff) | 0, Save.highestUnlocked(bag, Cat.DIFFICULTIES.length));
         return game.createRoom(code, { mode: "solo", bag, diff });
       }
@@ -1793,7 +1801,7 @@
         if (s.phase === "over" && s.result === "defeat") Save.clearRun();
         else Save.saveRun(game.PROTOCOL, s);
       }
-      var host = createHost({ dev: false, makeRoom, onSync, log: (where, e) => console.error(`[rummy] ${where}:`, e) });
+      var host = createHost({ dev: true, makeRoom, onSync, log: (where, e) => console.error(`[rummy] ${where}:`, e) });
       var nextId = 1;
       function io() {
         const clientHandlers = {}, hostHandlers = {};

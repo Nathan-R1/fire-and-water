@@ -14,11 +14,12 @@
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
-  if (!/^[A-Z0-9]{4,8}$/.test(code)) { location.replace('/#bb'); return; }
-  const startMode = params.get('mode') === 'solo' ? 'solo' : 'coop';
+  if (!/^[A-Z0-9]{4,8}$/.test(code)) { location.replace('../#bb'); return; }
+  const startMode = self.LOCAL_PLAY || params.get('mode') === 'solo' ? 'solo' : 'coop'; // (no server: solo only)
   $('code').textContent = code;
-  $('back').addEventListener('click', () => { location.href = '/#bb'; });
-  $('menu').addEventListener('click', () => { location.href = '/#bb'; });
+  $('back').addEventListener('click', () => { location.href = '../#bb'; });
+  $('menu').addEventListener('click', () => { location.href = '../#bb'; });
+  if (self.LOCAL_PLAY) $('share').hidden = true; // no server (the GitHub Pages build): nothing to share
   $('share').addEventListener('click', async () => {
     const url = `${location.origin}/?room=${code}`;
     try { await navigator.clipboard.writeText(url); flash('Link copied'); } catch { prompt('Room link', url); }

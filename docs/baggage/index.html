@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1b2430">
+  <title>Baggage Battle</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="hud">
+    <button id="back" type="button" aria-label="Back to menu" title="Back to menu">←</button>
+    <span id="label">Connecting…</span>
+    <span id="hearts"></span>
+    <span id="served"></span>
+    <span id="clock"></span>
+    <span class="hud-right">
+      <span id="ping"></span>
+      <span class="settings-wrap">
+        <button id="settingsbtn" type="button" aria-label="Settings" aria-haspopup="true" aria-expanded="false" title="Settings">⚙</button>
+        <div id="settings" role="menu" hidden>
+          <button id="share" type="button" role="menuitem" title="Copy the room link to send to a friend">🔗 Room <b id="code">----</b>: copy link</button>
+          <button id="camera" type="button" role="menuitem">🎥 Camera</button>
+          <button id="letters" type="button" role="menuitem" title="Letters on bags, for colour-blind players">Aa Colour letters</button>
+          <button id="debughp" type="button" role="menuitem" hidden>🛠 Debug mode: +100 ❤</button>
+          <button id="debuggive" type="button" role="menuitem" hidden>🎁 Debug: give a drop…</button>
+        </div>
+      </span>
+    </span>
+  </header>
+  <main id="stage">
+    <canvas id="game"></canvas>
+    <div id="banner" hidden></div>
+    <div id="drops" hidden>
+      <h2 id="dropstitle">Pick a drop</h2>
+      <p id="dropshint" class="hint"></p>
+      <div id="dropspersonal" class="cards"></div>
+      <h3 id="dropsteamtitle" hidden>Team drop (you both vote)</h3>
+      <div id="dropsteam" class="cards"></div>
+      <p id="dropswait" class="hint"></p>
+    </div>
+    <div id="give" hidden>
+      <div class="givebox">
+        <b>Give a drop (debug)</b>
+        <div id="givelist"></div>
+        <button id="giveclose" type="button">Close</button>
+      </div>
+    </div>
+    <div id="over" hidden>
+      <h2 id="overtitle"></h2>
+      <p id="overtext"></p>
+      <button id="newrun" type="button">New run</button>
+      <button id="menu" type="button">Menu</button>
+    </div>
+  </main>
+  <div id="controls">
+    <div id="pad" aria-label="Move">
+      <span data-d="1">▲</span><span data-d="3">◀</span><span data-d="4">▶</span><span data-d="2">▼</span>
+    </div>
+    <div id="items" title="Your drops. Tap an active to equip it (keys Z / C)"></div>
+    <button id="act" type="button"><span id="actlabel">✋</span></button>
+  </div>
+  <script src="local.js"></script>
+  <script src="shared/belt.js"></script>
+  <script src="shared/sim.js"></script>
+  <script src="shared/looks.js"></script>
+  <script src="shared/drops.js"></script>
+  <script src="shared/actions.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>

@@ -142,5 +142,12 @@ doesn't need it.
   - relative menu links in the client;
   - `npm run pages` builds `docs/`;
   - `./run.sh --pages` to try it at `localhost:4000/fire-and-water/`.
-- [ ] Step 4: Baggage Battle (a Worker: real-time).
-- [ ] Step 5: Fire & Water (a Worker: real-time).
+- [x] Steps 4 and 5: Baggage Battle (solo) and Fire & Water (campaign and challenge; one player plays both characters).
+  - **No refactor:** each game's own `index.js` runs on the page, unchanged.
+    - `lib/local/io.js` stands in for socket.io on both ends: namespaces, rooms, acks, `timeout()`.
+    - `pages/<game>.js` mounts the game with a fake app and code registry.
+  - **The build:**
+    - bundles the level and belt JSON in place of `src/levels.js` / `server/layouts.js`, which read the disk on the server;
+    - stubs express, path and Supabase.
+  - **In-page, not a Worker:** the 60 Hz loop runs on the page, as the server's does. It's simpler, and it pauses with the tab.
+  - Debug is on in all three Pages builds.

@@ -2,8 +2,6 @@
 // bays, trolleys, passengers). No I/O, so it's unit testable. Anything the clients react
 // to once (sounds, banners) goes in room.events.
 
-const fs = require('fs');
-const path = require('path');
 const Belt = require('../shared/belt');
 const Sim = require('../shared/sim');
 const Looks = require('../shared/looks');
@@ -27,9 +25,7 @@ const EMPTY_TROLLEY_S = 15; // an empty trolley left alone is wheeled away after
 const LOST_LAPS = 3;        // a bag that goes round this many times is lost
 const CHUTE_GAP_S = 0.6;    // at least this long between bags out of the chute
 
-const LAYOUT_DIR = path.join(__dirname, '..', 'data', 'belts');
-const LAYOUTS = fs.readdirSync(LAYOUT_DIR).filter((f) => f.endsWith('.json')).sort()
-  .map((f) => JSON.parse(fs.readFileSync(path.join(LAYOUT_DIR, f), 'utf8')));
+const LAYOUTS = require('./layouts'); // data/belts/*.json, in order
 
 function newPlayer() {
   return { socketId: null, queue: [], lastSeq: 0, ack: 0, waited: 0 };

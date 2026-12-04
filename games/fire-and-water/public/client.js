@@ -14,12 +14,12 @@
 
   if (!CODE_RE.test(code)) {
     // No room: the app's splash is where you host or join (Fire & Water's options).
-    location.replace('/#fw');
+    location.replace('../#fw');
     return;
   }
   $('code').textContent = code;
 
-  $('back').addEventListener('click', () => { location.href = '/#fw'; });
+  $('back').addEventListener('click', () => { location.href = '../#fw'; });
 
   // Settings dropdown: restart, fullscreen, share.
   const settings = $('settings');
@@ -59,6 +59,7 @@
   });
   settings.addEventListener('click', () => setSettings(false)); // any item closes it
 
+  if (self.LOCAL_PLAY) $('share').hidden = true; // no server (the GitHub Pages build): nothing to share
   $('share').addEventListener('click', async () => {
     const url = `${location.origin}${location.pathname}?room=${code}`;
     try {
@@ -1235,7 +1236,7 @@
     const again = document.createElement('button'); again.type = 'button'; again.textContent = 'New run';
     again.addEventListener('click', () => socket.emit('newrun'));
     const menu = document.createElement('button'); menu.type = 'button'; menu.textContent = 'Menu';
-    menu.addEventListener('click', () => { location.href = '/#fw'; });
+    menu.addEventListener('click', () => { location.href = '../#fw'; });
     view.append(again, menu);
   }
 

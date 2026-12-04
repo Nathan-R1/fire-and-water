@@ -1,4 +1,4 @@
-// The GitHub Pages build of Rummy Club, end to end: build the site (into a temporary folder), then run rummy/ (the real
+// The GitHub Pages build, end to end. Rummy Club: build the site (into a temporary folder), then run rummy/ (the real
 // client.js on the bundled in-browser host, local.js) in a sandbox with a stand-in DOM and
 // localStorage. Join, draw, the run saved, a reload continues it; wins open difficulties.
 const test = require('node:test');
@@ -9,8 +9,12 @@ const vm = require('vm');
 const os = require('os');
 const { build } = require('../tools/build-pages');
 
-const SITE = build(fs.mkdtempSync(path.join(os.tmpdir(), 'rc-pages-'))); // (not docs/: that's committed)
-const RC = path.join(SITE, 'rummy');
+// the site, built once into a temporary folder (not docs/: that's committed)
+let SITE = null, RC = null;
+test.before(async () => {
+  SITE = await build(fs.mkdtempSync(path.join(os.tmpdir(), 'pages-')));
+  RC = path.join(SITE, 'rummy');
+});
 
 // just enough DOM for client.js to run
 class El {
@@ -100,4 +104,87 @@ test('Pages build: a locked difficulty asked for in the URL falls back to the hi
   page('?room=LOCAL&mode=solo&bag=classic&diff=5', storage);
   await settle();
   assert.equal(JSON.parse(storage.getItem('rc-run')).state.diff, 0);
+});
+
+test('Pages saves: bags up to Wild open; from Splattered on, each opens with a win on the bag before', () => {
+  const storage = memoryStorage();
+  const sb = { localStorage: storage }; sb.self = sb;
+  vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(RC, 'save.js'), 'utf8'), sb);
+  const S = sb.RCSave;
+  const ids = ['classic', 'big', 'wild', 'splattered', 'black', 'court'];
+  assert.deepEqual(ids.map((b) => S.bagUnlocked(ids, b)), [true, true, true, false, false, false]);
+  S.recordWin('wild', 0);
+  assert.deepEqual(ids.map((b) => S.bagUnlocked(ids, b)), [true, true, true, true, false, false], 'won with Wild: Splattered');
+  S.recordWin('splattered', 3);
+  assert.ok(S.bagUnlocked(ids, 'black'), 'any difficulty counts');
+  assert.ok(!S.bagUnlocked(ids, 'court'));
+});
+
+test('Pages build: a locked bag asked for in the URL starts Classic; debug is on', async () => {
+  const storage = memoryStorage();
+  const { els } = page('?room=LOCAL&mode=solo&bag=black&diff=0', storage);
+  await settle();
+  assert.equal(JSON.parse(storage.getItem('rc-run')).state.bagType, 'classic');
+  assert.equal(els.devwin.hidden, false, 'the debug options show');
+});
+
+// ---- Fire & Water and Baggage Battle: their own server code, bundled, running on a page ----
+// Load a game's local.js in a sandbox (no DOM needed: just the socket), connect, join.
+function localServer(at) {
+  const intervals = [];
+  const sb = {
+    console, Math, JSON, Map, Set, Object, Array, String, Number, Promise, Date, Symbol, Error, TypeError,
+    setTimeout, clearTimeout, performance: { now: () => performance.now() },
+    setInterval: (fn, ms) => { const h = setInterval(fn, ms); intervals.push(h); return h; }, clearInterval,
+  };
+  sb.self = sb; sb.window = sb; sb.globalThis = sb;
+  vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(SITE, at, 'local.js'), 'utf8'), sb, { filename: `${at}/local.js` });
+  return { sb, stop: () => intervals.forEach(clearInterval) };
+}
+const until = async (fn, ms = 2000) => { const end = Date.now() + ms; while (!fn() && Date.now() < end) await settle(20); return fn(); };
+
+test('Pages build: Fire & Water runs on the page; one player takes both characters', async () => {
+  const { sb, stop } = localServer('fire-and-water');
+  try {
+    assert.equal(sb.LOCAL_PLAY, true);
+    const socket = sb.io('/fire-and-water');
+    const got = {};
+    for (const e of ['joined', 'state', 'roles']) socket.on(e, (m) => { got[e] = m; });
+    socket.on('connect', () => socket.emit('join', { code: 'LOCAL' }));
+    assert.ok(await until(() => got.joined && got.state), 'joined, and the game is running');
+    assert.equal(got.joined.role, 'fire');
+    assert.ok(got.joined.levels.length >= 60, 'the campaign is bundled in');
+    socket.emit('swap');
+    assert.ok(await until(() => got.roles && got.roles.roles.length === 2), 'and water too');
+    let pong = false;
+    socket.emit('p', () => { pong = true; });
+    assert.ok(await until(() => pong), 'acks work (the ping)');
+  } finally { stop(); }
+});
+
+test('Pages build: Fire & Water challenge runs start', async () => {
+  const { sb, stop } = localServer('fire-and-water');
+  try {
+    const socket = sb.io('/fire-and-water');
+    let joined = null;
+    socket.on('joined', (m) => { joined = m; });
+    socket.on('connect', () => socket.emit('join', { code: 'LOCAL', mode: 'challenge' }));
+    assert.ok(await until(() => joined));
+    assert.equal(joined.mode, 'challenge');
+  } finally { stop(); }
+});
+
+test('Pages build: Baggage Battle runs on the page, solo', async () => {
+  const { sb, stop } = localServer('baggage');
+  try {
+    const socket = sb.io('/baggage');
+    const got = {};
+    for (const e of ['joined', 'state', 'reload']) socket.on(e, (m) => { got[e] = m; });
+    socket.on('connect', () => socket.emit('join', { code: 'LOCAL', mode: 'solo', v: require('../games/baggage-battle/server/room').PROTOCOL }));
+    assert.ok(await until(() => got.joined && got.state), 'joined, and the shift is running');
+    assert.equal(got.joined.mode, 'solo');
+    assert.ok(got.joined.layout, 'a belt layout is bundled in');
+  } finally { stop(); }
 });

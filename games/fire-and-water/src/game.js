@@ -2,8 +2,6 @@
 // deaths, gems, exits and moving on to the next level. No I/O, so it's unit testable.
 // Anything the clients need to react to once (sounds, banners) goes in room.events.
 
-const fs = require('fs');
-const path = require('path');
 const P = require('../shared/physics');
 const C = require('./challenge');
 
@@ -18,11 +16,7 @@ const MAX_WAIT = 30; // 0.5 s
 const CATCH_UP_AT = 3;
 const MAX_QUEUE = 120;
 
-const LEVEL_DIR = path.join(__dirname, '..', 'levels');
-const LEVELS = fs.readdirSync(LEVEL_DIR)
-  .filter((f) => /^\d{2}-.*\.json$/.test(f))
-  .sort()
-  .map((f) => JSON.parse(fs.readFileSync(path.join(LEVEL_DIR, f), 'utf8')));
+const LEVELS = require('./levels'); // the campaign (levels/NN-*.json, in order)
 
 // mode: 'campaign' (the 64 levels in order) or 'challenge' (a roguelike run, see challenge.js)
 function createRoom(code, { levels = LEVELS, startIndex = 0, mode = 'campaign', seed } = {}) {

@@ -9,9 +9,7 @@ const { build } = require('./build-pages');
 const PORT = Number(process.env.PAGES_PORT) || 4000;
 const BASE = '/fire-and-water/';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
-const site = build();
-
-http.createServer((req, res) => {
+build().then((site) => http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
   if (url === '/' || url === BASE.slice(0, -1)) { res.writeHead(302, { location: BASE }); return res.end(); }
   if (!url.startsWith(BASE)) { res.writeHead(404); return res.end('Not found (the site lives under /fire-and-water/)'); }
@@ -21,4 +19,4 @@ http.createServer((req, res) => {
   if (!fs.existsSync(file)) { res.writeHead(404); return res.end('Not found'); }
   res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
   fs.createReadStream(file).pipe(res);
-}).listen(PORT, () => console.log(`Pages build: http://localhost:${PORT}${BASE}  (Ctrl+C to stop)`));
+}).listen(PORT, () => console.log(`Pages build: http://localhost:${PORT}${BASE}  (Ctrl+C to stop)`)));

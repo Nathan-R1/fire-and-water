@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#14121f">
+  <title>Fire &amp; Water</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="hud">
+    <button id="back" type="button" aria-label="Back to menu" title="Back to menu">←</button>
+    <span id="status">Connecting…</span>
+    <span id="hearts" hidden></span>
+    <span id="levelinfo"><button id="levelbtn" type="button" title="Choose a level (L)"><b id="levelnum">–</b> <span id="levelname"></span> ▾</button> · <span id="timer">0:00</span> · <span id="gemcount"></span></span>
+    <span class="hud-right">
+      <span id="ping" title="Round trip to the server"></span>
+      <button id="swap" type="button" aria-label="Switch character" title="Switch character (Tab)">⇄</button>
+      <span class="settings-wrap">
+        <button id="settingsbtn" type="button" aria-label="Settings" aria-haspopup="true" aria-expanded="false" title="Settings">⚙</button>
+        <div id="settings" role="menu" hidden>
+          <button id="restart" type="button" role="menuitem" hidden>↺ Restart level</button>
+          <button id="fullscreen" type="button" role="menuitem" hidden>⛶ Fullscreen</button>
+          <button id="keysbtn" type="button" role="menuitem">⌨ List keybinds</button>
+          <button id="share" type="button" role="menuitem">🔗 Share room <b id="code">----</b></button>
+          <button id="devskip" type="button" role="menuitem" hidden>⏭ Skip room (dev)</button>
+          <button id="devgoto" type="button" role="menuitem" hidden>⤵ Go to room… (dev)</button>
+          <button id="devreroll" type="button" role="menuitem" hidden>🎲 Reroll room (dev)</button>
+          <button id="devinvincible" type="button" role="menuitem" hidden>🛡 Invincible (dev)</button>
+        </div>
+      </span>
+    </span>
+  </header>
+  <div id="bar" hidden></div>
+  <div id="tip" hidden></div>
+
+  <main id="stage">
+    <canvas id="game"></canvas>
+    <div id="banner" hidden></div>
+    <div id="mapview" hidden></div>
+    <div id="over" hidden></div>
+    <div id="levelpicker" hidden>
+      <div class="picker-head"><b id="pickertitle">Choose a level</b><button id="pickerclose" type="button" aria-label="Close">✕</button></div>
+      <div id="levellist"></div>
+    </div>
+    <div id="keys" hidden>
+      <div class="picker-head"><b>Keybinds</b><button id="keysclose" type="button" aria-label="Close">✕</button></div>
+      <table class="keys">
+        <tr><th>← → / A D</th><td>Move</td></tr>
+        <tr><th>↑ / W / Space</th><td>Jump</td></tr>
+        <tr><th>Tab / Q</th><td>Switch character</td></tr>
+        <tr><th>R</th><td>Restart level</td></tr>
+        <tr><th>L</th><td>Choose a level</td></tr>
+        <tr><th>K</th><td>Show this list</td></tr>
+        <tr><th>Esc</th><td>Close menus</td></tr>
+        <tr class="sep"><th colspan="2">Challenge mode</th></tr>
+        <tr><th>E / Left Shift</th><td>Use active item (slot 1)</td></tr>
+        <tr><th>F</th><td>Use active item (slot 2)</td></tr>
+        <tr><th>Z / C</th><td>Switch slot 1 item</td></tr>
+        <tr><th>Shift+Z / Shift+C</th><td>Switch slot 2 item</td></tr>
+      </table>
+      <p class="keys-note">Left Shift uses your item when released. On touch, tap an item button to use it and swipe it left or right to switch.</p>
+    </div>
+  </main>
+
+  <div id="controls" hidden>
+    <div id="dpad" aria-label="Move">
+      <span class="ctl" data-dir="-1">◀</span>
+      <span class="ctl" data-dir="1">▶</span>
+    </div>
+    <div class="right-ctl">
+      <button id="use2" class="ctl" type="button" aria-label="Use item (slot 2)" hidden></button>
+      <button id="use" class="ctl" type="button" aria-label="Use item" hidden></button>
+      <button id="jump" class="ctl" type="button" aria-label="Jump">▲</button>
+    </div>
+  </div>
+
+  <script src="local.js"></script>
+  <script src="shared/physics.js"></script>
+  <script src="shared/bonuses.js"></script>
+  <script src="shared/enemies.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>

@@ -20,7 +20,8 @@ function makeRoom(code, msg) {
     const saved = Save.loadRun(game, code);
     if (saved) return saved;
   }
-  const bag = Cat.BAG_BY_ID[msg.bag] ? msg.bag : 'classic';
+  const ids = Cat.BAGS.map((b) => b.id);
+  const bag = Cat.BAG_BY_ID[msg.bag] && Save.bagUnlocked(ids, msg.bag) ? msg.bag : 'classic'; // (a locked bag: Classic)
   const diff = Math.min(Number(msg.diff) | 0, Save.highestUnlocked(bag, Cat.DIFFICULTIES.length));
   return game.createRoom(code, { mode: 'solo', bag, diff });
 }
@@ -34,7 +35,8 @@ function onSync(entry) {
   else Save.saveRun(game.PROTOCOL, s);
 }
 
-const host = createHost({ dev: false, makeRoom, onSync, log: (where, e) => console.error(`[rummy] ${where}:`, e) });
+// dev: the debug options in ⚙ (win this combat, +50 coins, any power string)
+const host = createHost({ dev: true, makeRoom, onSync, log: (where, e) => console.error(`[rummy] ${where}:`, e) });
 
 // The stand-in for socket.io's client: same on / emit, delivered a moment later (as a network
 // would), so nothing runs inside another handler.
