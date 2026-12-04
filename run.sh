@@ -19,6 +19,8 @@ Usage: ./run.sh [option]
   --restart     Stop it, then start it again (picks up server code changes)
   --status      Say whether it's running, for how long, and whether server code
                 changed since it started (then it needs --restart)
+  --pages       Build the GitHub Pages site (single player, browser only) into docs/
+                and serve it at http://localhost:4000/fire-and-water/ (foreground)
   --help, -h    Show this help
 
 The server runs with DEV=1 (enables the Skip room button). It reads .env if there is
@@ -144,6 +146,7 @@ case "${1:-}" in
   --stop) stop ;;
   --restart) stop; start ;;
   --status) status ;;
+  --pages) exec node "$DIR/tools/serve-pages.js" ;;
   -h|--help) usage ;;
   *) echo "Unknown option: $1" >&2; echo >&2; usage >&2; exit 1 ;;
 esac

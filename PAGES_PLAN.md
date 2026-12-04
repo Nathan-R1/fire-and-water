@@ -84,16 +84,14 @@ snapshots). The clients' prediction and interpolation code keeps working (latenc
 
 ## 5. Build and deploy
 
-- `tools/build-pages.js` (Node, esbuild as a dev dependency) writes the site to `_site/`:
-  - copies `public/` and each `games/<g>/public` and `shared` folder;
-  - bundles each game's worker;
-  - writes `config.js` (`PAGES = true`, `BASE`);
-  - swaps the socket script tag in each game's `index.html` for `lib/local/socket.js`.
-- **GitHub Actions** (`.github/workflows/pages.yml`):
-  - on push to `pages` (later `main`): `npm ci`, `npm test`, `node tools/build-pages.js`;
-  - `actions/upload-pages-artifact` with `_site/`, then `actions/deploy-pages`;
-  - repository settings: Pages, with source set to **GitHub Actions**.
-- `./run.sh --pages` builds `_site/` and serves it statically, for trying the Pages build locally.
+- `tools/build-pages.js` (`npm run pages`, Node with esbuild as a dev dependency) writes the site into `docs/`:
+  - copies `public/` and each game's `public` and `shared` folders;
+  - bundles each game's host;
+  - swaps the socket.io script tag in each game's `index.html` for the bundled host.
+- **No workflow.** The built `docs/` is committed on the `pages` branch, and GitHub Pages serves it as it is.
+  - Repository settings: Pages → Deploy from a branch → `pages` / `/docs`.
+  - After changing a game: run `npm run pages`, then commit `docs/` with the change.
+- `./run.sh --pages` builds `docs/` and serves it at `localhost:4000/fire-and-water/`, the same sub-path as on GitHub.
 
 ## 6. Tests
 
@@ -102,12 +100,12 @@ snapshots). The clients' prediction and interpolation code keeps working (latenc
 - One smoke test per game:
   - build the worker bundle and run it in Node's `worker_threads`;
   - drive it through `LocalSocket`: join solo, make one move, get a `state`.
-- A path check: `_site/` must not reference `/socket.io/` or a root-absolute game path.
+- A path check: the built site must not reference `/socket.io/` or a root-absolute game path.
 
 ## 7. Steps, in order
 
 1. `host.js` split for Rummy Club (simplest: turn-based); `index.js` becomes the socket.io adapter; tests green.
-2. `lib/local/socket.js` and `lib/local/worker.js`; build script; Rummy Club playable from `_site/` (solo, and with the AI).
+2. `lib/local/socket.js` and `lib/local/worker.js`; build script; Rummy Club playable from the built site.
 3. Splash `PAGES` mode and relative paths; GitHub Actions deploy; the first Pages release with Rummy Club only.
 4. Baggage Battle: `host.js` split, belts index, worker bundle.
 5. Fire & Water: `host.js` split, levels index, `shared/levelcheck.js`, db stub, both roles in one tab.
@@ -120,8 +118,29 @@ theirs, reusing the same `host.js`. It still needs a signalling step: a small pu
 broker (e.g. PeerJS) or copy-pasted connection codes. Decide separately. Single player
 doesn't need it.
 
-## Open questions
+## Decisions
 
-- Should Pages deploy from `pages` only for now, then from `main` once it's stable?
-- For Rummy Club on Pages, offer solo and co-op-with-AI, or solo only?
-- Is a `localStorage` save of a Rummy run in progress wanted in the first release?
+- **Pages publishes from the `pages` branch, `/docs` folder.** There's no workflow (the token can't push one); `docs/` is built with `npm run pages` and committed.
+- **Rummy Club on Pages is solo only.**
+- **Saved in the browser** (`games/rummy-club/pages/save.js`):
+  - the run in progress, after every move, so a reload or "Continue run" picks it up exactly, dice included;
+  - each bag's best difficulty won.
+- **Difficulty unlocks per bag:**
+  - Sofa is always open;
+  - each next level opens once the one before it has been won with that bag;
+  - a locked level asked for in the URL falls back to the highest open one.
+
+## Status
+
+- [x] Step 1: Rummy Club's `server/host.js` (rooms and messages, transport-agnostic); `index.js` is now the socket.io adapter over it.
+- [x] Step 2, done in-page rather than in a Worker:
+  - Rummy Club is turn-based and light, and the page can use `localStorage` directly; a Worker can't.
+  - `games/rummy-club/pages/local.js` is the stand-in `io()` plus the host.
+  - esbuild bundles it into `rummy/local.js`.
+- [x] Step 3:
+  - Pages splash (`pages/`): Rummy Club with Continue, then bag, then difficulty with 🔒 and 🏆;
+  - relative menu links in the client;
+  - `npm run pages` builds `docs/`;
+  - `./run.sh --pages` to try it at `localhost:4000/fire-and-water/`.
+- [ ] Step 4: Baggage Battle (a Worker: real-time).
+- [ ] Step 5: Fire & Water (a Worker: real-time).

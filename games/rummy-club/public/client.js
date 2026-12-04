@@ -8,11 +8,16 @@
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
-  if (!/^[A-Z0-9]{4,8}$/.test(code)) { location.replace('/#rc'); return; }
-  const startMode = params.get('mode') === 'solo' ? 'solo' : 'coop';
+  // the menu: one level up (online /rummy/ → /, on Pages …/rummy/ → …/)
+  const MENU = '../#rc';
+  // no server (the GitHub Pages build): solo only, nothing to share
+  const LOCAL = !!self.RC_LOCAL;
+  if (!/^[A-Z0-9]{4,8}$/.test(code)) { location.replace(MENU); return; }
+  const startMode = LOCAL || params.get('mode') === 'solo' ? 'solo' : 'coop';
+  if (LOCAL) $('share').hidden = true;
   $('code').textContent = code;
   $('endless').addEventListener('click', () => socket.emit('endless'));
-  for (const id of ['back', 'menu']) $(id).addEventListener('click', () => { location.href = '/#rc'; });
+  for (const id of ['back', 'menu']) $(id).addEventListener('click', () => { location.href = MENU; });
   $('share').addEventListener('click', async () => {
     const url = `${location.origin}/?room=${code}`;
     try { await navigator.clipboard.writeText(url); flash('Link copied'); } catch { prompt('Room link', url); }

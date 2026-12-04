@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
+    "pages": "node tools/build-pages.js",
     "levels": "node games/fire-and-water/tools/levelcheck.js",
     "belts": "node games/baggage-battle/tools/beltcheck.js"
   },
