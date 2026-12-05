@@ -362,13 +362,20 @@
           { id: "gold", icon: "$", name: "Gold", desc: "+2 coins if it's on the board when you win the combat." },
           { id: "glass", icon: "\u25C7", name: "Glass", desc: "Counts as any colour, and \xD72 mult for the meld it's in. 1 in 4 chance it shatters after a combat it was played in." },
           { id: "plastic", icon: "\u25A2", name: "Plastic", desc: "Counts as any colour." },
-          { id: "starting", icon: "\u2B50", name: "Starting", desc: "Always dealt into your or your partner's opening hand (a random pick if there are more than fit)." }
+          { id: "starting", icon: "\u2B50", name: "Starting", desc: "Always dealt into your or your partner's opening hand (a random pick if there are more than fit)." },
+          // for action chips only (action: true); rare ones come up less often in Enhance
+          { id: "replay", action: true, icon: "\u21BA", name: "Replay", desc: "Action chips only. The first time you use it in a combat, it goes back into the bag instead of being used up." },
+          { id: "fire", action: true, icon: "\u2668", name: "Fire", desc: "Action chips only. +0.5 Momentum when you use it." },
+          { id: "exploding", action: true, rare: true, icon: "\u{1F4A5}", name: "Exploding", desc: "Action chips only. When you use it, pick a chip in your hand to take out of your bag for good." },
+          { id: "growth", action: true, rare: true, icon: "\u{1F331}", name: "Growth", desc: "Action chips only. When you use it, draw until your hand is full (no draws spent, Momentum kept)." }
         ];
+        const enhFits = (enhId, ch) => enhId === "starting" || !!(ENHANCEMENTS.find((e) => e.id === enhId) || {}).action === !!(ch && ch.action);
+        const RARE_ENH_CHANCE = 0.3;
         const ACTIONS = [
           { id: "tutor", cost: 5, icon: "\u{1F50E}", name: "Tutor", desc: "Pick any chip left in the bag and take it into your hand." },
           { id: "scout", cost: 4, icon: "\u{1F52D}", name: "Scout", desc: "Look at the top 5 chips of the bag and take 1." },
           { id: "refresh", cost: 3, icon: "\u{1F504}", name: "Refresh", desc: "Put up to 3 chips from your hand back in the bag and draw that many. Select them with it, then Use." },
-          { id: "stoke", cost: 4, icon: "\u{1F525}", name: "Stoke", desc: "+0.3 Momentum." },
+          { id: "stoke", cost: 4, icon: "\u{1F525}", name: "Stoke", desc: "+0.5 Momentum." },
           { id: "clone", cost: 5, icon: "\u{1FA9E}", name: "Clone", desc: "A copy of a chip in your hand, for this combat only. Select the chip with it, then Use." }
         ];
         const BOSSES = [
@@ -462,6 +469,8 @@
           LEVELALL,
           LEVELALL_CHANCE,
           ENHANCEMENTS,
+          enhFits,
+          RARE_ENH_CHANCE,
           ACTIONS,
           BOSSES,
           ACTION_BY_ID: byId(ACTIONS),
@@ -625,7 +634,7 @@
       var Cat = require_catalogue();
       var { rng } = require_rng();
       var Bot = require_bot();
-      var PROTOCOL = 12;
+      var PROTOCOL = 13;
       var ROLES = ["p1", "p2"];
       var HAND = 14;
       var MAX_HAND = 15;
@@ -700,7 +709,7 @@
         }
         room.coins = bagRule(room, "coins") || 0;
         if (room.bagType === "gilded") {
-          const enh = Cat.ENHANCEMENTS.map((e) => e.id).filter((e) => e !== "starting");
+          const enh = Cat.ENHANCEMENTS.filter((e) => !e.action && e.id !== "starting").map((e) => e.id);
           shuffle(room, room.bag.filter((id) => !room.chips[id].wild)).slice(0, 8).forEach((id) => {
             room.chips[id].enh = enh[Math.floor(room.rand() * enh.length)];
           });
@@ -785,7 +794,7 @@
         ev(room, "combat", { ante: room.ante, blind: room.blind, target: room.combat.target, boss: bossActive(room), first, spiked });
         heartbreak(room);
       }
-      var myTurn = (room, role) => room.phase === "combat" && room.combat.turn === role && !room.combat.putBack;
+      var myTurn = (room, role) => room.phase === "combat" && room.combat.turn === role && !room.combat.putBack && !room.combat.explode;
       function heartbreak(room) {
         const c = room.combat;
         c.off = null;
@@ -986,7 +995,7 @@
             break;
           }
           case "stoke":
-            c.momentum = Math.round((c.momentum + 0.3) * 10) / 10;
+            c.momentum = Math.round((c.momentum + 0.5) * 10) / 10;
             break;
           case "clone": {
             const t = room.chips[msg.target];
@@ -999,8 +1008,29 @@
             return false;
         }
         hand.splice(hand.indexOf(ch.id), 1);
-        c.used.push(ch.id);
-        ev(room, "action", { role, action: ch.action });
+        const e = ch.enh;
+        if (e === "fire") c.momentum = Math.round((c.momentum + 0.5) * 10) / 10;
+        if (e === "growth") while (hand.length < maxHand(room) && c.pile.length) hand.push(c.pile.shift());
+        c.replayed = c.replayed || [];
+        if (e === "replay" && !c.replayed.includes(ch.id)) {
+          c.replayed.push(ch.id);
+          c.pile.splice(Math.floor(room.rand() * (c.pile.length + 1)), 0, ch.id);
+        } else c.used.push(ch.id);
+        if (e === "exploding" && hand.length && room.bag.length > minBag(room)) c.explode = role;
+        ev(room, "action", { role, action: ch.action, enh: e || null });
+        return true;
+      }
+      function explodePick(room, role, id) {
+        const c = room.combat;
+        if (room.phase !== "combat" || c.explode !== role) return false;
+        if (id !== null && id !== void 0) {
+          const hand = c.hands[role];
+          if (!hand.includes(id)) return false;
+          hand.splice(hand.indexOf(id), 1);
+          room.bag = room.bag.filter((x) => x !== id);
+          ev(room, "exploded", { role, chip: { ...room.chips[id] } });
+        }
+        c.explode = null;
         return true;
       }
       function scoutPick(room, role, id) {
@@ -1099,7 +1129,7 @@
         if (id === "bigcatch") room.catchAt = room.counts.bigflush || 0;
         if (Chips.EFFECTS[id]) room.powerAt[id] = Chips.EFFECTS[id].types.reduce((a, t) => a + (room.counts[t] || 0), 0);
       }
-      var offerEnh = (room) => shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id)).slice(0, 2);
+      var offerEnh = (room) => shuffle(room, Cat.ENHANCEMENTS.filter((e) => !e.rare || room.rand() < Cat.RARE_ENH_CHANCE).map((e) => e.id)).slice(0, 2);
       function dropPower(room, id) {
         room.rack = room.rack.filter((x) => x !== id);
         room.permanent = room.permanent.filter((x) => x !== id);
@@ -1201,7 +1231,7 @@
           pk.options = ids.map((id) => ({ power: id, ...rollFlags(room) }));
           return true;
         }
-        const enh = shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id));
+        const enh = shuffle(room, Cat.ENHANCEMENTS.filter((e) => !e.action).map((e) => e.id));
         const pick = (list) => list[Math.floor(room.rand() * list.length)];
         pk.options = Array.from({ length: n }, (_, k) => k).map((k) => {
           const roll = room.rand();
@@ -1249,7 +1279,7 @@
             break;
           case "enhance":
             if (!offer.enh.includes(msg.arg)) return false;
-            if (ch.action && msg.arg !== "starting") return false;
+            if (!Cat.enhFits(msg.arg, ch)) return false;
             ch.enh = msg.arg;
             break;
           default:
@@ -1333,7 +1363,7 @@
       }
       function botDue(room) {
         const c = room.combat;
-        if (room.phase !== "combat" || !c || c.scout) return null;
+        if (room.phase !== "combat" || !c || c.scout || c.explode) return null;
         const r = c.putBack || c.turn;
         return room.players[r] && room.players[r].bot ? r : null;
       }
@@ -1461,6 +1491,7 @@
             // what's left in the bag (sorted, never in order): for Tutor, and to plan with
             left: c.pile.map(chip).sort((a, b) => (a.action ? 1 : 0) - (b.action ? 1 : 0) || a.wild - b.wild || String(a.c).localeCompare(String(b.c)) || a.n - b.n),
             scout: c.scout && c.scout.role === role ? c.scout.ids.map(chip) : null,
+            explode: c.explode === role,
             putBack: c.putBack,
             maxHand: maxHand(room),
             counts: { ...c.counts },
@@ -1507,6 +1538,7 @@
         showHand,
         useAction,
         scoutPick,
+        explodePick,
         winCombat,
         buyPower,
         pickStarter,
@@ -1646,8 +1678,12 @@
           on("undo", mine(() => game.undo(entry.state, role)));
           on("ai", mine((on2) => game.setBot(entry.state, role, !!on2)));
           on("show", mine(() => game.showHand(entry.state, role)));
-          on("use", mine((m) => rec(() => game.useAction(entry.state, role, m))()));
+          on("use", mine((m) => {
+            const ch = m && entry.state.chips[m.id];
+            (ch && ch.enh === "growth" ? clr : rec)(() => game.useAction(entry.state, role, m))();
+          }));
           on("scout-pick", mine((id) => clr(() => game.scoutPick(entry.state, role, id))()));
+          on("explode", mine((id) => rec(() => game.explodePick(entry.state, role, id === null ? null : Number(id)))()));
           on("buy", mine((m) => m && typeof m === "object" ? game.buyPower(entry.state, role, m.i, m.type) : game.buyPower(entry.state, role, m)));
           on("sell", mine((id) => game.sell(entry.state, role, id)));
           on("starter", mine((k) => game.pickStarter(entry.state, role, Number(k))));

@@ -4,7 +4,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, ACTION_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
-  const PROTOCOL = 12;
+  const PROTOCOL = 13;
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
@@ -103,7 +103,7 @@
     }
     $('picker').hidden = false;
   }
-  $('pickerclose').addEventListener('click', () => { $('picker').hidden = true; $('pickerlist').classList.remove('chips'); });
+  $('pickerclose').addEventListener('click', () => { $('picker').hidden = true; $('pickerlist').classList.remove('chips'); if (exploding) { exploding = false; socket.emit('explode', null); } });
   // A picker of chips (Tutor, Scout, a chip pack): tap to pick, hold to see what one does.
   let pickArgs = null; // to re-sort an open chip picker after a swipe
   function pickChip(title, list, onPick, mustPick = false) {
@@ -268,7 +268,12 @@
     else if (e.type === 'withered') toastMore(`🥀 The Wither: ${e.types.map((t) => RCChips.TYPE_NAME[t]).join(', ')} lost a level`, 2000);
     else if (e.type === 'secondwind') flash('💨 Second Wind: 2 more draws', 1500);
     else if (e.type === 'passed') flash(e.to === me ? 'Your partner passed you a chip' : 'Chip passed', 1000);
-    else if (e.type === 'action') { const a = ACTION_BY_ID[e.action]; flash(`${e.role === me ? 'You' : 'Partner'} used ${a.icon} ${a.name}`, 1000); }
+    else if (e.type === 'action') {
+      const a = ACTION_BY_ID[e.action], x = e.enh && e.enh !== 'starting' ? ENH_BY_ID[e.enh] : null;
+      const what = { replay: 'back in the bag', fire: '+0.5 Momentum', exploding: 'take a chip out', growth: 'hand filled' }[e.enh];
+      flash(`${e.role === me ? 'You' : 'Partner'} used ${a.icon} ${a.name}${x ? `<br>${x.icon} ${x.name}: ${what}` : ''}`, x ? 1600 : 1000);
+    }
+    else if (e.type === 'exploded' && e.role !== me) flash(`💥 Partner took a chip out of the bag for good`, 1600);
   });
   function bumpScore() { const s = $('score'); s.classList.add('bump'); setTimeout(() => s.classList.remove('bump'), 250); }
   let msgTimer = null;
@@ -360,11 +365,14 @@
     // Scout: its top 5 are waiting for you to take one
     if (c && c.scout && !scouting) { scouting = true; pickChip('🔭 Scout: take one', c.scout, (id) => { scouting = false; socket.emit('scout-pick', id); }); }
     if (c && !c.scout) scouting = false;
+    // Exploding: pick a chip from your hand to take out of the bag for good (close: none)
+    if (c && c.explode && !exploding) { exploding = true; pickChip('💥 Exploding: tap a chip to take out of your bag for good (close to keep them all)', c.hand, (id) => { exploding = false; socket.emit('explode', id); }); }
+    if (c && !c.explode) exploding = false;
     // drew with a full hand: put one back (can't be closed: the turn waits for it)
     if (c && me && c.putBack === me && !puttingBack) { puttingBack = true; pickChip(`✋ Hand full (${c.maxHand}): put one chip back in the bag · swipe to sort`, c.hand, (id) => { puttingBack = false; socket.emit('put-back', id); }, true); }
     if (c && (!me || c.putBack !== me)) puttingBack = false;
   }
-  let workBase = null, scouting = false, puttingBack = false;
+  let workBase = null, scouting = false, puttingBack = false, exploding = false;
   function mergeHand() {
     const c = S.combat;
     const hand = new Set(c.hand.map((x) => x.id)), board = new Set(c.board.flat().map((x) => x.id));
@@ -1064,14 +1072,14 @@
     const verbs = { remove: 'take out of the bag for good', duplicate: 'copy', enhance: 'enhance' };
     const ok = {
       remove: () => (S.bag.length <= S.minBag ? `The bag can't go under ${S.minBag} chips` : null),
-      enhance: (ch) => (ch.action && !o.enh.includes('starting') ? 'Action chips can only be made Starting' : null),
+      enhance: (ch) => (o.enh.some((e) => RCCatalogue.enhFits(e, ch)) ? null : ch.action ? 'Action chips take Starting or an action enhancement (Replay, Fire, Exploding, Growth)' : 'That\'s for action chips only'),
     }[o.id];
     const deal = (o.deal || []).map((id) => S.bag.find((c) => c.id === id)).filter(Boolean);
     pickChip(`${x.icon} ${x.name}: tap one of these ${deal.length} to ${verbs[o.id]} · hold to see it`, deal, (id) => {
       const ch = S.bag.find((c) => c.id === id);
       const why = ok && ok(ch);
       if (why) return flash(why, 2500);
-      if (o.id === 'enhance') return pickFrom(`${x.icon} Enhance with…`, o.enh.filter((e) => !ch.action || e === 'starting').map((e) => ({ label: `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}: ${ENH_BY_ID[e].desc}`, value: e })), (e) => send(id, e));
+      if (o.id === 'enhance') return pickFrom(`${x.icon} Enhance with…`, o.enh.filter((e) => RCCatalogue.enhFits(e, ch)).map((e) => ({ label: `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}: ${ENH_BY_ID[e].desc}`, value: e })), (e) => send(id, e));
       send(id);
     });
   }

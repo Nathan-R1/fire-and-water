@@ -79,7 +79,15 @@
     { id: 'glass', icon: '◇', name: 'Glass', desc: 'Counts as any colour, and ×2 mult for the meld it\'s in. 1 in 4 chance it shatters after a combat it was played in.' },
     { id: 'plastic', icon: '▢', name: 'Plastic', desc: 'Counts as any colour.' },
     { id: 'starting', icon: '⭐', name: 'Starting', desc: 'Always dealt into your or your partner\'s opening hand (a random pick if there are more than fit).' },
+    // for action chips only (action: true); rare ones come up less often in Enhance
+    { id: 'replay', action: true, icon: '↺', name: 'Replay', desc: 'Action chips only. The first time you use it in a combat, it goes back into the bag instead of being used up.' },
+    { id: 'fire', action: true, icon: '♨', name: 'Fire', desc: 'Action chips only. +0.5 Momentum when you use it.' },
+    { id: 'exploding', action: true, rare: true, icon: '💥', name: 'Exploding', desc: 'Action chips only. When you use it, pick a chip in your hand to take out of your bag for good.' },
+    { id: 'growth', action: true, rare: true, icon: '🌱', name: 'Growth', desc: 'Action chips only. When you use it, draw until your hand is full (no draws spent, Momentum kept).' },
   ];
+  // an enhancement fits a chip: Starting fits any; the action ones only action chips; the rest only the others
+  const enhFits = (enhId, ch) => enhId === 'starting' || !!(ENHANCEMENTS.find((e) => e.id === enhId) || {}).action === !!(ch && ch.action);
+  const RARE_ENH_CHANCE = 0.3; // a rare enhancement is in the running for an Enhance offer this often
 
   // Action chips: in the bag like any chip; played on their own from your hand (tap, then
   // Use) for an effect. Using one doesn't end your turn, spend a draw or count as your
@@ -88,7 +96,7 @@
     { id: 'tutor', cost: 5, icon: '🔎', name: 'Tutor', desc: 'Pick any chip left in the bag and take it into your hand.' },
     { id: 'scout', cost: 4, icon: '🔭', name: 'Scout', desc: 'Look at the top 5 chips of the bag and take 1.' },
     { id: 'refresh', cost: 3, icon: '🔄', name: 'Refresh', desc: 'Put up to 3 chips from your hand back in the bag and draw that many. Select them with it, then Use.' },
-    { id: 'stoke', cost: 4, icon: '🔥', name: 'Stoke', desc: '+0.3 Momentum.' },
+    { id: 'stoke', cost: 4, icon: '🔥', name: 'Stoke', desc: '+0.5 Momentum.' },
     { id: 'clone', cost: 5, icon: '🪞', name: 'Clone', desc: 'A copy of a chip in your hand, for this combat only. Select the chip with it, then Use.' },
   ];
 
@@ -200,7 +208,7 @@
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
-    PRICES_ON, price, SERVICE_DEAL, STARTER, POWER, LEVELUP, LEVELUP_CHANCE, LEVELALL, LEVELALL_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK, TIMER,
+    PRICES_ON, price, SERVICE_DEAL, STARTER, POWER, LEVELUP, LEVELUP_CHANCE, LEVELALL, LEVELALL_CHANCE, ENHANCEMENTS, enhFits, RARE_ENH_CHANCE, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK, TIMER,
     DIFFICULTIES, DIFF, atLeast, INTEREST, interest, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD, drawCoins,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,
