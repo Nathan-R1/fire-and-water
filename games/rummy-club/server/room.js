@@ -8,7 +8,7 @@ const Cat = require('../shared/catalogue');
 const { rng } = require('./rng');
 const Bot = require('./bot');
 
-const PROTOCOL = 12;
+const PROTOCOL = 13;
 const ROLES = ['p1', 'p2'];
 const HAND = 14;
 const MAX_HAND = 15; // draw at (or over) this and you put a chip back in the bag after
@@ -67,7 +67,7 @@ function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 
   room.coins = bagRule(room, 'coins') || 0;
   // Gilded: 8 random number chips start enhanced (not Starting: that's the wilds' job)
   if (room.bagType === 'gilded') {
-    const enh = Cat.ENHANCEMENTS.map((e) => e.id).filter((e) => e !== 'starting');
+    const enh = Cat.ENHANCEMENTS.filter((e) => !e.action && e.id !== 'starting').map((e) => e.id);
     shuffle(room, room.bag.filter((id) => !room.chips[id].wild)).slice(0, 8).forEach((id) => { room.chips[id].enh = enh[Math.floor(room.rand() * enh.length)]; });
   }
   // a steadier opening: a Starting wild in each player's opening hand (solo 1, co-op both).
@@ -142,7 +142,8 @@ function startCombat(room) {
   heartbreak(room);
 }
 
-const myTurn = (room, role) => room.phase === 'combat' && room.combat.turn === role && !room.combat.putBack;
+// (an Exploding pick waiting holds everything else up)
+const myTurn = (room, role) => room.phase === 'combat' && room.combat.turn === role && !room.combat.putBack && !room.combat.explode;
 
 // The next player's turn (your partner, if they're here). The Tax: every 3rd turn costs a draw.
 // The Heartbreaker: a random power string off for this turn (none to pick: nothing off)
@@ -359,8 +360,34 @@ function useAction(room, role, msg) {
     default: return false;
   }
   hand.splice(hand.indexOf(ch.id), 1);
-  c.used.push(ch.id);
-  ev(room, 'action', { role, action: ch.action });
+  // its enhancement, on top of what it does
+  const e = ch.enh;
+  if (e === 'fire') c.momentum = Math.round((c.momentum + 0.5) * 10) / 10; // Fire: +0.5 Momentum
+  if (e === 'growth') while (hand.length < maxHand(room) && c.pile.length) hand.push(c.pile.shift()); // Growth: a full hand, free
+  // Replay: the first use in a combat puts it back in the bag (anywhere); after that, used up
+  c.replayed = c.replayed || [];
+  if (e === 'replay' && !c.replayed.includes(ch.id)) {
+    c.replayed.push(ch.id);
+    c.pile.splice(Math.floor(room.rand() * (c.pile.length + 1)), 0, ch.id);
+  } else c.used.push(ch.id);
+  // Exploding: now pick a chip in your hand to take out of the bag for good
+  if (e === 'exploding' && hand.length && room.bag.length > minBag(room)) c.explode = role;
+  ev(room, 'action', { role, action: ch.action, enh: e || null });
+  return true;
+}
+
+// Exploding: the chip picked leaves your hand and the bag for good (null: none).
+function explodePick(room, role, id) {
+  const c = room.combat;
+  if (room.phase !== 'combat' || c.explode !== role) return false;
+  if (id !== null && id !== undefined) {
+    const hand = c.hands[role];
+    if (!hand.includes(id)) return false;
+    hand.splice(hand.indexOf(id), 1);
+    room.bag = room.bag.filter((x) => x !== id);
+    ev(room, 'exploded', { role, chip: { ...room.chips[id] } });
+  }
+  c.explode = null;
   return true;
 }
 
@@ -470,7 +497,8 @@ function addPower(room, id, flags = {}) {
   if (id === 'bigcatch') room.catchAt = room.counts.bigflush || 0; // counts from now
   if (Chips.EFFECTS[id]) room.powerAt[id] = Chips.EFFECTS[id].types.reduce((a, t) => a + (room.counts[t] || 0), 0);
 }
-const offerEnh = (room) => shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id)).slice(0, 2);
+// Enhance's 2 enhancements: the rare ones (Exploding, Growth) only sometimes in the running
+const offerEnh = (room) => shuffle(room, Cat.ENHANCEMENTS.filter((e) => !e.rare || room.rand() < Cat.RARE_ENH_CHANCE).map((e) => e.id)).slice(0, 2);
 // Two random services, each good for one use; an Enhance comes with its 2 enhancements to choose from.
 // A power string leaves the rack (sold or broken).
 function dropPower(room, id) {
@@ -580,7 +608,7 @@ function openPack(room, role, i) {
     return true;
   }
   // each of the 3: an action chip (1 in 4), a wild (1 in 10), or an enhanced number chip
-  const enh = shuffle(room, Cat.ENHANCEMENTS.map((e) => e.id));
+  const enh = shuffle(room, Cat.ENHANCEMENTS.filter((e) => !e.action).map((e) => e.id)); // (number chips: not the action ones)
   const pick = (list) => list[Math.floor(room.rand() * list.length)];
   pk.options = Array.from({ length: n }, (_, k) => k).map((k) => {
     const roll = room.rand();
@@ -630,7 +658,7 @@ function service(room, role, msg) {
     case 'duplicate': room.bag.push(newChip(room, { n: ch.n, c: ch.c, wild: ch.wild, enh: ch.enh === 'starting' ? null : ch.enh, action: ch.action, plus: ch.plus || 0 }).id); break;
     case 'enhance':
       if (!offer.enh.includes(msg.arg)) return false;
-      if (ch.action && msg.arg !== 'starting') return false; // an action chip can only be made Starting
+      if (!Cat.enhFits(msg.arg, ch)) return false; // action chips: Starting or an action one; the rest: not those
       ch.enh = msg.arg;
       break;
     default: return false;
@@ -719,7 +747,7 @@ function setBot(room, role, on) {
 // The AI has something to do: its turn, or a chip to put back.
 function botDue(room) {
   const c = room.combat;
-  if (room.phase !== 'combat' || !c || c.scout) return null;
+  if (room.phase !== 'combat' || !c || c.scout || c.explode) return null;
   const r = c.putBack || c.turn;
   return room.players[r] && room.players[r].bot ? r : null;
 }
@@ -828,6 +856,7 @@ function snapshot(room, role) {
       // what's left in the bag (sorted, never in order): for Tutor, and to plan with
       left: c.pile.map(chip).sort((a, b) => (a.action ? 1 : 0) - (b.action ? 1 : 0) || (a.wild - b.wild) || String(a.c).localeCompare(String(b.c)) || (a.n - b.n)),
       scout: c.scout && c.scout.role === role ? c.scout.ids.map(chip) : null,
+      explode: c.explode === role,
       putBack: c.putBack, maxHand: maxHand(room), counts: { ...c.counts },
       off: c.off || null, freeDraw: c.freeDraw, drawCost: bossActive(room) === 'miser' ? 2 : 1, canRecycle: has(room, 'recycler') && !c.recycled,
     };
@@ -840,5 +869,5 @@ function snapshot(room, role) {
 
 module.exports = {
   PROTOCOL, ROLES, HAND, MAX_HAND, minBag, MOMENTUM, createRoom, startCombat, join, leave, isEmpty, takeEvents, snapshot, rules,
-  goEndless, addPower, rackSlots, record, clearing, undo, setBot, botDue, botAct, endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, winCombat, buyPower, pickStarter, sell, openPack, pickPack, service, reroll, next,
+  goEndless, addPower, rackSlots, record, clearing, undo, setBot, botDue, botAct, endTurn, draw, putBack, pass, recycle, showHand, useAction, scoutPick, explodePick, winCombat, buyPower, pickStarter, sell, openPack, pickPack, service, reroll, next,
 };

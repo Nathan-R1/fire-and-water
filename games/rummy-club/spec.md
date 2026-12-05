@@ -222,6 +222,13 @@ to set later.
 | Glass | Counts as any colour, and ×2 mult for its meld; 1 in 4 chance it shatters (leaves the bag) after the combat |
 | Plastic | Counts as any colour |
 | Starting | Always dealt into your or your partner's opening hand; with more starting chips than fit (14 solo, 28 in co-op) a random pick |
+| Replay (action chips only) | The first time you use it in a combat it goes back into the bag (anywhere) instead of being used up |
+| Fire (action chips only) | +0.5 Momentum when you use it |
+| Exploding (action chips only, rare) | When you use it, pick a chip in your hand: it leaves the bag for good (or close to keep them all); nothing else happens until you've picked |
+| Growth (action chips only, rare) | When you use it, draw until your hand is full: no draws spent, Momentum kept |
+
+An action chip takes Starting or one of the action enhancements; a number chip or wild takes
+any of the others. The rare ones are in the running for an Enhance offer 30% of the time.
 
 ## 5b. Action chips
 

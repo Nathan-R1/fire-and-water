@@ -1274,3 +1274,51 @@ test('Level Up All: a rare shop offer that levels every meld type', () => {
   for (let seed = 1; seed <= 200; seed++) { const x = g.createRoom('L', { mode: 'solo', seed }); seen += g.offerPower ? g.offerPower(x, 2).filter((id) => id === 'levelall').length : 0; }
   if (g.offerPower) assert.ok(seen > 0 && seen < 60, `seen ${seen}`);
 });
+
+test('action chip enhancements: Replay, Fire, Exploding, Growth', () => {
+  // which enhancements fit which chips
+  const act = { action: 'stoke' }, num = { n: 5, c: 'r' };
+  assert.ok(Cat.enhFits('fire', act) && !Cat.enhFits('fire', num), 'the action ones: action chips only');
+  assert.ok(Cat.enhFits('bonus', num) && !Cat.enhFits('bonus', act), 'the rest: not action chips');
+  assert.ok(Cat.enhFits('starting', act) && Cat.enhFits('starting', num), 'Starting: any');
+  // Fire: +0.5 Momentum on top of Stoke's +0.3
+  let r = room('solo', 60);
+  let s = withAction(r, 'p1', 'stoke'); s.enh = 'fire';
+  const m = r.combat.momentum;
+  assert.ok(g.useAction(r, 'p1', { id: s.id }));
+  assert.equal(r.combat.momentum, Math.round((m + 0.8) * 10) / 10);
+  // Replay: the first use goes back in the bag, the second is used up
+  r = room('solo', 61);
+  s = withAction(r, 'p1', 'stoke'); s.enh = 'replay';
+  assert.ok(g.useAction(r, 'p1', { id: s.id }));
+  assert.ok(r.combat.pile.includes(s.id) && !r.combat.used.includes(s.id), 'back in the bag');
+  r.combat.pile.splice(r.combat.pile.indexOf(s.id), 1); r.combat.hands.p1.push(s.id);
+  assert.ok(g.useAction(r, 'p1', { id: s.id }));
+  assert.ok(r.combat.used.includes(s.id) && !r.combat.pile.includes(s.id), 'then used up');
+  // Growth: draws to a full hand, no draws spent
+  r = room('solo', 62);
+  s = withAction(r, 'p1', 'stoke'); s.enh = 'growth';
+  const draws = r.combat.drawsLeft;
+  assert.ok(g.useAction(r, 'p1', { id: s.id }));
+  assert.equal(r.combat.hands.p1.length, g.snapshot(r, 'p1').combat.maxHand);
+  assert.equal(r.combat.drawsLeft, draws);
+  // Exploding: pick a hand chip, it leaves the bag for good; nothing else until you have
+  r = room('solo', 63);
+  s = withAction(r, 'p1', 'stoke'); s.enh = 'exploding';
+  assert.ok(g.useAction(r, 'p1', { id: s.id }));
+  assert.equal(g.snapshot(r, 'p1').combat.explode, true);
+  assert.equal(g.draw(r, 'p1'), false, 'pick first');
+  const gone = r.combat.hands.p1[0];
+  assert.ok(g.explodePick(r, 'p1', gone));
+  assert.ok(!r.bag.includes(gone) && !r.combat.hands.p1.includes(gone));
+  assert.ok(g.draw(r, 'p1'), 'then play on');
+  // Enhance in the shop: an action enhancement only on an action chip
+  r = room('solo', 64); r.coins = 1e9; g.winCombat(r);
+  const actId = (() => { const c = { id: r.nextId++, n: null, c: null, wild: false, enh: null, action: 'tutor' }; r.chips[c.id] = c; r.bag.push(c.id); return c.id; })();
+  const numId = r.bag.find((x) => r.chips[x].n);
+  r.shop.services[0] = { id: 'enhance', used: false, deal: [actId, numId], enh: ['fire', 'bonus'] };
+  assert.equal(g.service(r, 'p1', { i: 0, id: numId, arg: 'fire' }), false, 'not on a number chip');
+  assert.equal(g.service(r, 'p1', { i: 0, id: actId, arg: 'bonus' }), false, 'not on an action chip');
+  assert.ok(g.service(r, 'p1', { i: 0, id: actId, arg: 'fire' }));
+  assert.equal(r.chips[actId].enh, 'fire');
+});
