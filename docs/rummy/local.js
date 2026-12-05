@@ -31,12 +31,8 @@
           ripple: { types: ["flush"], chips: 20, cgrow: 10 },
           deluge: { types: ["bigflush"], chips: 20, cgrow: 100 },
           shorthop: { types: ["run3"], mult: 5 },
-          foursteps: { types: ["run4"], mult: 5 },
-          longroad: { types: ["run5"], mult: 5 },
           threekind: { types: ["set3"], mult: 5 },
-          fourkind: { types: ["set4"], mult: 5 },
           flushfund: { types: ["flush"], mult: 5 },
-          flood: { types: ["bigflush"], mult: 5 },
           hopscotch: { types: ["run3"], x: 0.1 },
           staircase: { types: ["run4"], x: 0.1 },
           marathon: { types: ["run5"], x: 0.1 },
@@ -49,6 +45,20 @@
           setchips: { types: SETS, chips: 20 },
           runner: { types: RUNS, chips: 1, grow: 5 },
           collector: { types: SETS, chips: 1, grow: 5 }
+        };
+        const allChips = (t) => t.board.flat();
+        const COND = {
+          twoup: () => 2,
+          packedhouse: (t) => t.board.length >= 6 ? 5 : 0,
+          quiettable: (t) => t.board.length < 4 ? 5 : 0,
+          roomtospare: (t) => t.freeSlot ? 5 : 0,
+          natural: (t) => allChips(t).some((c) => c.wild) ? 0 : 5,
+          blackhand: (t) => t.hand.every((c) => c.c === "k" && !c.wild && !c.brick && !c.action) ? 10 : 0,
+          lightload: (t) => t.hand.length < 5 ? 10 : 0,
+          stockpile: (t) => 2 + 2 * Math.floor(allChips(t).length / 10),
+          lonewolf: (t) => t.board.length <= 2 ? 10 : 0,
+          pennies: (t) => 2 * allChips(t).filter((c) => !c.wild && c.n === 1).length,
+          heavypockets: (t) => t.hand.reduce((a, c) => a + chipValue(c), 0) >= 30 ? 5 : 0
         };
         const round2 = (x) => Math.round(x * 100) / 100;
         const playedSince = (id, prog) => EFFECTS[id].types.reduce((a, t) => a + ((prog.counts || {})[t] || 0), 0) - ((prog.at || {})[id] || 0);
@@ -63,7 +73,7 @@
           if (e.cgrow) return { chips: e.chips + e.cgrow * now, mult: 0, grows: true, combat: true };
           return { chips: e.chips || 0, mult: e.mult || 0 };
         }
-        function rulesFor(rack = [], bossId = null, prog = {}) {
+        function rulesFor(rack = [], bossId = null, prog = {}, table = null) {
           const has = (id) => rack.includes(id);
           const boss = has("dealerserror") ? null : bossId;
           const addChips = {}, addMult = {};
@@ -87,12 +97,16 @@
               addChips[t] += v.chips;
             }
           }
+          const tbl = { board: [], hand: [], freeSlot: false, ...table || {} };
+          const cond = rack.filter((id) => COND[id]).map((id) => ({ id, mult: COND[id](tbl) }));
+          for (const { mult } of cond) for (const t of TYPES) addMult[t] += mult;
           boardX = Math.round(boardX * 1e4) / 1e4;
           return {
             addChips,
             addMult,
             boardX,
             xs,
+            cond,
             levels: { ...prog.levels || {} },
             lucky7: has("lucky7"),
             wrap: has("wraparound"),
@@ -248,7 +262,7 @@
           for (let k = 0; k < (shape.bricks || 0); k++) bag.push(brick(nextId()));
           return bag;
         }
-        return { COLORS, COLOR_NAME, powerValue, crowdX, TYPES, TYPE_NAME, RUNS, SETS, LEVEL, EFFECTS, meldType, playedSince, typeMult, typeChips, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag, splatteredBag, brick };
+        return { COLORS, COLOR_NAME, COND, powerValue, crowdX, TYPES, TYPE_NAME, RUNS, SETS, LEVEL, EFFECTS, meldType, playedSince, typeMult, typeChips, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag, splatteredBag, brick };
       });
     }
   });
@@ -315,12 +329,20 @@
           { id: "dealerserror", rarity: "rare", cost: 8, icon: "\u{1F0CF}", name: "Dealer's Error", desc: "Boss rules don't apply." },
           // +5 mult to one meld type
           { id: "shorthop", rarity: "common", cost: 5, icon: "\u{1F407}", name: "Short Hop", desc: "Runs of 3: +5 mult." },
-          { id: "foursteps", rarity: "common", cost: 5, icon: "\u{1FA9C}", name: "Four Steps", desc: "Runs of 4: +5 mult." },
-          { id: "longroad", rarity: "common", cost: 5, icon: "\u{1F6E3}", name: "Long Road", desc: "Runs of 5 or more: +5 mult." },
           { id: "threekind", rarity: "common", cost: 5, icon: "\u{1F3B2}", name: "Three of a Kind", desc: "Sets of 3: +5 mult." },
-          { id: "fourkind", rarity: "common", cost: 5, icon: "\u{1F340}", name: "Four of a Kind", desc: "Sets of 4: +5 mult." },
           { id: "flushfund", rarity: "common", cost: 4, icon: "\u{1F4A7}", name: "Flush Fund", desc: "Flushes (3\u20134): +5 mult." },
-          { id: "flood", rarity: "common", cost: 4, icon: "\u{1F30A}", name: "Flood", desc: "Big flushes (5\u20136): +5 mult." },
+          // +mult to every meld, while the table is a certain way
+          { id: "twoup", rarity: "common", cost: 3, icon: "\u270C", name: "Two Up", desc: "+2 mult to every meld." },
+          { id: "packedhouse", rarity: "common", cost: 4, icon: "\u{1F3D8}", name: "Packed House", desc: "+5 mult to every meld while there are 6 or more melds on the board." },
+          { id: "quiettable", rarity: "common", cost: 4, icon: "\u{1FA91}", name: "Quiet Table", desc: "+5 mult to every meld while there are fewer than 4 melds on the board." },
+          { id: "roomtospare", rarity: "common", cost: 4, icon: "\u{1F532}", name: "Room to Spare", desc: "+5 mult to every meld while you have a free power string slot." },
+          { id: "natural", rarity: "common", cost: 4, icon: "\u{1F33F}", name: "Natural", desc: "+5 mult to every meld while there are no wilds on the board." },
+          { id: "blackhand", rarity: "uncommon", cost: 5, icon: "\u2660", name: "Black Hand", desc: "+10 mult to every meld while your hand holds only black chips." },
+          { id: "lightload", rarity: "uncommon", cost: 5, icon: "\u{1FAB6}", name: "Light Load", desc: "+10 mult to every meld while you hold fewer than 5 chips." },
+          { id: "stockpile", rarity: "uncommon", cost: 5, icon: "\u{1F4E6}", name: "Stockpile", desc: "+2 mult to every meld, +2 more for every 10 chips on the board." },
+          { id: "lonewolf", rarity: "uncommon", cost: 5, icon: "\u{1F43A}", name: "Lone Wolf", desc: "+10 mult to every meld while there are 2 or fewer melds on the board." },
+          { id: "pennies", rarity: "common", cost: 4, icon: "\u{1FA99}", name: "Pennies", desc: "+2 mult to every meld for each 1 on the board (wilds don't count)." },
+          { id: "heavypockets", rarity: "common", cost: 4, icon: "\u2696", name: "Heavy Pockets", desc: "+5 mult to every meld while the chips in your hand add up to 30 points or more." },
           // × the board, growing with one meld type
           { id: "hopscotch", rarity: "rare", cost: 7, icon: "\u{1F998}", name: "Hopscotch", desc: "\xD71 board mult, +0.1 for every run of 3 you play from now on." },
           { id: "staircase", rarity: "rare", cost: 7, icon: "\u{1F3D7}", name: "Staircase", desc: "\xD71 board mult, +0.1 for every run of 4 you play from now on." },
@@ -739,7 +761,15 @@
       var has = (room, id) => room.rack.includes(id) && !(room.combat && room.combat.off === id);
       var activeRack = (room) => room.rack.filter((id) => !(room.combat && room.combat.off === id));
       var bossNow = (room) => room.blind === 2 ? room.bosses[room.ante] : null;
-      var rules = (room) => Chips.rulesFor(activeRack(room), bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, combatCounts: room.combat ? room.combat.counts : {} });
+      var table = (room) => {
+        const c = room.combat;
+        return {
+          board: c ? c.board.map((m) => m.map((id) => room.chips[id])) : [],
+          hand: c && c.hands[c.turn] ? c.hands[c.turn].map((id) => room.chips[id]) : [],
+          freeSlot: room.rack.length < rackSlots(room)
+        };
+      };
+      var rules = (room) => Chips.rulesFor(activeRack(room), bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, combatCounts: room.combat ? room.combat.counts : {} }, table(room));
       var bossActive = (room) => has(room, "dealerserror") ? null : bossNow(room);
       var seated = (room, r) => !!(room.players[r].socketId || room.players[r].bot);
       var present = (room) => room.roles.filter((r) => seated(room, r));
