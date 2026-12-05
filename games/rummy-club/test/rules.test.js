@@ -414,7 +414,7 @@ test('chip packs can hold action chips; an action chip can only be enhanced as S
   }
   assert.ok(found && found.action, 'an action chip turned up in a pack');
   const a = found;
-  r.shop.services = [{ id: 'enhance', used: false, deal: [a.id], enh: ['bonus', 'starting'] }, { id: 'enhance', used: false, deal: [a.id], enh: ['bonus', 'starting'] }];
+  r.shop.services = [{ id: 'enhance', used: false, deal: [a.id], enh: ['bonus', 'starting'], enhAction: ['bonus', 'starting'] }, { id: 'enhance', used: false, deal: [a.id], enh: ['bonus', 'starting'], enhAction: ['bonus', 'starting'] }];
   assert.equal(g.service(r, 'p1', { i: 0, id: a.id, arg: 'bonus' }), false);
   assert.ok(g.service(r, 'p1', { i: 0, id: a.id, arg: 'starting' }));
   r.shop.services = [{ id: 'nudge', used: false }];
@@ -1399,9 +1399,17 @@ test('action chip enhancements: Replay, Fire, Exploding, Growth', () => {
   r = room('solo', 64); r.coins = 1e9; g.winCombat(r);
   const actId = (() => { const c = { id: r.nextId++, n: null, c: null, wild: false, enh: null, action: 'tutor' }; r.chips[c.id] = c; r.bag.push(c.id); return c.id; })();
   const numId = r.bag.find((x) => r.chips[x].n);
-  r.shop.services[0] = { id: 'enhance', used: false, deal: [actId, numId], enh: ['fire', 'bonus'] };
+  r.shop.services[0] = { id: 'enhance', used: false, deal: [actId, numId], enh: ['fire', 'bonus'], enhAction: ['fire', 'bonus'] };
   assert.equal(g.service(r, 'p1', { i: 0, id: numId, arg: 'fire' }), false, 'not on a number chip');
   assert.equal(g.service(r, 'p1', { i: 0, id: actId, arg: 'bonus' }), false, 'not on an action chip');
   assert.ok(g.service(r, 'p1', { i: 0, id: actId, arg: 'fire' }));
   assert.equal(r.chips[actId].enh, 'fire');
+  // every Enhance offers 2 that fit a number chip and 2 that fit an action chip
+  for (let k = 0; k < 200; k++) {
+    g.reroll(r, 'p1'); r.coins = 1e9;
+    for (const o of r.shop.services.filter((x) => x.id === 'enhance')) {
+      assert.equal(o.enh.filter((e) => Cat.enhFits(e, { n: 6, c: 'k' })).length, 2, o.enh.join());
+      assert.equal(o.enhAction.filter((e) => Cat.enhFits(e, { action: 'tutor' })).length, 2, o.enhAction.join());
+    }
+  }
 });
