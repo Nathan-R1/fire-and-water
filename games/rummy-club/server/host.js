@@ -115,8 +115,10 @@ function createHost(opts = {}) {
     on('undo', mine(() => game.undo(entry.state, role)));
     on('ai', mine((on) => game.setBot(entry.state, role, !!on)));
     on('show', mine(() => game.showHand(entry.state, role)));
-    on('use', mine((m) => rec(() => game.useAction(entry.state, role, m))()));
+    // (Growth draws chips, so like a draw it can't be undone)
+    on('use', mine((m) => { const ch = m && entry.state.chips[m.id]; (ch && ch.enh === 'growth' ? clr : rec)(() => game.useAction(entry.state, role, m))(); }));
     on('scout-pick', mine((id) => clr(() => game.scoutPick(entry.state, role, id))()));
+    on('explode', mine((id) => rec(() => game.explodePick(entry.state, role, id === null ? null : Number(id)))()));
     on('buy', mine((m) => (m && typeof m === 'object' ? game.buyPower(entry.state, role, m.i, m.type) : game.buyPower(entry.state, role, m))));
     on('sell', mine((id) => game.sell(entry.state, role, id)));
     on('starter', mine((k) => game.pickStarter(entry.state, role, Number(k))));
