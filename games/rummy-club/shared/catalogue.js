@@ -102,7 +102,7 @@
     { id: 'splitter', icon: '✂', name: 'The Splitter', short: 'No sets', desc: 'No sets (flushes and runs still count).' },
     { id: 'tax', icon: '🧾', name: 'The Tax', short: 'Every 3rd turn costs a draw', desc: 'Every 3rd turn costs a draw, even if you play.' },
     { id: 'heartbreaker', final: true, icon: '💔', name: 'The Heartbreaker', short: 'A power string off each turn', desc: 'Each turn, one random power string is switched off.' },
-    { id: 'wither', final: true, icon: '🥀', name: 'The Wither', short: 'Played types lose a level', desc: 'Every meld type you play loses a level, for good.' },
+    { id: 'wither', final: true, icon: '🥀', name: 'The Wither', short: 'Played types lose a level', desc: 'Every meld type you play loses a level until this combat is over.' },
     { id: 'grindstone', final: true, icon: '🪨', name: 'The Grindstone', short: 'Half type mult and points', desc: 'Every meld type\'s mult and bonus points are halved (the chips\' own points still count in full).' },
     { id: 'stopsign', icon: '🛑', name: 'The Stop Sign', short: 'Red chips: 0 points', desc: 'Red chips are worth 0 points.' },
     { id: 'coldshoulder', icon: '🧊', name: 'The Cold Shoulder', short: 'Blue chips: 0 points', desc: 'Blue chips are worth 0 points.' },
@@ -119,6 +119,9 @@
   // type: it's worth +1 mult and +20 points for the rest of the run. Stacks.
   const LEVELUP = { id: 'levelup', cost: 5, icon: '⬆', name: 'Level Up', desc: 'Pick a meld type: +1 mult and +20 points for it, for the rest of the run. You can level the same type again and again.' };
   const LEVELUP_CHANCE = 0.25;
+  // Level Up All: a rare shop offer (1 in 20 power string slots): every meld type +1 level.
+  const LEVELALL = { id: 'levelall', cost: 12, icon: '⏫', name: 'Level Up All', desc: 'Every meld type levels up by 1: +1 mult and +20 points each, for the rest of the run.' };
+  const LEVELALL_CHANCE = 0.05;
   const PACK = { cost: 4, name: 'Chip Pack', icon: '🎁', desc: 'Pick 1 of 3 special chips to add to the bag.' };
   // Starting bags, picked when hosting. Contents are built in chips.js (startingBag).
   // Starting bags, picked when hosting. Contents are built in chips.js (startingBag); the
@@ -197,7 +200,7 @@
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
-    PRICES_ON, price, SERVICE_DEAL, STARTER, POWER, LEVELUP, LEVELUP_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK, TIMER,
+    PRICES_ON, price, SERVICE_DEAL, STARTER, POWER, LEVELUP, LEVELUP_CHANCE, LEVELALL, LEVELALL_CHANCE, ENHANCEMENTS, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK, TIMER,
     DIFFICULTIES, DIFF, atLeast, INTEREST, interest, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD, drawCoins,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,

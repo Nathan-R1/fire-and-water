@@ -378,7 +378,7 @@
           { id: "splitter", icon: "\u2702", name: "The Splitter", short: "No sets", desc: "No sets (flushes and runs still count)." },
           { id: "tax", icon: "\u{1F9FE}", name: "The Tax", short: "Every 3rd turn costs a draw", desc: "Every 3rd turn costs a draw, even if you play." },
           { id: "heartbreaker", final: true, icon: "\u{1F494}", name: "The Heartbreaker", short: "A power string off each turn", desc: "Each turn, one random power string is switched off." },
-          { id: "wither", final: true, icon: "\u{1F940}", name: "The Wither", short: "Played types lose a level", desc: "Every meld type you play loses a level, for good." },
+          { id: "wither", final: true, icon: "\u{1F940}", name: "The Wither", short: "Played types lose a level", desc: "Every meld type you play loses a level until this combat is over." },
           { id: "grindstone", final: true, icon: "\u{1FAA8}", name: "The Grindstone", short: "Half type mult and points", desc: "Every meld type's mult and bonus points are halved (the chips' own points still count in full)." },
           { id: "stopsign", icon: "\u{1F6D1}", name: "The Stop Sign", short: "Red chips: 0 points", desc: "Red chips are worth 0 points." },
           { id: "coldshoulder", icon: "\u{1F9CA}", name: "The Cold Shoulder", short: "Blue chips: 0 points", desc: "Blue chips are worth 0 points." },
@@ -392,6 +392,8 @@
         ];
         const LEVELUP = { id: "levelup", cost: 5, icon: "\u2B06", name: "Level Up", desc: "Pick a meld type: +1 mult and +20 points for it, for the rest of the run. You can level the same type again and again." };
         const LEVELUP_CHANCE = 0.25;
+        const LEVELALL = { id: "levelall", cost: 12, icon: "\u23EB", name: "Level Up All", desc: "Every meld type levels up by 1: +1 mult and +20 points each, for the rest of the run." };
+        const LEVELALL_CHANCE = 0.05;
         const PACK = { cost: 4, name: "Chip Pack", icon: "\u{1F381}", desc: "Pick 1 of 3 special chips to add to the bag." };
         const BAGS = [
           { id: "classic", icon: "\u{1F392}", name: "Classic", desc: "1\u201313 in each of 4 colours, and 2 wilds (54 chips)." },
@@ -457,6 +459,8 @@
           POWER,
           LEVELUP,
           LEVELUP_CHANCE,
+          LEVELALL,
+          LEVELALL_CHANCE,
           ENHANCEMENTS,
           ACTIONS,
           BOSSES,
@@ -848,7 +852,11 @@
         }
         if (bossActive(room) === "wither") {
           const lost = [...new Set(playedTypes)].filter((t) => (room.levels[t] || 0) > 0);
-          for (const t of lost) room.levels[t]--;
+          c.withered = c.withered || {};
+          for (const t of lost) {
+            room.levels[t]--;
+            c.withered[t] = (c.withered[t] || 0) + 1;
+          }
           if (lost.length) ev(room, "withered", { role, types: lost });
         }
         const prog = { counts: room.counts, at: room.powerAt, combatCounts: c.counts };
@@ -1010,6 +1018,8 @@
       function winCombat(room) {
         const c = room.combat;
         c.off = null;
+        for (const [t, n] of Object.entries(c.withered || {})) room.levels[t] = (room.levels[t] || 0) + n;
+        c.withered = null;
         if (room.blind === 2) room.bossesBeaten++;
         const gold = c.board.flat().filter((id) => room.chips[id].enh === "gold").length;
         const income = {
@@ -1060,7 +1070,12 @@
       function offerPower(room, n) {
         const out = [];
         for (let k = 0; k < n; k++) {
-          if (room.rand() < Cat.LEVELUP_CHANCE) {
+          const r = room.rand();
+          if (r < Cat.LEVELALL_CHANCE) {
+            out.push(Cat.LEVELALL.id);
+            continue;
+          }
+          if (r < Cat.LEVELALL_CHANCE + Cat.LEVELUP_CHANCE) {
             out.push(Cat.LEVELUP.id);
             continue;
           }
@@ -1073,7 +1088,7 @@
         permanent: hard(room, "airline") && room.rand() < Cat.PERMANENT_CHANCE,
         glass: hard(room, "glass") && room.rand() < Cat.GLASS_CHANCE
       });
-      var flagsFor = (room, ids) => ids.map((id) => id && id !== Cat.LEVELUP.id ? rollFlags(room) : {});
+      var flagsFor = (room, ids) => ids.map((id) => id && id !== Cat.LEVELUP.id && id !== Cat.LEVELALL.id ? rollFlags(room) : {});
       var offerPacks = (room) => [0, 1].map(() => ({ kind: room.rand() < Cat.POWERBAG.chance ? "power" : "chip", big: room.rand() < Cat.BIG_PACK.chance, options: null, taken: false }));
       function addPower(room, id, flags = {}) {
         room.rack.push(id);
@@ -1118,6 +1133,15 @@
       function buyPower(room, role, i, type) {
         const s = room.shop;
         if (room.phase !== "shop" || !s.power[i]) return false;
+        if (s.power[i] === Cat.LEVELALL.id) {
+          if (!canPay(room, Cat.LEVELALL.cost)) return false;
+          pay(room, Cat.LEVELALL.cost);
+          room.spike++;
+          for (const t of Chips.TYPES) room.levels[t] = (room.levels[t] || 0) + 1;
+          s.power[i] = null;
+          ev(room, "levelup", { role, meld: "all" });
+          return true;
+        }
         if (s.power[i] === Cat.LEVELUP.id) {
           const cost = s.freeLevelUps ? 0 : Cat.LEVELUP.cost;
           if (!Chips.TYPES.includes(type) || !canPay(room, cost)) return false;
