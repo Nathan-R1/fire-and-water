@@ -169,7 +169,7 @@ These are placeholders to tune by playing. The draw budget also tightens with th
 | The Coward | normal | Yellow chips are worth 0 points |
 | The Blackout | normal | Black chips are worth 0 points (wilds have no colour) |
 | The Heartbreaker | final | Each turn, one random power string is switched off (greyed with 💔) |
-| The Wither | final | Every meld type you play loses a level, for good |
+| The Wither | final | Every meld type you play loses a level until the combat is over |
 | The Grindstone | final | Every meld type's mult and bonus points are halved (the chips' own points count in full) |
 
 ## 5. The shop
@@ -189,7 +189,8 @@ to set later.
 - **Layout**, top to bottom, each offer a square box with its icon (tap to buy, hold for
   what it does):
   1. 2 random **power strings**; each slot has a 1 in 4 chance to be a **Level Up** instead
-     (pick a meld type: +1 mult and +20 points for it for the rest of the run; stacks, no rack slot);
+     (pick a meld type: +1 mult and +20 points for it for the rest of the run; stacks, no rack slot),
+     or (rare, 1 in 20) a **Level Up All** (cost 12: every meld type +1 level, no rack slot);
   2. 2 **packs** (either can come **Big**, 1 in 10: 5 to choose from for 1.5 × the price: a Big Chip Pack picks 2 of them, a Big Power Pack 1), each a **Power Pack** 1 in 5 (cost 5) (pick 1 of 3 power strings rolled like the shop's;
      needs a free slot) or otherwise a **chip pack**: open one and pick 1 of 3 chips for the bag (hold a chip to see what
      it does). Each is an action chip (1 in 4), a wild (1 in 10) or an enhanced number chip;

@@ -206,10 +206,12 @@ function endTurn(room, role, after) {
       playedTypes.push(t);
     }
   }
-  // The Wither: each meld type played loses a level, for good (before this turn's score)
+  // The Wither: each meld type played loses a level (before this turn's score), given back
+  // once the combat's won
   if (bossActive(room) === 'wither') {
     const lost = [...new Set(playedTypes)].filter((t) => (room.levels[t] || 0) > 0);
-    for (const t of lost) room.levels[t]--;
+    c.withered = c.withered || {};
+    for (const t of lost) { room.levels[t]--; c.withered[t] = (c.withered[t] || 0) + 1; }
     if (lost.length) ev(room, 'withered', { role, types: lost });
   }
   // the growing power strings that just grew
@@ -377,6 +379,9 @@ function showHand(room, role) {
 function winCombat(room) {
   const c = room.combat;
   c.off = null; // (The Heartbreaker's done)
+  // The Wither's done: the levels it took come back
+  for (const [t, n] of Object.entries(c.withered || {})) room.levels[t] = (room.levels[t] || 0) + n;
+  c.withered = null;
   if (room.blind === 2) room.bossesBeaten++;
   const gold = c.board.flat().filter((id) => room.chips[id].enh === 'gold').length;
   const income = {
@@ -434,7 +439,9 @@ function offerPower(room, n) {
   const out = [];
   for (let k = 0; k < n; k++) {
     // a slot can be a Level Up instead (any number of times)
-    if (room.rand() < Cat.LEVELUP_CHANCE) { out.push(Cat.LEVELUP.id); continue; }
+    const r = room.rand();
+    if (r < Cat.LEVELALL_CHANCE) { out.push(Cat.LEVELALL.id); continue; } // (rare)
+    if (r < Cat.LEVELALL_CHANCE + Cat.LEVELUP_CHANCE) { out.push(Cat.LEVELUP.id); continue; }
     const id = rollPower(room, out);
     if (id) out.push(id);
   }
@@ -446,7 +453,7 @@ const rollFlags = (room) => ({
   permanent: hard(room, 'airline') && room.rand() < Cat.PERMANENT_CHANCE,
   glass: hard(room, 'glass') && room.rand() < Cat.GLASS_CHANCE,
 });
-const flagsFor = (room, ids) => ids.map((id) => (id && id !== Cat.LEVELUP.id ? rollFlags(room) : {}));
+const flagsFor = (room, ids) => ids.map((id) => (id && id !== Cat.LEVELUP.id && id !== Cat.LEVELALL.id ? rollFlags(room) : {}));
 // The shop's 2 packs: each a chip pack, or (1 in 5) a power bag.
 // (either can come Big, 1 in 10: pick 1 of 5 for 1.5 × the price)
 const offerPacks = (room) => [0, 1].map(() => ({ kind: room.rand() < Cat.POWERBAG.chance ? 'power' : 'chip', big: room.rand() < Cat.BIG_PACK.chance, options: null, taken: false }));
@@ -498,6 +505,15 @@ const pay = (room, cost) => { room.coins -= Cat.price(cost); };
 function buyPower(room, role, i, type) {
   const s = room.shop;
   if (room.phase !== 'shop' || !s.power[i]) return false;
+  if (s.power[i] === Cat.LEVELALL.id) {
+    if (!canPay(room, Cat.LEVELALL.cost)) return false;
+    pay(room, Cat.LEVELALL.cost);
+    room.spike++;
+    for (const t of Chips.TYPES) room.levels[t] = (room.levels[t] || 0) + 1;
+    s.power[i] = null;
+    ev(room, 'levelup', { role, meld: 'all' });
+    return true;
+  }
   if (s.power[i] === Cat.LEVELUP.id) {
     const cost = s.freeLevelUps ? 0 : Cat.LEVELUP.cost;
     if (!Chips.TYPES.includes(type) || !canPay(room, cost)) return false;

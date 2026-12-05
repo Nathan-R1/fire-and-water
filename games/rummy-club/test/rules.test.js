@@ -1108,6 +1108,8 @@ test('The Heartbreaker switches a power string off each turn; The Wither takes l
   const set = [mk(9, 'r'), mk(9, 'b'), mk(9, 'y')];
   assert.ok(g.endTurn(w, 'p1', [set]));
   assert.equal(w.levels.set3, 1, 'lost a level');
+  cw.target = 1; g.winCombat(w);
+  assert.equal(w.levels.set3, 2, 'given back once the combat is won');
 });
 
 test('bosses: normal ones at Antes 1–3 (no repeats), a final one at the last ante', () => {
@@ -1251,4 +1253,20 @@ test('Splattered: the first shop is a free starter pack (Long Arm or Colour Blin
   // other bags: no starter pack
   const c = room('solo', 9); c.coins = 0; g.winCombat(c);
   assert.equal(c.shop.starter, null);
+});
+
+test('Level Up All: a rare shop offer that levels every meld type', () => {
+  const r = g.createRoom('L', { mode: 'solo', seed: 5 });
+  r.coins = 100; g.winCombat(r);
+  r.shop.power = [Cat.LEVELALL.id, null]; r.levels = { run3: 2 };
+  const before = r.coins;
+  assert.ok(g.buyPower(r, 'p1', 0));
+  assert.equal(r.coins, before - Cat.price(Cat.LEVELALL.cost));
+  for (const t of Chips.TYPES) assert.equal(r.levels[t], t === 'run3' ? 3 : 1, t);
+  assert.equal(r.rack.length, 0, 'no rack slot');
+  assert.equal(r.shop.power[0], null);
+  // it comes up now and then
+  let seen = 0;
+  for (let seed = 1; seed <= 200; seed++) { const x = g.createRoom('L', { mode: 'solo', seed }); seen += g.offerPower ? g.offerPower(x, 2).filter((id) => id === 'levelall').length : 0; }
+  if (g.offerPower) assert.ok(seen > 0 && seen < 60, `seen ${seen}`);
 });
