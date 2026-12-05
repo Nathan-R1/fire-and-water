@@ -1149,7 +1149,7 @@
             room.scored[t] = (room.scored[t] || 0) + a.value;
           }
         }
-        ev(room, "won", { score: c.score, target: c.target, income, shattered: shattered.length });
+        ev(room, "won", { score: c.score, target: c.target, income, shattered: shattered.length, grew: grewThisCombat(room) });
         for (const id of Object.keys(room.glass)) {
           if (--room.glass[id] > 0) continue;
           dropPower(room, id);
@@ -1203,7 +1203,12 @@
         if (id === "bigcatch") room.catchAt = room.counts.bigflush || 0;
         if (Chips.EFFECTS[id]) room.powerAt[id] = Chips.EFFECTS[id].types.reduce((a, t) => a + (room.counts[t] || 0), 0);
       }
-      var offerEnh = (room) => shuffle(room, Cat.ENHANCEMENTS.filter((e) => !e.rare || room.rand() < Cat.RARE_ENH_CHANCE).map((e) => e.id)).slice(0, 2);
+      var offerEnh = (room) => {
+        const pool = Cat.ENHANCEMENTS.filter((e) => !e.rare || room.rand() < Cat.RARE_ENH_CHANCE).map((e) => e.id);
+        const pick = (action) => shuffle(room, pool.filter((id) => Cat.enhFits(id, { action }))).slice(0, 2);
+        return { enh: pick(false), enhAction: pick(true) };
+      };
+      var enhFor = (offer, ch) => (ch.action ? offer.enhAction : offer.enh) || [];
       function dropPower(room, id) {
         room.rack = room.rack.filter((x) => x !== id);
         room.permanent = room.permanent.filter((x) => x !== id);
@@ -1213,7 +1218,7 @@
       var offerServices = (room) => {
         const ids = shuffle(room, Cat.SERVICES.filter((x) => !x.rare).map((x) => x.id).filter((id) => !(id === "remove" && bagRule(room, "noRemove")))).slice(0, 2);
         if (ids.length === 2 && room.rand() < Cat.MORPH_CHANCE) ids[1] = "morph";
-        return ids.map((id) => ({ id, used: false, deal: shuffle(room, room.bag.slice()).slice(0, serviceDeal(room)), ...id === "enhance" ? { enh: offerEnh(room) } : {} }));
+        return ids.map((id) => ({ id, used: false, deal: shuffle(room, room.bag.slice()).slice(0, serviceDeal(room)), ...id === "enhance" ? offerEnh(room) : {} }));
       };
       function openShop(room) {
         room.shopsOpened++;
@@ -1357,7 +1362,7 @@
             room.bag.push(newChip(room, { n: ch.n, c: ch.c, wild: ch.wild, enh: ch.enh === "starting" ? null : ch.enh, action: ch.action, plus: ch.plus || 0 }).id);
             break;
           case "enhance":
-            if (!offer.enh.includes(msg.arg)) return false;
+            if (!enhFor(offer, ch).includes(msg.arg)) return false;
             if (!Cat.enhFits(msg.arg, ch)) return false;
             ch.enh = msg.arg;
             break;
@@ -1397,6 +1402,18 @@
         room.shop.services = offerServices(room);
         room.shop.packs = room.shop.packs.length ? offerPacks(room).map((p, i) => room.shop.packs[i] && room.shop.packs[i].options && !room.shop.packs[i].taken ? room.shop.packs[i] : p) : [];
         return true;
+      }
+      function grewThisCombat(room) {
+        const c = room.combat;
+        const prog = { counts: room.counts, at: room.powerAt, combatCounts: c.counts };
+        return room.rack.map((id) => {
+          const e = Chips.EFFECTS[id], v = Chips.powerValue(id, prog);
+          if (!e || !v || !v.grows) return null;
+          const n = e.types.reduce((a, t) => a + (c.counts[t] || 0), 0);
+          if (!n) return null;
+          if (v.x !== void 0) return { id, x: v.x, by: Math.round((e.x || e.cx) * n * 100) / 100 };
+          return { id, chips: v.chips, by: (e.grow || e.cgrow) * n };
+        }).filter(Boolean);
       }
       function next(room, role) {
         if (room.phase !== "shop" || !room.roles.includes(role)) return false;
