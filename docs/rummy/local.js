@@ -321,7 +321,7 @@
           { id: "yellowbelly", rarity: "common", cost: 6, icon: "\u{1F7E8}", name: "Yellow Belly", desc: "Yellow runs are worth \xD72." },
           { id: "blacktie", rarity: "common", cost: 6, icon: "\u2B1B", name: "Black Tie", desc: "Black runs are worth \xD72." },
           { id: "highroller", rarity: "common", cost: 3, icon: "\u{1F3A9}", name: "High Roller", desc: "A meld made only of 11s, 12s and 13s (wilds count too): +10 points." },
-          { id: "hothand", rarity: "common", cost: 3, icon: "\u{1F525}", name: "Hot Hand", desc: "The first draw each combat is free." },
+          { id: "sleeves", rarity: "common", cost: 4, icon: "\u{1FA84}", name: "Chips up Sleeves", desc: "Every draw gives you 2 chips (for the one draw)." },
           { id: "banker", rarity: "common", cost: 4, icon: "\u{1F3E6}", name: "Banker", desc: "+1 coin for every unused draw when you win (on top of the usual +1 per 2)." },
           { id: "peek", rarity: "common", cost: 2, icon: "\u{1F440}", name: "Peek", desc: "See the top 3 chips of the bag." },
           { id: "generous", coop: true, rarity: "common", cost: 2, icon: "\u{1F91D}", name: "Generous", desc: "Your first pass each turn is free (it doesn't use up the 2 a combat)." },
@@ -375,7 +375,7 @@
           { id: "biggrip", rarity: "uncommon", cost: 5, icon: "\u{1F9E4}", name: "Big Grip", desc: "Your max hand is 2 bigger (17)." },
           { id: "openhouse", rarity: "uncommon", cost: 5, icon: "\u{1F3E0}", name: "Open House", desc: "Your max hand is 1 bigger for every meld on the board." },
           { id: "deeppockets", rarity: "common", cost: 4, icon: "\u{1F456}", name: "Deep Pockets", desc: "Your max hand is 6 bigger, but every combat has 6 fewer draws (at least 1 left)." },
-          { id: "trophycase", rarity: "uncommon", cost: 6, icon: "\u{1F3C6}", name: "Trophy Case", desc: "Your max hand grows by 1 for every boss beaten from now on." },
+          { id: "trophycase", rarity: "uncommon", cost: 6, icon: "\u{1F3C6}", name: "Trophy Case", desc: "Your starting hand and max hand grow by 1 for every boss beaten from now on." },
           { id: "bigcatch", rarity: "uncommon", cost: 6, icon: "\u{1F3A3}", name: "Big Catch", desc: "Your max hand grows by 1 for every new big flush played from now on (+0 to start; lasts the run)." },
           { id: "encore", rarity: "uncommon", cost: 7, icon: "\u{1F3A4}", name: "Encore", desc: "The free fresh hand comes when you're down to 2 chips or fewer, not just 0." },
           { id: "crowd", rarity: "uncommon", cost: 8, icon: "\u{1F465}", name: "Crowd", desc: "\xD71 board mult, +0.1 for every meld on the board." },
@@ -703,6 +703,7 @@
       var serviceDeal = (room) => Cat.SERVICE_DEAL + Math.max(0, maxHand(room) - (has(room, "openhouse") && room.combat ? room.combat.board.length : 0) - MAX_HAND);
       var catches = (room) => Math.max(0, (room.counts.bigflush || 0) - (room.catchAt || 0));
       var trophies = (room) => Math.max(0, room.bossesBeaten - (room.trophyAt || 0));
+      var startHand = (room) => HAND + (has(room, "trophycase") ? trophies(room) : 0);
       var rackSlots = (room) => bagRule(room, "rack") || Cat.RACK_SLOTS;
       var hard = (room, id) => Cat.atLeast(room.diff, id);
       var targetOf = (room) => Cat.target(room.ante, room.blind, room.diff);
@@ -818,11 +819,12 @@
         const pile = shuffle(room, room.bag);
         const hands = Object.fromEntries(room.roles.map((r) => [r, []]));
         const isStarter = (ch) => ch.enh === "starting" || has(room, "spotlight") && !!ch.enh;
-        const starters = pile.filter((id) => isStarter(room.chips[id])).slice(0, HAND * room.roles.length);
+        const size = startHand(room);
+        const starters = pile.filter((id) => isStarter(room.chips[id])).slice(0, size * room.roles.length);
         const offset = Math.floor(room.rand() * room.roles.length);
         starters.forEach((id, i) => hands[room.roles[(i + offset) % room.roles.length]].push(id));
         for (const id of starters) pile.splice(pile.indexOf(id), 1);
-        for (const r of room.roles) hands[r].push(...pile.splice(0, HAND - hands[r].length));
+        for (const r of room.roles) hands[r].push(...pile.splice(0, size - hands[r].length));
         let draws = bagRule(room, "draws") || Cat.drawsFor(room.ante);
         if (has(room, "deeppockets")) draws = Math.max(1, draws - DEEP_POCKETS);
         const spiked = Math.min(room.spike, Math.max(0, draws - 1));
@@ -842,7 +844,6 @@
           turn: first,
           turnNo: 0,
           passesLeft: PASSES,
-          freeDraw: has(room, "hothand"),
           recycled: false,
           secondWind: has(room, "secondwind"),
           played: /* @__PURE__ */ new Set(),
@@ -854,8 +855,10 @@
           // meld type -> played this combat (the power strings that grow within a combat)
           counted: {},
           // meld type -> chip ids already in a counted meld of that type this combat (each chip counts once)
-          putBack: null
-          // role: drew at the max hand size, must put a chip back before the turn passes
+          putBack: null,
+          // role: drew past the max hand size, must put chips back before the turn passes
+          putBackN: 0
+          // how many still to put back
         };
         room.phase = "combat";
         room.shop = null;
@@ -963,7 +966,7 @@
         ev(room, "scored", { role, score: c.score, gained: c.score - before, played: res.played.length, momentum: c.momentum, grew, polished });
         if (c.score >= c.target) return winCombat(room), true;
         if (c.hands[role].length <= (has(room, "encore") ? 2 : 0) && c.pile.length) {
-          const got = c.pile.splice(0, HAND - c.hands[role].length);
+          const got = c.pile.splice(0, startHand(room) - c.hands[role].length);
           c.hands[role].push(...got);
           ev(room, "refilled", { role, count: got.length });
         } else if (room.mode === "solo" && c.pile.length && c.hands[role].length < maxHand(room)) {
@@ -982,20 +985,21 @@
           lose(room, "The bag is empty");
           return true;
         }
-        if (c.freeDraw) c.freeDraw = false;
-        else {
-          if (!spendDraw(room)) return true;
-          if (bossActive(room) === "miser" && c.drawsLeft > 0) c.drawsLeft--;
-        }
-        const full = c.hands[role].length >= maxHand(room);
-        const got = c.pile.shift();
-        c.hands[role].push(got);
+        if (!spendDraw(room)) return true;
+        if (bossActive(room) === "miser" && c.drawsLeft > 0) c.drawsLeft--;
+        const had = c.hands[role].length;
+        const got = c.pile.splice(0, has(room, "sleeves") ? 2 : 1);
+        c.hands[role].push(...got);
+        const over = Math.max(0, c.hands[role].length - Math.max(had, maxHand(room)));
+        const full = over > 0;
         const lost = c.momentum > 1;
         c.momentum = has(room, "steadyhands") ? Math.round((1 + (c.momentum - 1) / 2) * 10) / 10 : 1;
         if (lost) c.score = Math.round(Chips.scoreBoard(c.board.map((m) => m.map((id) => room.chips[id])), rules(room)) * c.momentum);
-        ev(room, "drew", { role, chip: got, lostMomentum: lost, momentum: c.momentum, putBack: full, score: c.score });
-        if (full) c.putBack = role;
-        else nextTurn(room);
+        ev(room, "drew", { role, chip: got[got.length - 1], chips: got, lostMomentum: lost, momentum: c.momentum, putBack: full, score: c.score });
+        if (full) {
+          c.putBack = role;
+          c.putBackN = over;
+        } else nextTurn(room);
         return true;
       }
       function putBack(room, role, id) {
@@ -1005,8 +1009,9 @@
         if (i < 0) return false;
         c.hands[role].splice(i, 1);
         c.pile.splice(Math.floor(room.rand() * (c.pile.length + 1)), 0, id);
-        c.putBack = null;
         ev(room, "putback", { role });
+        if (--c.putBackN > 0) return true;
+        c.putBack = null;
         nextTurn(room);
         return true;
       }
@@ -1444,7 +1449,7 @@
           p.bot = false;
           const c = room.combat;
           if (room.phase === "combat") {
-            if (c.putBack === other) putBack(room, other, c.hands[other][c.hands[other].length - 1]);
+            while (c.putBack === other) putBack(room, other, c.hands[other][c.hands[other].length - 1]);
             if (c.turn === other) c.turn = role;
           }
         }
@@ -1506,7 +1511,7 @@
           if (room.players[r].socketId !== socketId) continue;
           room.players[r].socketId = null;
           const c = room.combat;
-          if (room.phase === "combat" && c.putBack === r) putBack(room, r, c.hands[r][c.hands[r].length - 1]);
+          while (room.phase === "combat" && c.putBack === r) putBack(room, r, c.hands[r][c.hands[r].length - 1]);
         }
         if (room.phase === "combat" && !seated(room, room.combat.turn)) {
           const here = present(room);
@@ -1586,7 +1591,8 @@
             maxHand: maxHand(room),
             counts: { ...c.counts },
             off: c.off || null,
-            freeDraw: c.freeDraw,
+            putBackN: c.putBackN || 0,
+            sleeves: has(room, "sleeves"),
             drawCost: bossActive(room) === "miser" ? 2 : 1,
             canRecycle: has(room, "recycler") && !c.recycled
           };
