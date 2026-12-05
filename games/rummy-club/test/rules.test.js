@@ -608,6 +608,34 @@ test('power strings: +5 mult for a type, chips, and the growing ones', () => {
   assert.equal(R(['hopscotch', 'triplets'], { counts: { run3: 3, set3: 3 } }).boardX, 1.69, 'two of them multiply: 1.3 × 1.3');
 });
 
+test('the table\'s +mult power strings: +mult to every meld while their test holds', () => {
+  const run3 = () => [ch(4, 'b'), ch(5, 'b'), ch(6, 'b')]; // 15 points, × 3
+  const m = (rack, table) => Chips.rulesFor(rack, null, {}, table).addMult.set3;
+  const board = (n, extra = []) => [...Array.from({ length: n }, run3), ...extra];
+  const t = (o = {}) => ({ board: board(1), hand: [ch(5, 'r')], freeSlot: false, ...o });
+  assert.equal(val(run3(), Chips.rulesFor(['twoup'], null, {}, t())).value, 15 * 5, 'Two Up: 15 × (3 + 2)');
+  assert.equal(m(['packedhouse'], t({ board: board(6) })), 5); assert.equal(m(['packedhouse'], t({ board: board(5) })), 0);
+  assert.equal(m(['quiettable'], t({ board: board(5) })), 5); assert.equal(m(['quiettable'], t({ board: board(6) })), 0);
+  assert.equal(m(['roomtospare'], t({ freeSlot: true })), 5); assert.equal(m(['roomtospare'], t()), 0);
+  assert.equal(m(['natural'], t()), 5); assert.equal(m(['natural'], t({ board: [[ch(4, 'b'), W(), ch(6, 'b')]] })), 0, 'a wild on the board');
+  assert.equal(m(['blackhand'], t({ hand: [ch(3, 'k'), ch(9, 'k')] })), 10);
+  assert.equal(m(['blackhand'], t({ hand: [ch(3, 'k'), W()] })), 0, 'a wild isn\'t black');
+  assert.equal(m(['lightload'], t({ hand: [1, 2, 3, 4].map((n) => ch(n, 'r')) })), 10);
+  assert.equal(m(['lightload'], t({ hand: [1, 2, 3, 4, 5].map((n) => ch(n, 'r')) })), 0);
+  assert.equal(m(['stockpile'], t({ board: board(3) })), 2, '9 chips'); assert.equal(m(['stockpile'], t({ board: board(7) })), 6, '21 chips: +2 +2×2');
+  assert.equal(m(['lonewolf'], t({ board: board(2) })), 10); assert.equal(m(['lonewolf'], t({ board: board(3) })), 0);
+  assert.equal(m(['pennies'], t({ board: [[ch(1, 'r'), ch(1, 'b'), ch(1, 'y'), W()]] })), 6, 'three 1s (not the wild)');
+  assert.equal(m(['heavypockets'], t({ hand: [ch(13, 'r'), ch(12, 'b'), ch(5, 'y')] })), 5, '30 points');
+  assert.equal(m(['heavypockets'], t({ hand: [ch(13, 'r'), ch(12, 'b'), ch(4, 'y')] })), 0);
+  assert.equal(m(['twoup', 'lonewolf', 'quiettable'], t()), 17, 'they add up');
+  // in a room: the board and the hand of whoever's turn it is
+  const r = room('solo', 7);
+  r.rack = ['lightload']; r.combat.hands.p1 = r.combat.hands.p1.slice(0, 3);
+  assert.equal(g.rules(r).addMult.run3, 10);
+  r.combat.hands.p1 = r.combat.pile.splice(0, 6);
+  assert.equal(g.rules(r).addMult.run3, 0);
+});
+
 test('melds played are counted for the growing power strings, from when you get one', () => {
   const r = room('solo', 42);
   g.addPower(r, 'triplets');
