@@ -28,15 +28,31 @@
     pogo: { types: ['run3'], cx: 0.2 }, escalator: { types: ['run4'], cx: 0.2 }, express: { types: ['run5'], cx: 0.5 },
     triad: { types: ['set3'], chips: 20, cgrow: 10 }, quartet: { types: ['set4'], chips: 20, cgrow: 10 },
     ripple: { types: ['flush'], chips: 20, cgrow: 10 }, deluge: { types: ['bigflush'], chips: 20, cgrow: 100 },
-    shorthop: { types: ['run3'], mult: 5 }, foursteps: { types: ['run4'], mult: 5 }, longroad: { types: ['run5'], mult: 5 },
-    threekind: { types: ['set3'], mult: 5 }, fourkind: { types: ['set4'], mult: 5 },
-    flushfund: { types: ['flush'], mult: 5 }, flood: { types: ['bigflush'], mult: 5 },
+    shorthop: { types: ['run3'], mult: 5 }, threekind: { types: ['set3'], mult: 5 }, flushfund: { types: ['flush'], mult: 5 },
     hopscotch: { types: ['run3'], x: 0.1 }, staircase: { types: ['run4'], x: 0.1 }, marathon: { types: ['run5'], x: 0.1 },
     triplets: { types: ['set3'], x: 0.1 }, quads: { types: ['set4'], x: 0.1 },
     tidepool: { types: ['flush'], x: 0.2 }, tsunami: { types: ['bigflush'], x: 0.5 },
     tenner: { types: TYPES, chips: 10 }, runchips: { types: RUNS, chips: 20 }, setchips: { types: SETS, chips: 20 },
     runner: { types: RUNS, chips: 1, grow: 5 }, collector: { types: SETS, chips: 1, grow: 5 },
   };
+  // The +mult power strings that depend on the table: +mult to every meld while their test
+  // holds. t: { board: [[chip]], hand: [chip] (whoever's turn it is), freeSlot: bool }.
+  // Each returns its +mult now (0: not on).
+  const allChips = (t) => t.board.flat();
+  const COND = {
+    twoup: () => 2,
+    packedhouse: (t) => (t.board.length >= 6 ? 5 : 0),
+    quiettable: (t) => (t.board.length < 6 ? 5 : 0),
+    roomtospare: (t) => (t.freeSlot ? 5 : 0),
+    natural: (t) => (allChips(t).some((c) => c.wild) ? 0 : 5),
+    blackhand: (t) => (t.hand.every((c) => c.c === 'k' && !c.wild && !c.brick && !c.action) ? 10 : 0),
+    lightload: (t) => (t.hand.length < 5 ? 10 : 0),
+    stockpile: (t) => 2 + 2 * Math.floor(allChips(t).length / 10),
+    lonewolf: (t) => (t.board.length <= 2 ? 10 : 0),
+    pennies: (t) => 2 * allChips(t).filter((c) => !c.wild && c.n === 1).length,
+    heavypockets: (t) => (t.hand.reduce((a, c) => a + chipValue(c), 0) >= 30 ? 5 : 0),
+  };
+
   // How many of a power string's types were played since you got it.
   // prog: { levels: {type: n}, counts: {type: played this run}, at: {powerId: counts when bought},
   //         combatCounts: {type: played this combat} }
@@ -58,7 +74,8 @@
 
   // The rules in force: the team's power strings (rack: [ids]), the boss (unless Dealer's
   // Error cancels it), and the run's progress (meld levels, what's been played).
-  function rulesFor(rack = [], bossId = null, prog = {}) {
+  // table: { board, hand, freeSlot } for the +mult power strings that depend on it (COND).
+  function rulesFor(rack = [], bossId = null, prog = {}, table = null) {
     const has = (id) => rack.includes(id);
     const boss = has('dealerserror') ? null : bossId;
     const addChips = {}, addMult = {};
@@ -74,9 +91,13 @@
       if (v.x !== undefined) { boardX *= v.x; xs.push({ id, x: v.x }); continue; }
       for (const t of EFFECTS[id].types) { addMult[t] += v.mult; addChips[t] += v.chips; }
     }
+    // the table's +mult power strings: on every meld type
+    const tbl = { board: [], hand: [], freeSlot: false, ...(table || {}) };
+    const cond = rack.filter((id) => COND[id]).map((id) => ({ id, mult: COND[id](tbl) }));
+    for (const { mult } of cond) for (const t of TYPES) addMult[t] += mult;
     boardX = Math.round(boardX * 10000) / 10000; // 1.3 × 1.3 is 1.69
     return {
-      addChips, addMult, boardX, xs, levels: { ...(prog.levels || {}) },
+      addChips, addMult, boardX, xs, cond, levels: { ...(prog.levels || {}) },
       lucky7: has('lucky7'), wrap: has('wraparound'), colorBlind: has('colorblind'),
       longArm: has('longarm'), highRoller: has('highroller'),
       rainbow: has('rainbow'), multiplier: has('multiplier'), crowd: has('crowd'),
@@ -250,5 +271,5 @@
     return bag;
   }
 
-  return { COLORS, COLOR_NAME, powerValue, crowdX, TYPES, TYPE_NAME, RUNS, SETS, LEVEL, EFFECTS, meldType, playedSince, typeMult, typeChips, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag, splatteredBag, brick };
+  return { COLORS, COLOR_NAME, COND, powerValue, crowdX, TYPES, TYPE_NAME, RUNS, SETS, LEVEL, EFFECTS, meldType, playedSince, typeMult, typeChips, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag, splatteredBag, brick };
 });

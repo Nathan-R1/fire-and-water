@@ -67,6 +67,8 @@
     if (id === 'crowd') return S.phase === 'combat' && S.combat ? `×${RCChips.crowdX({ crowd: true }, S.combat.board.length)} board mult (${S.combat.board.length} meld${S.combat.board.length === 1 ? '' : 's'})` : null;
     if (id === 'bigcatch') return `+${S.catches || 0} max hand`;
     if (id === 'openhouse') return S.phase === 'combat' && S.combat ? `+${S.combat.board.length} max hand` : null;
+    // the table's +mult power strings: what they give now
+    if (RCChips.COND[id]) { const on = (rules().cond.find((x) => x.id === id) || {}).mult || 0; return S.phase === 'combat' && S.combat ? (on ? `+${on} mult now` : 'off right now') : null; }
     const v = RCChips.powerValue(id, { counts: S.counts, at: S.powerAt, combatCounts: S.combat ? S.combat.counts : {} });
     if (!v || !v.grows) return null;
     return v.x !== undefined ? `×${v.x}` : `+${v.chips} points`;
@@ -395,7 +397,19 @@
     previewTimer = setTimeout(() => { if (myTurn() && work) socket.emit('preview', work.board); }, 150);
   }
 
-  const rules = () => RCChips.rulesFor(S.rack.filter((id) => !(S.combat && S.combat.off === id)), S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt, combatCounts: S.combat ? S.combat.counts : {} });
+  // the table, for the +mult power strings that depend on it: the board and hand as you're
+  // arranging them (or as they stand), and whether a power string slot is free
+  const table = () => {
+    const c = S && S.combat;
+    if (!c) return { board: [], hand: [], freeSlot: !!S && S.rack.length < S.rackSlots };
+    const arranging = myTurn() && work;
+    return {
+      board: arranging ? work.board.map((m) => m.map((id) => chips.get(id)).filter(Boolean)) : c.board,
+      hand: arranging ? work.hand.map((id) => chips.get(id)).filter(Boolean) : c.hand,
+      freeSlot: S.rack.length < S.rackSlots,
+    };
+  };
+  const rules = () => RCChips.rulesFor(S.rack.filter((id) => !(S.combat && S.combat.off === id)), S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt, combatCounts: S.combat ? S.combat.counts : {} }, table());
   // move the selected chips into a meld (index), a new meld (-1), or back to your hand ('hand')
   function moveSelected(to) {
     if (!myTurn() || !selected.size) return;

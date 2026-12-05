@@ -95,7 +95,16 @@ const shuffle = (room, list) => {
 const has = (room, id) => room.rack.includes(id) && !(room.combat && room.combat.off === id);
 const activeRack = (room) => room.rack.filter((id) => !(room.combat && room.combat.off === id));
 const bossNow = (room) => (room.blind === 2 ? room.bosses[room.ante] : null);
-const rules = (room) => Chips.rulesFor(activeRack(room), bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, combatCounts: room.combat ? room.combat.counts : {} });
+// the table, for the +mult power strings that depend on it: the board, the hand of whoever's turn it is
+const table = (room) => {
+  const c = room.combat;
+  return {
+    board: c ? c.board.map((m) => m.map((id) => room.chips[id])) : [],
+    hand: c && c.hands[c.turn] ? c.hands[c.turn].map((id) => room.chips[id]) : [],
+    freeSlot: room.rack.length < rackSlots(room),
+  };
+};
+const rules = (room) => Chips.rulesFor(activeRack(room), bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, combatCounts: room.combat ? room.combat.counts : {} }, table(room));
 const bossActive = (room) => (has(room, 'dealerserror') ? null : bossNow(room));
 // a seat is taken by a player here, or by the AI partner
 const seated = (room, r) => !!(room.players[r].socketId || room.players[r].bot);
