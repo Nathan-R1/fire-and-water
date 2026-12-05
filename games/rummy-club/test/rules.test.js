@@ -615,7 +615,7 @@ test('the table\'s +mult power strings: +mult to every meld while their test hol
   const t = (o = {}) => ({ board: board(1), hand: [ch(5, 'r')], freeSlot: false, ...o });
   assert.equal(val(run3(), Chips.rulesFor(['twoup'], null, {}, t())).value, 15 * 5, 'Two Up: 15 × (3 + 2)');
   assert.equal(m(['packedhouse'], t({ board: board(6) })), 5); assert.equal(m(['packedhouse'], t({ board: board(5) })), 0);
-  assert.equal(m(['quiettable'], t({ board: board(5) })), 5); assert.equal(m(['quiettable'], t({ board: board(6) })), 0);
+  assert.equal(m(['quiettable'], t({ board: board(3) })), 5); assert.equal(m(['quiettable'], t({ board: board(4) })), 0);
   assert.equal(m(['roomtospare'], t({ freeSlot: true })), 5); assert.equal(m(['roomtospare'], t()), 0);
   assert.equal(m(['natural'], t()), 5); assert.equal(m(['natural'], t({ board: [[ch(4, 'b'), W(), ch(6, 'b')]] })), 0, 'a wild on the board');
   assert.equal(m(['blackhand'], t({ hand: [ch(3, 'k'), ch(9, 'k')] })), 10);
