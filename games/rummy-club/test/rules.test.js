@@ -13,12 +13,12 @@ const W = (extra = {}) => ({ id: id++, n: null, c: null, wild: true, enh: null, 
 const R0 = Chips.rulesFor([], null);
 const val = (chips, rules = R0) => Chips.analyse(chips, rules);
 
-test('sets: 3 or 4 of a number in different colours, worth the sum × 4 (or × 10 for 4)', () => {
-  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')]).value, 84);
+test('sets: 3 or 4 of a number in different colours, worth the sum × 5 (or × 10 for 4)', () => {
+  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')]).value, 105);
   assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')]).value, 520, '52 × 10');
   assert.equal(val([ch(7, 'r'), ch(7, 'r'), ch(7, 'y')]).ok, false, 'repeated colour');
   assert.equal(val([ch(7, 'r'), ch(8, 'b'), ch(7, 'y')]).ok, false, 'mixed numbers');
-  assert.equal(val([ch(7, 'r'), W(), ch(7, 'y')]).value, 60, 'a wild is worth 1: 15 × 4');
+  assert.equal(val([ch(7, 'r'), W(), ch(7, 'y')]).value, 75, 'a wild is worth 1: 15 × 5');
   assert.equal(val([ch(7, 'r'), ch(7, 'b')]).ok, false, 'too few');
 });
 
@@ -60,19 +60,19 @@ test('power chips and bosses bend the rules', () => {
   assert.equal(val([ch(13, 'r'), ch(13, 'b'), ch(13, 'y'), ch(13, 'k')], R([], 'grindstone')).value, 260, '52 × (10 ÷ 2)');
   assert.equal(val([ch(2, 'r'), ch(3, 'r'), ch(4, 'r')], R([], 'grindstone')).value, 14, '9 × 1.5, rounded');
   // the colour bosses: that colour's chips are worth 0 (wilds have no colour)
-  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R([], 'stopsign')).value, 56, 'The Stop Sign: (0 + 7 + 7) × 4');
-  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R([], 'coldshoulder')).value, 56, 'The Cold Shoulder');
-  assert.equal(val([ch(7, 'k'), ch(7, 'b'), W()], R([], 'blackout')).value, 32, 'The Blackout: (0 + 7 + 1) × 4');
-  assert.equal(val([ch(7, 'y', { plus: 20 }), ch(7, 'b'), ch(7, 'r')], R([], 'coward')).value, 56, 'The Coward: polish too');
+  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R([], 'stopsign')).value, 70, 'The Stop Sign: (0 + 7 + 7) × 5');
+  assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R([], 'coldshoulder')).value, 70, 'The Cold Shoulder');
+  assert.equal(val([ch(7, 'k'), ch(7, 'b'), W()], R([], 'blackout')).value, 40, 'The Blackout: (0 + 7 + 1) × 5');
+  assert.equal(val([ch(7, 'y', { plus: 20 }), ch(7, 'b'), ch(7, 'r')], R([], 'coward')).value, 70, 'The Coward: polish too');
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], R(['dealerserror'], 'splitter')).ok, true, 'Dealer\'s Error');
   assert.equal(val([ch(5, 'r', { enh: 'glass' }), ch(5, 'r'), ch(5, 'b')]).ok, true, 'Glass counts as any colour');
-  assert.equal(val([ch(7, 'r', { enh: 'bonus' }), ch(7, 'b'), ch(7, 'y')]).value, 164, 'Bonus: (21 + 20 chips) × 4');
-  assert.equal(val([ch(7, 'r', { enh: 'mult' }), ch(7, 'b'), ch(7, 'y')]).value, 189, 'Mult: 21 × (4 + 5)');
-  assert.equal(val([ch(7, 'r', { enh: 'glass' }), ch(7, 'b'), ch(7, 'y')]).value, 168, 'Glass: 21 × 4 × 2');
-  assert.equal(val([ch(7, 'r', { enh: 'bonus' }), ch(7, 'b', { enh: 'mult' }), ch(7, 'y', { enh: 'glass' })]).value, 738, 'all three: 41 × 9 × 2');
+  assert.equal(val([ch(7, 'r', { enh: 'bonus' }), ch(7, 'b'), ch(7, 'y')]).value, 205, 'Bonus: (21 + 20 chips) × 5');
+  assert.equal(val([ch(7, 'r', { enh: 'mult' }), ch(7, 'b'), ch(7, 'y')]).value, 210, 'Mult: 21 × (5 + 5)');
+  assert.equal(val([ch(7, 'r', { enh: 'glass' }), ch(7, 'b'), ch(7, 'y')]).value, 210, 'Glass: 21 × 5 × 2');
+  assert.equal(val([ch(7, 'r', { enh: 'bonus' }), ch(7, 'b', { enh: 'mult' }), ch(7, 'y', { enh: 'glass' })]).value, 820, 'all three: 41 × 10 × 2');
   assert.equal(val([ch(5, 'r', { enh: 'plastic' }), ch(5, 'r'), ch(5, 'b')]).ok, true, 'Plastic counts as any colour');
-  assert.equal(val([ch(5, 'r', { enh: 'plastic' }), ch(5, 'r'), ch(5, 'b')]).value, 60, 'and changes nothing else');
-  assert.equal(Chips.scoreBoard([[ch(7, 'r'), ch(7, 'b'), ch(7, 'y')]], R(['multiplier'])), 105, 'Multiplier × 1.25');
+  assert.equal(val([ch(5, 'r', { enh: 'plastic' }), ch(5, 'r'), ch(5, 'b')]).value, 75, 'and changes nothing else');
+  assert.equal(Chips.scoreBoard([[ch(7, 'r'), ch(7, 'b'), ch(7, 'y')]], R(['multiplier'])), 131, 'Multiplier × 1.25');
 });
 
 test('a turn: play from your hand, never take chips back, every meld valid', () => {
@@ -125,10 +125,10 @@ test('End turn scores the board and passes the turn', () => {
   giveHand(r, 'p1', [...set, ch(2, 'b')]);
   assert.equal(g.endTurn(r, 'p2', [[r.combat.hands.p2[0]]]), false, 'not p2\'s turn');
   assert.ok(g.endTurn(r, 'p1', [set.map((k) => k.id)]));
-  assert.equal(r.combat.score, 92, '84 × 1.1 momentum');
+  assert.equal(r.combat.score, 116, '105 × 1.1 momentum');
   assert.equal(r.combat.turn, 'p2');
-  assert.equal(r.phase, 'combat', '92 < 300');
-  assert.ok(g.takeEvents(r).some((e) => e.type === 'scored' && e.gained === 92 && e.momentum === 1.1));
+  assert.equal(r.phase, 'combat', '116 < 300');
+  assert.ok(g.takeEvents(r).some((e) => e.type === 'scored' && e.gained === 116 && e.momentum === 1.1));
 });
 
 test('reaching the target at End turn wins, pays coins and opens the shop', () => {
@@ -571,9 +571,9 @@ test('the AI\'s plan is always a legal turn', () => {
 // ── Meld levels and the new power strings ──
 test('Level Up: +1 mult and +20 chips for a meld type, stacking; offered in ~1 in 4 power slots', () => {
   const set3 = [ch(7, 'r'), ch(7, 'b'), ch(7, 'y')];
-  assert.equal(val(set3).value, 84, '21 × 4');
-  assert.equal(val(set3, Chips.rulesFor([], null, { levels: { set3: 1 } })).value, 205, '(21 + 20) × 5');
-  assert.equal(val(set3, Chips.rulesFor([], null, { levels: { set3: 3 } })).value, 567, '(21 + 60) × 7');
+  assert.equal(val(set3).value, 105, '21 × 5');
+  assert.equal(val(set3, Chips.rulesFor([], null, { levels: { set3: 1 } })).value, 246, '(21 + 20) × 6');
+  assert.equal(val(set3, Chips.rulesFor([], null, { levels: { set3: 3 } })).value, 648, '(21 + 60) × 8');
   assert.equal(val([ch(7, 'r'), ch(7, 'b'), ch(7, 'y'), ch(7, 'k')], Chips.rulesFor([], null, { levels: { set3: 3 } })).value, 280, 'only that type: sets of 4 untouched');
   const r = room('solo', 41);
   g.winCombat(r); r.coins = 1e9;
@@ -593,16 +593,16 @@ test('power strings: +5 mult for a type, chips, and the growing ones', () => {
   const run3 = [ch(4, 'b'), ch(5, 'b'), ch(6, 'b')], set3 = [ch(7, 'r'), ch(7, 'b'), ch(7, 'y')];
   const R = (rack, prog) => Chips.rulesFor(rack, null, prog);
   assert.equal(val(run3, R(['shorthop'])).value, 15 * 8, 'Short Hop: 15 × (3 + 5)');
-  assert.equal(val(set3, R(['shorthop'])).value, 84, 'only runs of 3');
-  assert.equal(val(set3, R(['tenner'])).value, 31 * 4, 'Tenner: +10 chips');
+  assert.equal(val(set3, R(['shorthop'])).value, 105, 'only runs of 3');
+  assert.equal(val(set3, R(['tenner'])).value, 31 * 5, 'Tenner: +10 chips');
   assert.equal(val(run3, R(['runchips'])).value, 35 * 3, 'Fast Lane: +20 chips to runs');
-  assert.equal(val(set3, R(['setchips'])).value, 41 * 4, 'Matching Set: +20 chips to sets');
+  assert.equal(val(set3, R(['setchips'])).value, 41 * 5, 'Matching Set: +20 chips to sets');
   // Runner: +1, +5 per run played since you got it
   assert.equal(val(run3, R(['runner'], { counts: { run3: 4, run4: 1 }, at: { runner: 2 } })).value, (15 + 1 + 15) * 3, '3 runs since: +16 chips');
   // Triplets: × the board, +0.1 per set of 3 since (Tidepool +0.2, Tsunami +0.5)
   const rules = R(['triplets'], { counts: { set3: 5 }, at: { triplets: 1 } });
   assert.equal(rules.boardX, 1.4, '4 sets of 3 since: ×1.4 (no float fuzz)');
-  assert.equal(Chips.scoreBoard([set3], rules), Math.round(84 * 1.4));
+  assert.equal(Chips.scoreBoard([set3], rules), Math.round(105 * 1.4));
   assert.equal(R(['tidepool'], { counts: { flush: 3 } }).boardX, 1.6, 'Tidepool +0.2 each');
   assert.equal(R(['tsunami'], { counts: { bigflush: 3 } }).boardX, 2.5, 'Tsunami +0.5 each');
   assert.equal(R(['hopscotch', 'triplets'], { counts: { run3: 3, set3: 3 } }).boardX, 1.69, 'two of them multiply: 1.3 × 1.3');
@@ -616,7 +616,7 @@ test('melds played are counted for the growing power strings, from when you get 
   giveHand(r, 'p1', [...set, ch(2, 'k')]);
   assert.ok(g.endTurn(r, 'p1', [set.map((k) => k.id)]));
   assert.equal(r.counts.set3, 1);
-  assert.equal(r.combat.score, Math.round(27 * 4 * 1.1 * 1.1), 'it counts the set just played: ×1.1, then Momentum');
+  assert.equal(r.combat.score, Math.round(Math.round(27 * 5 * 1.1) * 1.1), 'it counts the set just played: ×1.1, then Momentum');
   const r2 = room('solo', 43);
   r2.counts.set3 = 6;
   g.addPower(r2, 'triplets');
@@ -675,8 +675,8 @@ test('per-combat power strings: grow within a combat, back to the start the next
   assert.equal(R(['pogo'], { run3: 3 }).boardX, 1.6, 'Pogo: +0.2 per run of 3 this combat');
   assert.equal(R(['pogo'], {}).boardX, 1, 'and ×1 with none');
   const set3 = [ch(7, 'r'), ch(7, 'b'), ch(7, 'y')];
-  assert.equal(val(set3, R(['triad'], {})).value, (21 + 20) * 4, 'Triad: +20 chips to start');
-  assert.equal(val(set3, R(['triad'], { set3: 2 })).value, (21 + 40) * 4, '+10 per set of 3 this combat');
+  assert.equal(val(set3, R(['triad'], {})).value, (21 + 20) * 5, 'Triad: +20 chips to start');
+  assert.equal(val(set3, R(['triad'], { set3: 2 })).value, (21 + 40) * 5, '+10 per set of 3 this combat');
   const r = room('solo', 45);
   g.addPower(r, 'pogo');
   const run = [ch(3, 'b'), ch(4, 'b'), ch(5, 'b')];
@@ -690,7 +690,7 @@ test('per-combat power strings: grow within a combat, back to the start the next
 
 test('Crowd, Polisher, Tempered, Big Grip, Encore, Steady Hands, Spotlight', () => {
   const two = [[ch(7, 'r'), ch(7, 'b'), ch(7, 'y')], [ch(2, 'k'), ch(3, 'k'), ch(4, 'k')]];
-  assert.equal(Chips.scoreBoard(two, Chips.rulesFor(['crowd'])), Math.round((84 + 27) * 1.2), 'Crowd: ×1.2 for 2 melds');
+  assert.equal(Chips.scoreBoard(two, Chips.rulesFor(['crowd'])), Math.round((105 + 27) * 1.2), 'Crowd: ×1.2 for 2 melds');
   assert.equal(Chips.chipValue({ n: 7, plus: 20 }), 27, 'a polished chip counts its +chips');
   // Polisher: some played chips gain +10
   const r = room('solo', 46); g.addPower(r, 'polisher');
@@ -760,24 +760,24 @@ test('the run tally: what each meld type scored on the winning boards, across co
   r.combat.target = 1e9;
   g.endTurn(r, 'p1', [set.map((k) => k.id), run.map((k) => k.id)]);
   g.winCombat(r);
-  assert.deepEqual(r.scored, { set3: 108, run4: 84 }, '27 × 4, 14 × 6');
+  assert.deepEqual(r.scored, { set3: 135, run4: 84 }, '27 × 5, 14 × 6');
   g.next(r, 'p1');
   const set2 = [ch(5, 'r'), ch(5, 'b'), ch(5, 'y')];
   giveHand(r, 'p1', [...set2, ch(13, 'k')]);
   r.combat.target = 1e9;
   g.endTurn(r, 'p1', [set2.map((k) => k.id)]);
   g.winCombat(r);
-  assert.equal(r.scored.set3, 108 + 60, 'adds up across combats');
+  assert.equal(r.scored.set3, 135 + 75, 'adds up across combats');
   assert.equal(r.counts.set3, 2);
-  assert.equal(g.snapshot(r, 'p1').scored.set3, 168);
+  assert.equal(g.snapshot(r, 'p1').scored.set3, 210);
 });
 
 test('High Roller: +10 points for a meld of only 11s, 12s and 13s', () => {
   const R = Chips.rulesFor(['highroller']);
-  assert.equal(val([ch(12, 'r'), ch(12, 'b'), ch(12, 'y')], R).value, (36 + 10) * 4, '(36 + 10) × 4');
+  assert.equal(val([ch(12, 'r'), ch(12, 'b'), ch(12, 'y')], R).value, (36 + 10) * 5, '(36 + 10) × 5');
   assert.equal(val([ch(11, 'k'), ch(12, 'k'), ch(13, 'k')], R).value, (36 + 10) * 3, 'runs too');
   assert.equal(val([ch(11, 'k'), W(), ch(13, 'k')], R).value, (25 + 10) * 3, 'a wild fits');
-  assert.equal(val([ch(10, 'r'), ch(10, 'b'), ch(10, 'y')], R).value, 120, 'not 10s');
+  assert.equal(val([ch(10, 'r'), ch(10, 'b'), ch(10, 'y')], R).value, 150, 'not 10s');
 });
 
 test('each chip counts toward a meld type only once a combat (no re-forming the same wilds)', () => {

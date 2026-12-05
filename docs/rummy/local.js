@@ -173,7 +173,7 @@
           return { ok: true, display, colour: cols[0] || null };
         }
         function baseMult(kind, len, rules) {
-          if (kind === "set") return len === 4 ? 10 : 4;
+          if (kind === "set") return len === 4 ? 10 : 5;
           if (kind === "flush") return len >= 5 ? 30 : 12;
           return len * (len - 1) / 2;
         }

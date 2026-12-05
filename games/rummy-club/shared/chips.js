@@ -158,13 +158,13 @@
     return { ok: true, display, colour: cols[0] || null };
   }
 
-  // What a meld is worth (sum of its chips × 4 for a set of 3, × 6 for a set of 4,
+  // What a meld is worth (sum of its chips × 5 for a set of 3, × 6 for a set of 4,
   // × length for a run), with enhancements and power strings.
-  // A meld type's multiplier, steeper for harder melds: set of 3 × 4, of 4 × 10; flush × 12,
+  // A meld type's multiplier, steeper for harder melds: set of 3 × 5, of 4 × 10; flush × 12,
   // big flush (5–6) × 30; a run × 3, 6, 10, 15, 21… (the triangular numbers: length × (length − 1) ÷ 2,
   // by its chips, so a Long Arm run with a gap counts what's there).
   function baseMult(kind, len, rules) {
-    if (kind === 'set') return len === 4 ? 10 : 4;
+    if (kind === 'set') return len === 4 ? 10 : 5;
     if (kind === 'flush') return len >= 5 ? 30 : 12;
     return (len * (len - 1)) / 2;
   }

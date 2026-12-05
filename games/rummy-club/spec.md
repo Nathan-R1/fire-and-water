@@ -9,7 +9,7 @@ Decided so far:
 - **Draws** reset each combat. Running out of draws **loses the run**.
 - **Score** is the total value of everything on the board, shown top left, Balatro-style.
   A meld's value is its **points** (the chips' numbers) × its mult, steeper for harder melds:
-  set of 3 × 4, set of 4 × 10, flush × 12, big flush × 30, run × 3 / 6 / 10 / 15 / 21… by
+  set of 3 × 5, set of 4 × 10, flush × 12, big flush × 30, run × 3 / 6 / 10 / 15 / 21… by
   length (the triangular numbers). A **wild is worth 1**.
 - **Scoring happens at End turn**: points are only counted when a turn is ended, and a
   combat is won when, at the end of a turn, the board's score reaches the target.
@@ -95,13 +95,13 @@ A meld's value is the **sum of its chips**, multiplied:
 
 | Meld | Value | Examples |
 |---|---|---|
-| Set of 3 | its points × 4 | three 7s → 21 × 4 = 84 |
+| Set of 3 | its points × 5 | three 7s → 21 × 5 = 105 |
 | Set of 4 | its points × 10 | four 7s → 28 × 10 = 280 · four 13s → 52 × 10 = 520 |
 | Flush (3–4 of a number, **one colour**) | its points × 12 | three blue 8s → 24 × 12 = 288 |
 | Big flush (5–6 of a number, one colour) | its points × 30 | five blue 8s → 40 × 30 = 1200 |
 | Run | its points × 3 / 6 / 10 / 15 / 21… (length × (length − 1) ÷ 2) | 10-11-12 → 33 × 3 = 99 · 9-10-11-12 → 42 × 6 = 252 · 4-5-6-7-8 → 30 × 10 = 300 |
 
-- A **wild is worth 1**, whatever it stands in for: 7-wild-7 as a set is 15 × 4 = 60.
+- A **wild is worth 1**, whatever it stands in for: 7-wild-7 as a set is 15 × 5 = 75.
 - Because it's the **board's** value that counts, not points per play, edits matter:
   - a long run is worth more than the same chips split up, so splitting costs points
     (5-6-7-8-9-10 is 45 × 15 = 675; 5-6-7 + 8-9-10 is 54 + 81 = 135);
