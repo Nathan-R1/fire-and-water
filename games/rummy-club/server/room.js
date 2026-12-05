@@ -454,7 +454,7 @@ function winCombat(room) {
     const a = Chips.analyse(m.map((id) => room.chips[id]), rules(room));
     if (a.ok) { const t = Chips.meldType(a.kind, m.length); room.scored[t] = (room.scored[t] || 0) + a.value; }
   }
-  ev(room, 'won', { score: c.score, target: c.target, income, shattered: shattered.length });
+  ev(room, 'won', { score: c.score, target: c.target, income, shattered: shattered.length, grew: grewThisCombat(room) });
   // glass power strings: one combat closer to breaking
   for (const id of Object.keys(room.glass)) {
     if (--room.glass[id] > 0) continue;
@@ -730,6 +730,21 @@ function reroll(room, role) {
   // fresh packs too (one opened but not yet picked from is kept)
   room.shop.packs = room.shop.packs.length ? offerPacks(room).map((p, i) => (room.shop.packs[i] && room.shop.packs[i].options && !room.shop.packs[i].taken ? room.shop.packs[i] : p)) : [];
   return true;
+}
+
+// The growing power strings (for the run or the combat) that grew this combat: what they're
+// worth now and how much they grew: [{ id, x, by } | { id, chips, by }]
+function grewThisCombat(room) {
+  const c = room.combat;
+  const prog = { counts: room.counts, at: room.powerAt, combatCounts: c.counts };
+  return room.rack.map((id) => {
+    const e = Chips.EFFECTS[id], v = Chips.powerValue(id, prog);
+    if (!e || !v || !v.grows) return null;
+    const n = e.types.reduce((a, t) => a + (c.counts[t] || 0), 0);
+    if (!n) return null;
+    if (v.x !== undefined) return { id, x: v.x, by: Math.round((e.x || e.cx) * n * 100) / 100 };
+    return { id, chips: v.chips, by: (e.grow || e.cgrow) * n };
+  }).filter(Boolean);
 }
 
 // Ready for the next combat; it starts when everyone here is ready.

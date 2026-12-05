@@ -689,6 +689,15 @@ test('Morph: a rare service; raise or lower dealt chips by 1 (numbers wrap; spec
   assert.ok(morphs > 30 && morphs < 95, `${morphs} in 600`);
 });
 
+test('the cash-out says how much the growing power strings grew this combat', () => {
+  const r = room('solo', 11);
+  r.rack = ['quads', 'runner', 'pogo', 'tenner']; r.powerAt = { quads: 0, runner: 0 };
+  r.counts = { set4: 5, run3: 2, run4: 1 }; r.combat.counts = { set4: 3, run3: 2 };
+  g.winCombat(r);
+  const won = g.takeEvents(r).find((e) => e.type === 'won');
+  assert.deepEqual(won.grew, [{ id: 'quads', x: 1.5, by: 0.3 }, { id: 'runner', chips: 16, by: 10 }, { id: 'pogo', x: 1.4, by: 0.4 }]);
+});
+
 test('melds played are counted for the growing power strings, from when you get one', () => {
   const r = room('solo', 42);
   g.addPower(r, 'triplets');
