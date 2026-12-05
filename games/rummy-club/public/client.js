@@ -502,6 +502,13 @@
     socket.emit('recycle', ids[0]);
   });
   $('bagbtn').addEventListener('click', () => { if (S && S.combat) openBag(); });
+  // tap the felt (not a meld, a chip or a button) with chips selected: they make a new meld,
+  // like + New meld
+  $('table').addEventListener('click', (e) => {
+    if (!myTurn() || !work || !selected.size || Date.now() - dragEndedAt <= 300) return;
+    if (e.target.closest('.meld, .chip, button, #cashout, #msg')) return;
+    moveSelected(-1);
+  });
   // The selected action chip (exactly one, in your hand), and the other chips selected with it.
   function selectedAction() {
     if (!myTurn() || !work) return null;
