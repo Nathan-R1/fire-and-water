@@ -53,12 +53,16 @@
           quiettable: (t) => t.board.length < 4 ? 5 : 0,
           roomtospare: (t) => t.freeSlot ? 5 : 0,
           natural: (t) => allChips(t).some((c) => c.wild) ? 0 : 5,
-          blackhand: (t) => t.hand.every((c) => c.c === "k" && !c.wild && !c.brick && !c.action) ? 10 : 0,
+          // (bricks and action chips don't count against it; wilds do)
+          blackhand: (t) => t.hand.every((c) => c.brick || c.action || c.c === "k" && !c.wild) ? 10 : 0,
           lightload: (t) => t.hand.length < 5 ? 10 : 0,
           stockpile: (t) => 2 + 2 * Math.floor(allChips(t).length / 10),
           lonewolf: (t) => t.board.length <= 2 ? 10 : 0,
           pennies: (t) => 2 * allChips(t).filter((c) => !c.wild && c.n === 1).length,
           heavypockets: (t) => t.hand.reduce((a, c) => a + chipValue(c), 0) >= 30 ? 5 : 0
+        };
+        const COND_CHIPS = {
+          moneytalks: (t) => Math.max(0, t.coins || 0)
         };
         const round2 = (x) => Math.round(x * 100) / 100;
         const playedSince = (id, prog) => EFFECTS[id].types.reduce((a, t) => a + ((prog.counts || {})[t] || 0), 0) - ((prog.at || {})[id] || 0);
@@ -97,9 +101,12 @@
               addChips[t] += v.chips;
             }
           }
-          const tbl = { board: [], hand: [], freeSlot: false, ...table || {} };
-          const cond = rack.filter((id) => COND[id]).map((id) => ({ id, mult: COND[id](tbl) }));
-          for (const { mult } of cond) for (const t of TYPES) addMult[t] += mult;
+          const tbl = { board: [], hand: [], freeSlot: false, coins: 0, ...table || {} };
+          const cond = rack.filter((id) => COND[id] || COND_CHIPS[id]).map((id) => COND[id] ? { id, mult: COND[id](tbl), chips: 0 } : { id, mult: 0, chips: COND_CHIPS[id](tbl) });
+          for (const { mult, chips } of cond) for (const t of TYPES) {
+            addMult[t] += mult;
+            addChips[t] += chips;
+          }
           boardX = Math.round(boardX * 1e4) / 1e4;
           return {
             addChips,
@@ -262,7 +269,7 @@
           for (let k = 0; k < (shape.bricks || 0); k++) bag.push(brick(nextId()));
           return bag;
         }
-        return { COLORS, COLOR_NAME, COND, powerValue, crowdX, TYPES, TYPE_NAME, RUNS, SETS, LEVEL, EFFECTS, meldType, playedSince, typeMult, typeChips, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag, splatteredBag, brick };
+        return { COLORS, COLOR_NAME, COND, COND_CHIPS, powerValue, crowdX, TYPES, TYPE_NAME, RUNS, SETS, LEVEL, EFFECTS, meldType, playedSince, typeMult, typeChips, rulesFor, isWild, chipValue, chipSum, baseMult, analyse, scoreBoard, startingBag, splatteredBag, brick };
       });
     }
   });
@@ -337,11 +344,13 @@
           { id: "quiettable", rarity: "common", cost: 4, icon: "\u{1FA91}", name: "Quiet Table", desc: "+5 mult to every meld while there are fewer than 4 melds on the board." },
           { id: "roomtospare", rarity: "common", cost: 4, icon: "\u{1F532}", name: "Room to Spare", desc: "+5 mult to every meld while you have a free power string slot." },
           { id: "natural", rarity: "common", cost: 4, icon: "\u{1F33F}", name: "Natural", desc: "+5 mult to every meld while there are no wilds on the board." },
-          { id: "blackhand", rarity: "uncommon", cost: 5, icon: "\u2660", name: "Black Hand", desc: "+10 mult to every meld while your hand holds only black chips." },
+          { id: "blackhand", rarity: "uncommon", cost: 5, icon: "\u2660", name: "Black Hand", desc: "+10 mult to every meld while your hand holds only black chips (bricks and action chips don't count)." },
           { id: "lightload", rarity: "uncommon", cost: 5, icon: "\u{1FAB6}", name: "Light Load", desc: "+10 mult to every meld while you hold fewer than 5 chips." },
           { id: "stockpile", rarity: "uncommon", cost: 5, icon: "\u{1F4E6}", name: "Stockpile", desc: "+2 mult to every meld, +2 more for every 10 chips on the board." },
           { id: "lonewolf", rarity: "uncommon", cost: 5, icon: "\u{1F43A}", name: "Lone Wolf", desc: "+10 mult to every meld while there are 2 or fewer melds on the board." },
           { id: "pennies", rarity: "common", cost: 4, icon: "\u{1FA99}", name: "Pennies", desc: "+2 mult to every meld for each 1 on the board (wilds don't count)." },
+          { id: "moneytalks", rarity: "uncommon", cost: 6, icon: "\u{1F4B5}", name: "Money Talks", desc: "+1 point to every meld for every coin you have." },
+          { id: "piggybank", rarity: "uncommon", cost: 6, icon: "\u{1F437}", name: "Piggy Bank", desc: "Interest can reach +10 when you win (from 50 coins held), not just +5." },
           { id: "heavypockets", rarity: "common", cost: 4, icon: "\u2696", name: "Heavy Pockets", desc: "+5 mult to every meld while the chips in your hand add up to 30 points or more." },
           // × the board, growing with one meld type
           { id: "hopscotch", rarity: "rare", cost: 7, icon: "\u{1F998}", name: "Hopscotch", desc: "\xD71 board mult, +0.1 for every run of 3 you play from now on." },
@@ -417,8 +426,30 @@
         const SERVICES = [
           { id: "remove", cost: 3, icon: "\u{1F5D1}", name: "Remove", desc: "Take a chip out of the bag for good." },
           { id: "duplicate", cost: 5, icon: "\u29C9", name: "Duplicate", desc: "Add a copy of a chip (it doesn't copy Starting)." },
-          { id: "enhance", cost: 5, icon: "\u2728", name: "Enhance", desc: "Give a chip an enhancement (choose 1 of 2)." }
+          { id: "enhance", cost: 5, icon: "\u2728", name: "Enhance", desc: "Give a chip an enhancement (choose 1 of 2)." },
+          { id: "morph", rare: true, cost: 6, icon: "\u{1F9EC}", name: "Morph", desc: "Raise or lower any of the chips dealt by 1. Numbers wrap (13 \u2194 1); bricks, wilds and action chips step along brick, wild, Scout, Tutor, Refresh, Stoke, Clone (and round again)." }
         ];
+        const MORPH_CHANCE = 0.1;
+        const MORPH_LADDER = ["brick", "wild", "scout", "tutor", "refresh", "stoke", "clone"];
+        const morphStep = (ch) => ch.brick ? "brick" : ch.wild ? "wild" : ch.action || null;
+        function morphed(ch, dir) {
+          const out = { ...ch };
+          const step = morphStep(ch);
+          if (!step) {
+            out.n = (ch.n - 1 + dir + 13) % 13 + 1;
+            return out;
+          }
+          const L = MORPH_LADDER, next = L[(L.indexOf(step) + dir + L.length) % L.length];
+          delete out.brick;
+          delete out.action;
+          out.wild = next === "wild";
+          out.n = null;
+          out.c = null;
+          if (next === "brick") out.brick = true;
+          else if (next !== "wild") out.action = next;
+          if (out.enh && !enhFits(out.enh, out)) out.enh = null;
+          return out;
+        }
         const LEVELUP = { id: "levelup", cost: 5, icon: "\u2B06", name: "Level Up", desc: "Pick a meld type: +1 mult and +20 points for it, for the rest of the run. You can level the same type again and again." };
         const LEVELUP_CHANCE = 0.25;
         const LEVELALL = { id: "levelall", cost: 8, icon: "\u23EB", name: "Level Up All", desc: "Every meld type levels up by 1: +1 mult and +20 points each, for the rest of the run." };
@@ -450,7 +481,9 @@
         const DIFF = Object.fromEntries(DIFFICULTIES.map((d, i) => [d.id, i]));
         const atLeast = (diff, id) => (diff || 0) >= DIFF[id];
         const INTEREST = { per: 5, max: 5 };
-        const interest = (coins) => Math.min(INTEREST.max, Math.floor(Math.max(0, coins) / INTEREST.per));
+        const PIGGY_MAX = 10;
+        const interestMax = (rack = []) => rack.includes("piggybank") ? PIGGY_MAX : INTEREST.max;
+        const interest = (coins, max = INTEREST.max) => Math.min(max, Math.floor(Math.max(0, coins) / INTEREST.per));
         const LAWN_FINAL = 1e4;
         const PERMANENT_CHANCE = 0.25;
         const GLASS_CHANCE = 0.25, GLASS_LIFE = 3;
@@ -495,6 +528,9 @@
           RARE_ENH_CHANCE,
           ACTIONS,
           BOSSES,
+          MORPH_CHANCE,
+          MORPH_LADDER,
+          morphed,
           ACTION_BY_ID: byId(ACTIONS),
           SERVICES,
           PACK,
@@ -510,6 +546,7 @@
           atLeast,
           INTEREST,
           interest,
+          interestMax,
           LAWN_FINAL,
           PERMANENT_CHANCE,
           GLASS_CHANCE,
@@ -656,7 +693,7 @@
       var Cat = require_catalogue();
       var { rng } = require_rng();
       var Bot = require_bot();
-      var PROTOCOL = 13;
+      var PROTOCOL = 14;
       var ROLES = ["p1", "p2"];
       var HAND = 14;
       var MAX_HAND = 15;
@@ -766,7 +803,8 @@
         return {
           board: c ? c.board.map((m) => m.map((id) => room.chips[id])) : [],
           hand: c && c.hands[c.turn] ? c.hands[c.turn].map((id) => room.chips[id]) : [],
-          freeSlot: room.rack.length < rackSlots(room)
+          freeSlot: room.rack.length < rackSlots(room),
+          coins: room.coins
         };
       };
       var rules = (room) => Chips.rulesFor(activeRack(room), bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, combatCounts: room.combat ? room.combat.counts : {} }, table(room));
@@ -1089,7 +1127,8 @@
           noReward: hard(room, "dining") && room.blind === 0,
           drawsLeft: c.drawsLeft,
           draws: Cat.drawCoins(c.drawsLeft, has(room, "banker")),
-          interest: Cat.interest(room.coins),
+          interest: Cat.interest(room.coins, Cat.interestMax(room.rack)),
+          interestMax: Cat.interestMax(room.rack),
           gold: gold * 2
         };
         income.held = room.coins;
@@ -1166,7 +1205,11 @@
         delete room.glass[id];
         delete room.powerAt[id];
       }
-      var offerServices = (room) => shuffle(room, Cat.SERVICES.map((x) => x.id).filter((id) => !(id === "remove" && bagRule(room, "noRemove")))).slice(0, 2).map((id) => ({ id, used: false, deal: shuffle(room, room.bag.slice()).slice(0, serviceDeal(room)), ...id === "enhance" ? { enh: offerEnh(room) } : {} }));
+      var offerServices = (room) => {
+        const ids = shuffle(room, Cat.SERVICES.filter((x) => !x.rare).map((x) => x.id).filter((id) => !(id === "remove" && bagRule(room, "noRemove")))).slice(0, 2);
+        if (ids.length === 2 && room.rand() < Cat.MORPH_CHANCE) ids[1] = "morph";
+        return ids.map((id) => ({ id, used: false, deal: shuffle(room, room.bag.slice()).slice(0, serviceDeal(room)), ...id === "enhance" ? { enh: offerEnh(room) } : {} }));
+      };
       function openShop(room) {
         room.shopsOpened++;
         const creative = bagRule(room, "firstShop") === "levelups" && room.shopsOpened === 1;
@@ -1296,6 +1339,7 @@
         const offer = room.shop.services[msg.i];
         if (!offer || offer.used) return false;
         const sv = Cat.SERVICE_BY_ID[offer.id];
+        if (sv && sv.id === "morph") return morph(room, role, offer, sv, msg.changes);
         const ch = room.chips[msg.id];
         if (!sv || !ch || !room.bag.includes(ch.id) || !(offer.deal || []).includes(ch.id) || !canPay(room, sv.cost)) return false;
         switch (sv.id) {
@@ -1319,6 +1363,22 @@
         room.spike++;
         offer.used = true;
         ev(room, "service", { role, kind: sv.id, chip: { ...ch }, enh: sv.id === "enhance" ? msg.arg : null });
+        return true;
+      }
+      function morph(room, role, offer, sv, changes) {
+        if (!changes || typeof changes !== "object" || !canPay(room, sv.cost)) return false;
+        const list = Object.entries(changes).map(([id, dir]) => [Number(id), dir]);
+        if (!list.length || list.some(([id, dir]) => dir !== 1 && dir !== -1 || !offer.deal.includes(id) || !room.bag.includes(id))) return false;
+        const chips = list.map(([id, dir]) => {
+          const ch = room.chips[id], now = Cat.morphed(ch, dir);
+          for (const k of Object.keys(ch)) delete ch[k];
+          Object.assign(ch, now);
+          return { ...ch };
+        });
+        pay(room, sv.cost);
+        room.spike++;
+        offer.used = true;
+        ev(room, "service", { role, kind: "morph", chip: chips[0], chips });
         return true;
       }
       function reroll(room, role) {

@@ -38,11 +38,13 @@
     { id: 'quiettable', rarity: 'common', cost: 4, icon: '🪑', name: 'Quiet Table', desc: '+5 mult to every meld while there are fewer than 4 melds on the board.' },
     { id: 'roomtospare', rarity: 'common', cost: 4, icon: '🔲', name: 'Room to Spare', desc: '+5 mult to every meld while you have a free power string slot.' },
     { id: 'natural', rarity: 'common', cost: 4, icon: '🌿', name: 'Natural', desc: '+5 mult to every meld while there are no wilds on the board.' },
-    { id: 'blackhand', rarity: 'uncommon', cost: 5, icon: '♠', name: 'Black Hand', desc: '+10 mult to every meld while your hand holds only black chips.' },
+    { id: 'blackhand', rarity: 'uncommon', cost: 5, icon: '♠', name: 'Black Hand', desc: '+10 mult to every meld while your hand holds only black chips (bricks and action chips don\'t count).' },
     { id: 'lightload', rarity: 'uncommon', cost: 5, icon: '🪶', name: 'Light Load', desc: '+10 mult to every meld while you hold fewer than 5 chips.' },
     { id: 'stockpile', rarity: 'uncommon', cost: 5, icon: '📦', name: 'Stockpile', desc: '+2 mult to every meld, +2 more for every 10 chips on the board.' },
     { id: 'lonewolf', rarity: 'uncommon', cost: 5, icon: '🐺', name: 'Lone Wolf', desc: '+10 mult to every meld while there are 2 or fewer melds on the board.' },
     { id: 'pennies', rarity: 'common', cost: 4, icon: '🪙', name: 'Pennies', desc: '+2 mult to every meld for each 1 on the board (wilds don\'t count).' },
+    { id: 'moneytalks', rarity: 'uncommon', cost: 6, icon: '💵', name: 'Money Talks', desc: '+1 point to every meld for every coin you have.' },
+    { id: 'piggybank', rarity: 'uncommon', cost: 6, icon: '🐷', name: 'Piggy Bank', desc: 'Interest can reach +10 when you win (from 50 coins held), not just +5.' },
     { id: 'heavypockets', rarity: 'common', cost: 4, icon: '⚖', name: 'Heavy Pockets', desc: '+5 mult to every meld while the chips in your hand add up to 30 points or more.' },
     // × the board, growing with one meld type
     { id: 'hopscotch', rarity: 'rare', cost: 7, icon: '🦘', name: 'Hopscotch', desc: '×1 board mult, +0.1 for every run of 3 you play from now on.' },
@@ -130,7 +132,27 @@
     { id: 'remove', cost: 3, icon: '🗑', name: 'Remove', desc: 'Take a chip out of the bag for good.' },
     { id: 'duplicate', cost: 5, icon: '⧉', name: 'Duplicate', desc: 'Add a copy of a chip (it doesn\'t copy Starting).' },
     { id: 'enhance', cost: 5, icon: '✨', name: 'Enhance', desc: 'Give a chip an enhancement (choose 1 of 2).' },
+    { id: 'morph', rare: true, cost: 6, icon: '🧬', name: 'Morph', desc: 'Raise or lower any of the chips dealt by 1. Numbers wrap (13 ↔ 1); bricks, wilds and action chips step along brick, wild, Scout, Tutor, Refresh, Stoke, Clone (and round again).' },
   ];
+  // Morph: a rare service, in place of the second service this often
+  const MORPH_CHANCE = 0.1;
+  // the special chips' ladder for Morph (after Clone comes brick again)
+  const MORPH_LADDER = ['brick', 'wild', 'scout', 'tutor', 'refresh', 'stoke', 'clone'];
+  const morphStep = (ch) => (ch.brick ? 'brick' : ch.wild ? 'wild' : ch.action || null);
+  // a chip raised (dir 1) or lowered (dir -1) by Morph: its new kind, keeping enhancements that
+  // still fit it, Polisher's points and Timer. Returns a new chip object (same id).
+  function morphed(ch, dir) {
+    const out = { ...ch };
+    const step = morphStep(ch);
+    if (!step) { out.n = ((ch.n - 1 + dir + 13) % 13) + 1; return out; }
+    const L = MORPH_LADDER, next = L[(L.indexOf(step) + dir + L.length) % L.length];
+    delete out.brick; delete out.action;
+    out.wild = next === 'wild'; out.n = null; out.c = null;
+    if (next === 'brick') out.brick = true;
+    else if (next !== 'wild') out.action = next;
+    if (out.enh && !enhFits(out.enh, out)) out.enh = null;
+    return out;
+  }
   // Level Up: a shop offer (1 in 4 power string slots), not a power string. Pick a meld
   // type: it's worth +1 mult and +20 points for the rest of the run. Stacks.
   const LEVELUP = { id: 'levelup', cost: 5, icon: '⬆', name: 'Level Up', desc: 'Pick a meld type: +1 mult and +20 points for it, for the rest of the run. You can level the same type again and again.' };
@@ -176,7 +198,10 @@
   const atLeast = (diff, id) => (diff || 0) >= DIFF[id];
   // interest when you win: +1 coin for every 5 you hold, at most +5 (from 25 held)
   const INTEREST = { per: 5, max: 5 };
-  const interest = (coins) => Math.min(INTEREST.max, Math.floor(Math.max(0, coins) / INTEREST.per));
+  // (Piggy Bank: at most +10, from 50 held)
+  const PIGGY_MAX = 10;
+  const interestMax = (rack = []) => (rack.includes('piggybank') ? PIGGY_MAX : INTEREST.max);
+  const interest = (coins, max = INTEREST.max) => Math.min(max, Math.floor(Math.max(0, coins) / INTEREST.per));
   const LAWN_FINAL = 10000;           // Lawn Chair: the final boss's target
   const PERMANENT_CHANCE = 0.25;      // Airline Seat
   const GLASS_CHANCE = 0.25, GLASS_LIFE = 3; // Glass
@@ -216,8 +241,8 @@
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
-    PRICES_ON, price, SERVICE_DEAL, STARTER, POWER, LEVELUP, LEVELUP_CHANCE, LEVELALL, LEVELALL_CHANCE, ENHANCEMENTS, enhFits, RARE_ENH_CHANCE, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK, TIMER,
-    DIFFICULTIES, DIFF, atLeast, INTEREST, interest, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD, drawCoins,
+    PRICES_ON, price, SERVICE_DEAL, STARTER, POWER, LEVELUP, LEVELUP_CHANCE, LEVELALL, LEVELALL_CHANCE, ENHANCEMENTS, enhFits, RARE_ENH_CHANCE, ACTIONS, BOSSES, MORPH_CHANCE, MORPH_LADDER, morphed, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK, TIMER,
+    DIFFICULTIES, DIFF, atLeast, INTEREST, interest, interestMax, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD, drawCoins,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,
   };

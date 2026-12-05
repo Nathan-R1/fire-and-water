@@ -287,3 +287,10 @@ button.primary.dim { filter: brightness(0.55) saturate(0.6); }
 #blindpips i.now { background: #ffd27a; border-color: #ffd27a; box-shadow: 0 0 6px rgba(255, 210, 122, 0.8); }
 #runinfo .rimore { margin-left: auto; font-size: 13px; color: #ffd27a; opacity: 0.9; }
 #bossinfo { color: #ff9b8a; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Morph: a chip with ▲ / ▼ */
+.morphcol { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; }
+.morphcol.changed { background: rgba(127, 200, 255, 0.18); }
+.morphcol button { padding: 0 10px; line-height: 1.4; font-size: 0.8em; }
+.morphcol button.on { background: #7fc8ff; color: #000; }
+#pickerlist .morphgo { flex-basis: 100%; text-align: center; margin-top: 6px; }

@@ -4,7 +4,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, ACTION_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
-  const PROTOCOL = 13;
+  const PROTOCOL = 14;
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
@@ -73,7 +73,9 @@
     if (id === 'bigcatch') return `+${S.catches || 0} max hand`;
     if (id === 'openhouse') return S.phase === 'combat' && S.combat ? `+${S.combat.board.length} max hand` : null;
     // the table's +mult power strings: what they give now
-    if (RCChips.COND[id]) { const on = (rules().cond.find((x) => x.id === id) || {}).mult || 0; return S.phase === 'combat' && S.combat ? (on ? `+${on} mult now` : 'off right now') : null; }
+    if (RCChips.COND[id]) { const on = (rules().cond.find((x) => x.id === id) || {}).mult || 0; return S.phase === 'combat' && S.combat ? `+${on} mult` : null; }
+    if (id === 'moneytalks') return `+${Math.max(0, S.coins || 0)} points`;
+    if (id === 'piggybank') return `interest up to +${RCCatalogue.interestMax(S.rack)}`;
     const v = RCChips.powerValue(id, { counts: S.counts, at: S.powerAt, combatCounts: S.combat ? S.combat.counts : {} });
     if (!v || !v.grows) return null;
     return v.x !== undefined ? `×${v.x}` : `+${v.chips} points`;
@@ -331,7 +333,7 @@
     const rows = [
       [`🏆 ${BLINDS[blind]} blind${inc.noReward ? ' <small>(🪑 Dining Chair: no reward)</small>' : ''}`, inc.base],
       [`🎴 Unused draws <small>(${inc.drawsLeft} left)</small>`, inc.draws],
-      [`🏦 Interest <small>(🪙 ${inc.held} held: +1 per ${I.per}, at most ${I.max})</small>`, inc.interest, 'int'],
+      [`🏦 Interest <small>(🪙 ${inc.held} held: +1 per ${I.per}, at most ${inc.interestMax || I.max})</small>`, inc.interest, 'int'],
       ...(inc.gold ? [['🟨 Gold chips', inc.gold]] : []),
     ];
     const els = rows.map(([label, v, cls]) => add(`corow wait${cls ? ` ${cls}` : ''}`, `<span>${label}</span><b>+${v}</b>`));
@@ -406,12 +408,13 @@
   // arranging them (or as they stand), and whether a power string slot is free
   const table = () => {
     const c = S && S.combat;
-    if (!c) return { board: [], hand: [], freeSlot: !!S && S.rack.length < S.rackSlots };
+    if (!c) return { board: [], hand: [], freeSlot: !!S && S.rack.length < S.rackSlots, coins: S ? S.coins : 0 };
     const arranging = myTurn() && work;
     return {
       board: arranging ? work.board.map((m) => m.map((id) => chips.get(id)).filter(Boolean)) : c.board,
       hand: arranging ? work.hand.map((id) => chips.get(id)).filter(Boolean) : c.hand,
       freeSlot: S.rack.length < S.rackSlots,
+      coins: S.coins,
     };
   };
   const rules = () => RCChips.rulesFor(S.rack.filter((id) => !(S.combat && S.combat.off === id)), S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt, combatCounts: S.combat ? S.combat.counts : {} }, table());
@@ -950,7 +953,8 @@
     else if (e.type === 'added') html = `${name} added to the bag<br><b>${chipText(e.chip)}</b>`;
     else if (e.type === 'service') {
       const x = RCCatalogue.SERVICE_BY_ID[e.kind];
-      html = `${name} used ${x.icon} ${x.name}<br><b>${e.kind === 'remove' ? 'took out ' : e.kind === 'duplicate' ? 'copied ' : ''}${chipText(e.chip)}</b>`;
+      html = e.kind === 'morph' ? `${name} used ${x.icon} ${x.name}<br><b>${e.chips.length} chip${e.chips.length === 1 ? '' : 's'} changed</b>`
+        : `${name} used ${x.icon} ${x.name}<br><b>${e.kind === 'remove' ? 'took out ' : e.kind === 'duplicate' ? 'copied ' : ''}${chipText(e.chip)}</b>`;
     }
     if (html) { flash(html, 2600); partnerFocus = null; }
   }
@@ -1055,8 +1059,8 @@
   }
   // Interest: what you'll get for the coins you keep, and how far to the next coin.
   function interestLine(coins) {
-    const I = RCCatalogue.INTEREST, now = RCCatalogue.interest(coins);
-    if (now >= I.max) return `🏦 Keep 🪙 ${coins}: +${now} interest when you win (the most there is)`;
+    const I = RCCatalogue.INTEREST, max = RCCatalogue.interestMax(S ? S.rack : []), now = RCCatalogue.interest(coins, max);
+    if (now >= max) return `🏦 Keep 🪙 ${coins}: +${now} interest when you win (the most there is)`;
     const more = I.per * (now + 1) - coins;
     return `🏦 Keep 🪙 ${coins}: +${now} interest when you win · ${more} more for +${now + 1}`;
   }
@@ -1077,12 +1081,48 @@
     const opts = p.options.map((o, k) => ({ id: -1 - k, ...o })).filter((o) => !(p.got || []).includes(-1 - o.id));
     pickChip(`${RCCatalogue.PACK.icon} ${p.big ? `Big Chip Pack: pick ${left} more` : 'Pick one'} of ${opts.length} for your bag · hold to see what it does`, opts, (id) => { if (left > 1) myPack = i; socket.emit('pick-pack', { i, k: -1 - id }); });
   }
+  // Morph: every chip of its deal with ▲ / ▼ (each by 1 at most), then Morph to change them all.
+  function useMorph(i, o, x) {
+    const deal = sortObjs((o.deal || []).map((id) => S.bag.find((c) => c.id === id)).filter(Boolean));
+    const dirs = {};
+    const draw = () => {
+      $('pickerclose').hidden = false;
+      const n = Object.keys(dirs).length;
+      $('pickertitle').textContent = `${x.icon} Morph: ▲ / ▼ any of these by 1 · ${n} changed`;
+      const box = $('pickerlist'); box.innerHTML = ''; box.classList.add('chips');
+      for (const ch of deal) {
+        const now = dirs[ch.id] ? RCCatalogue.morphed(ch, dirs[ch.id]) : ch;
+        const col = document.createElement('div'); col.className = `morphcol${dirs[ch.id] ? ' changed' : ''}`;
+        const arrow = (t, dir) => {
+          const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+          b.className = dirs[ch.id] === dir ? 'on' : '';
+          b.addEventListener('click', () => { if (dirs[ch.id] === dir) delete dirs[ch.id]; else dirs[ch.id] = dir; draw(); });
+          return b;
+        };
+        col.append(arrow('▲', 1), chipEl(now, { onHold: () => chipInfo(now), onClick: () => chipInfo(now) }), arrow('▼', -1));
+        box.append(col);
+      }
+      const go = document.createElement('button'); go.type = 'button'; go.className = 'primary morphgo';
+      go.textContent = n ? `${x.icon} Morph ${n} chip${n === 1 ? '' : 's'} · 🪙 ${x.cost}` : 'Pick ▲ or ▼ on a chip';
+      go.disabled = !n;
+      go.addEventListener('click', () => {
+        if (x.cost > S.coins) return flash(`Not enough coins: Morph is 🪙 ${x.cost}`, 1600);
+        $('picker').hidden = true; box.classList.remove('chips');
+        socket.emit('service', { i, changes: dirs });
+      });
+      box.append(go);
+      $('picker').hidden = false;
+    };
+    pickArgs = null;
+    draw();
+  }
   // A service: pick a chip from its deal (14 random chips from the bag, the same each time you
   // open it this visit), then (for Enhance) the enhancement.
   function useService(i) {
     const o = S.shop.services[i];
     const x = RCCatalogue.SERVICE_BY_ID[o.id];
     const send = (id, arg) => socket.emit('service', { i, id, arg });
+    if (o.id === 'morph') return useMorph(i, o, x);
     const verbs = { remove: 'take out of the bag for good', duplicate: 'copy', enhance: 'enhance' };
     const ok = {
       remove: () => (S.bag.length <= S.minBag ? `The bag can't go under ${S.minBag} chips` : null),
