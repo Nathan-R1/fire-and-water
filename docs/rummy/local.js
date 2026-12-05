@@ -397,7 +397,7 @@
           { id: "classic", icon: "\u{1F392}", name: "Classic", desc: "1\u201313 in each of 4 colours, and 2 wilds (54 chips)." },
           { id: "big", icon: "\u{1F9F3}", name: "Big Bag", desc: "Two of everything and 2 wilds (106 chips): flushes possible, each chip rarer. Max hand 18.", maxHand: 18 },
           { id: "wild", icon: "\u{1F0CF}", name: "Wild Bag", desc: "Classic and 4 more wilds (58 chips): easy melds, but a wild is only 1 point." },
-          { id: "black", icon: "\u{1F5A4}", name: "Black Bag", desc: "Black and blue only, two of each, no wilds, 2 bricks (54 chips): no sets. Only 4 power string slots.", rack: 4 },
+          { id: "black", icon: "\u{1F5A4}", name: "Black Bag", desc: "Black and blue only, two of each, no wilds, 2 bricks (54 chips). Starts with \u{1F3A8} Colour Blind, so sets are possible. Only 4 power string slots.", rack: 4, power: "colorblind" },
           { id: "court", icon: "\u{1F451}", name: "Court", desc: "7\u201313 only, two of each colour, and 2 wilds (58 chips): big points, fewer runs." },
           { id: "gilded", icon: "\u2728", name: "Gilded", desc: "Classic, with 8 random chips already enhanced." },
           { id: "gold", icon: "\u{1F4B0}", name: "Gold", desc: "Classic, and you start with 10 coins.", coins: 10 },
@@ -707,6 +707,7 @@
         } else room.bag.filter((id) => room.chips[id].wild).slice(0, roles.length).forEach((id) => {
           room.chips[id].enh = "starting";
         });
+        if (bagRule(room, "power")) addPower(room, bagRule(room, "power"));
         const normal = shuffle(room, Cat.BOSSES.filter((b) => !b.final).map((b) => b.id));
         const final = Cat.BOSSES.filter((b) => b.final).map((b) => b.id);
         room.bosses = [...normal.slice(0, Cat.TARGETS.length - 1), final[Math.floor(room.rand() * final.length)]];

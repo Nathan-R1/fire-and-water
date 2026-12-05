@@ -129,7 +129,7 @@
     { id: 'classic', icon: '🎒', name: 'Classic', desc: '1–13 in each of 4 colours, and 2 wilds (54 chips).' },
     { id: 'big', icon: '🧳', name: 'Big Bag', desc: 'Two of everything and 2 wilds (106 chips): flushes possible, each chip rarer. Max hand 18.', maxHand: 18 },
     { id: 'wild', icon: '🃏', name: 'Wild Bag', desc: 'Classic and 4 more wilds (58 chips): easy melds, but a wild is only 1 point.' },
-    { id: 'black', icon: '🖤', name: 'Black Bag', desc: 'Black and blue only, two of each, no wilds, 2 bricks (54 chips): no sets. Only 4 power string slots.', rack: 4 },
+    { id: 'black', icon: '🖤', name: 'Black Bag', desc: 'Black and blue only, two of each, no wilds, 2 bricks (54 chips). Starts with 🎨 Colour Blind, so sets are possible. Only 4 power string slots.', rack: 4, power: 'colorblind' },
     { id: 'court', icon: '👑', name: 'Court', desc: '7–13 only, two of each colour, and 2 wilds (58 chips): big points, fewer runs.' },
     { id: 'gilded', icon: '✨', name: 'Gilded', desc: 'Classic, with 8 random chips already enhanced.' },
     { id: 'gold', icon: '💰', name: 'Gold', desc: 'Classic, and you start with 10 coins.', coins: 10 },

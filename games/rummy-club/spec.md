@@ -49,7 +49,7 @@ scores **points × mult**; the board's total is the **score**.
 - **Starting bags** (picked when hosting, after co-op or solo; a new run keeps it):
   **Classic** (above); **Big Bag** (two of everything, 106; max hand 18); **Wild Bag** (Classic
   + 4 more wilds); **Black Bag** (black and blue, two of each, no wilds, 2 bricks; 4 power
-  string slots); **Court** (7–13, two of each colour); **Gilded** (8 random chips enhanced);
+  string slots; starts with Colour Blind); **Court** (7–13, two of each colour); **Gilded** (8 random chips enhanced);
   **Gold** (start with 10 coins); **Powerhouse** (6 power string slots, 6 draws a combat);
   **Creative** (Classic + 2 bricks; the first shop is 3 free Level Ups and nothing else; no Remove,
   ever); **Splattered**, last (54 chips, each one of the 53 kinds at random: 52 numbers or a
