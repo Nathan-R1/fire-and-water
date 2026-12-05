@@ -69,6 +69,8 @@
     if (id === 'openhouse') return S.phase === 'combat' && S.combat ? `+${S.combat.board.length} max hand` : null;
     // the table's +mult power strings: what they give now
     if (RCChips.COND[id]) { const on = (rules().cond.find((x) => x.id === id) || {}).mult || 0; return S.phase === 'combat' && S.combat ? `+${on} mult` : null; }
+    if (id === 'moneytalks') return `+${Math.max(0, S.coins || 0)} points`;
+    if (id === 'piggybank') return `interest up to +${RCCatalogue.interestMax(S.rack)}`;
     const v = RCChips.powerValue(id, { counts: S.counts, at: S.powerAt, combatCounts: S.combat ? S.combat.counts : {} });
     if (!v || !v.grows) return null;
     return v.x !== undefined ? `×${v.x}` : `+${v.chips} points`;
@@ -326,7 +328,7 @@
     const rows = [
       [`🏆 ${BLINDS[blind]} blind${inc.noReward ? ' <small>(🪑 Dining Chair: no reward)</small>' : ''}`, inc.base],
       [`🎴 Unused draws <small>(${inc.drawsLeft} left)</small>`, inc.draws],
-      [`🏦 Interest <small>(🪙 ${inc.held} held: +1 per ${I.per}, at most ${I.max})</small>`, inc.interest, 'int'],
+      [`🏦 Interest <small>(🪙 ${inc.held} held: +1 per ${I.per}, at most ${inc.interestMax || I.max})</small>`, inc.interest, 'int'],
       ...(inc.gold ? [['🟨 Gold chips', inc.gold]] : []),
     ];
     const els = rows.map(([label, v, cls]) => add(`corow wait${cls ? ` ${cls}` : ''}`, `<span>${label}</span><b>+${v}</b>`));
@@ -401,12 +403,13 @@
   // arranging them (or as they stand), and whether a power string slot is free
   const table = () => {
     const c = S && S.combat;
-    if (!c) return { board: [], hand: [], freeSlot: !!S && S.rack.length < S.rackSlots };
+    if (!c) return { board: [], hand: [], freeSlot: !!S && S.rack.length < S.rackSlots, coins: S ? S.coins : 0 };
     const arranging = myTurn() && work;
     return {
       board: arranging ? work.board.map((m) => m.map((id) => chips.get(id)).filter(Boolean)) : c.board,
       hand: arranging ? work.hand.map((id) => chips.get(id)).filter(Boolean) : c.hand,
       freeSlot: S.rack.length < S.rackSlots,
+      coins: S.coins,
     };
   };
   const rules = () => RCChips.rulesFor(S.rack.filter((id) => !(S.combat && S.combat.off === id)), S.boss, { levels: S.levels, counts: S.counts, at: S.powerAt, combatCounts: S.combat ? S.combat.counts : {} }, table());
@@ -1050,8 +1053,8 @@
   }
   // Interest: what you'll get for the coins you keep, and how far to the next coin.
   function interestLine(coins) {
-    const I = RCCatalogue.INTEREST, now = RCCatalogue.interest(coins);
-    if (now >= I.max) return `🏦 Keep 🪙 ${coins}: +${now} interest when you win (the most there is)`;
+    const I = RCCatalogue.INTEREST, max = RCCatalogue.interestMax(S ? S.rack : []), now = RCCatalogue.interest(coins, max);
+    if (now >= max) return `🏦 Keep 🪙 ${coins}: +${now} interest when you win (the most there is)`;
     const more = I.per * (now + 1) - coins;
     return `🏦 Keep 🪙 ${coins}: +${now} interest when you win · ${more} more for +${now + 1}`;
   }

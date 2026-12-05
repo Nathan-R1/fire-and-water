@@ -43,6 +43,8 @@
     { id: 'stockpile', rarity: 'uncommon', cost: 5, icon: '📦', name: 'Stockpile', desc: '+2 mult to every meld, +2 more for every 10 chips on the board.' },
     { id: 'lonewolf', rarity: 'uncommon', cost: 5, icon: '🐺', name: 'Lone Wolf', desc: '+10 mult to every meld while there are 2 or fewer melds on the board.' },
     { id: 'pennies', rarity: 'common', cost: 4, icon: '🪙', name: 'Pennies', desc: '+2 mult to every meld for each 1 on the board (wilds don\'t count).' },
+    { id: 'moneytalks', rarity: 'uncommon', cost: 6, icon: '💵', name: 'Money Talks', desc: '+1 point to every meld for every coin you have.' },
+    { id: 'piggybank', rarity: 'uncommon', cost: 6, icon: '🐷', name: 'Piggy Bank', desc: 'Interest can reach +10 when you win (from 50 coins held), not just +5.' },
     { id: 'heavypockets', rarity: 'common', cost: 4, icon: '⚖', name: 'Heavy Pockets', desc: '+5 mult to every meld while the chips in your hand add up to 30 points or more.' },
     // × the board, growing with one meld type
     { id: 'hopscotch', rarity: 'rare', cost: 7, icon: '🦘', name: 'Hopscotch', desc: '×1 board mult, +0.1 for every run of 3 you play from now on.' },
@@ -176,7 +178,10 @@
   const atLeast = (diff, id) => (diff || 0) >= DIFF[id];
   // interest when you win: +1 coin for every 5 you hold, at most +5 (from 25 held)
   const INTEREST = { per: 5, max: 5 };
-  const interest = (coins) => Math.min(INTEREST.max, Math.floor(Math.max(0, coins) / INTEREST.per));
+  // (Piggy Bank: at most +10, from 50 held)
+  const PIGGY_MAX = 10;
+  const interestMax = (rack = []) => (rack.includes('piggybank') ? PIGGY_MAX : INTEREST.max);
+  const interest = (coins, max = INTEREST.max) => Math.min(max, Math.floor(Math.max(0, coins) / INTEREST.per));
   const LAWN_FINAL = 10000;           // Lawn Chair: the final boss's target
   const PERMANENT_CHANCE = 0.25;      // Airline Seat
   const GLASS_CHANCE = 0.25, GLASS_LIFE = 3; // Glass
@@ -217,7 +222,7 @@
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
     PRICES_ON, price, SERVICE_DEAL, STARTER, POWER, LEVELUP, LEVELUP_CHANCE, LEVELALL, LEVELALL_CHANCE, ENHANCEMENTS, enhFits, RARE_ENH_CHANCE, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK, TIMER,
-    DIFFICULTIES, DIFF, atLeast, INTEREST, interest, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD, drawCoins,
+    DIFFICULTIES, DIFF, atLeast, INTEREST, interest, interestMax, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD, drawCoins,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,
   };

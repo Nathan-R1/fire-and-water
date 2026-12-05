@@ -636,6 +636,17 @@ test('the table\'s +mult power strings: +mult to every meld while their test hol
   assert.equal(g.rules(r).addMult.run3, 0);
 });
 
+test('Money Talks: +1 point to every meld per coin; Piggy Bank: interest up to +10', () => {
+  const run3 = [ch(4, 'b'), ch(5, 'b'), ch(6, 'b')];
+  assert.equal(val(run3, Chips.rulesFor(['moneytalks'], null, {}, { coins: 12 })).value, (15 + 12) * 3, '12 coins: +12 points');
+  assert.equal(val(run3, Chips.rulesFor(['moneytalks'], null, {}, { coins: 0 })).value, 45);
+  const r = room('solo', 3); r.coins = 7; r.rack = ['moneytalks'];
+  assert.equal(g.rules(r).addChips.set3, 7, 'the room\'s coins');
+  assert.equal(Cat.interest(60), 5, 'usually at most +5');
+  assert.equal(Cat.interest(60, Cat.interestMax(['piggybank'])), 10, 'Piggy Bank: +10 from 50');
+  assert.equal(Cat.interest(37, Cat.interestMax(['piggybank'])), 7);
+});
+
 test('melds played are counted for the growing power strings, from when you get one', () => {
   const r = room('solo', 42);
   g.addPower(r, 'triplets');
