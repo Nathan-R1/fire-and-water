@@ -73,7 +73,7 @@
     if (id === 'bigcatch') return `+${S.catches || 0} max hand`;
     if (id === 'openhouse') return S.phase === 'combat' && S.combat ? `+${S.combat.board.length} max hand` : null;
     // the table's +mult power strings: what they give now
-    if (RCChips.COND[id]) { const on = (rules().cond.find((x) => x.id === id) || {}).mult || 0; return S.phase === 'combat' && S.combat ? (on ? `+${on} mult now` : 'off right now') : null; }
+    if (RCChips.COND[id]) { const on = (rules().cond.find((x) => x.id === id) || {}).mult || 0; return S.phase === 'combat' && S.combat ? (on ? `+${on} mult` : 'off right now') : null; }
     const v = RCChips.powerValue(id, { counts: S.counts, at: S.powerAt, combatCounts: S.combat ? S.combat.counts : {} });
     if (!v || !v.grows) return null;
     return v.x !== undefined ? `×${v.x}` : `+${v.chips} points`;
