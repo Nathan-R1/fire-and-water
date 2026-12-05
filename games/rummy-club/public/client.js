@@ -185,6 +185,10 @@
   // After a turn is played: who, the points gained counting up, and a bar sliding from the
   // old score to the new one against the target (red when it went down).
   let toastTimer = null, toastAnim = null;
+  // a tap on the toast closes it at once (to play on faster); the tap goes no further, so it
+  // can't pick a chip under it by mistake
+  function hideToast() { clearTimeout(toastTimer); cancelAnimationFrame(toastAnim); $('scoretoast').hidden = true; }
+  $('scoretoast').addEventListener('click', (ev) => { ev.stopPropagation(); hideToast(); });
   function scoreToast(e, notes, ms) {
     const t = $('scoretoast');
     const target = (S && S.combat && S.combat.target) || Math.max(1, e.score);

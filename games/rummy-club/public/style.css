@@ -54,7 +54,7 @@ button.primary { background: #e0a43a; color: #1d1405; font-weight: 700; }
 /* the chip just drawn: greyed until you next select a chip */
 .chip.drawn { background: #c4c1b8; outline: 3px solid #8d8a83; outline-offset: 1px; }
 /* after a turn: the points gained and a bar sliding from the old score to the new */
-#scoretoast { position: fixed; top: 18%; left: 50%; transform: translateX(-50%); width: min(320px, calc(100vw - 32px)); box-sizing: border-box; background: rgba(8, 18, 14, 0.93); border: 1px solid #3c6b55; padding: 12px 16px; border-radius: 14px; z-index: 31; pointer-events: none; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.5); animation: stin 0.18s ease-out; }
+#scoretoast { position: fixed; top: 18%; left: 50%; transform: translateX(-50%); width: min(320px, calc(100vw - 32px)); box-sizing: border-box; background: rgba(8, 18, 14, 0.93); border: 1px solid #3c6b55; padding: 12px 16px; border-radius: 14px; z-index: 31; cursor: pointer; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.5); animation: stin 0.18s ease-out; }
 @keyframes stin { from { opacity: 0; transform: translateX(-50%) translateY(-8px) scale(0.96); } }
 #stwho { font-size: 15px; opacity: 0.85; }
 #stgain { font-size: 38px; font-weight: 900; color: #7fe0a6; line-height: 1.1; margin: 2px 0 8px; font-variant-numeric: tabular-nums; }
