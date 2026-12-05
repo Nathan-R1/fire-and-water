@@ -63,14 +63,13 @@
   // A growing power string's value now: "×2.5" or "+16 chips" (null for the others).
   function growthText(id) {
     if (!S) return null;
-    if (id === 'trophycase') return `+${S.trophies || 0} max hand`;
+    if (id === 'trophycase') return `+${S.trophies || 0} hand`;
     if (id === 'crowd') return S.phase === 'combat' && S.combat ? `×${RCChips.crowdX({ crowd: true }, S.combat.board.length)} board mult (${S.combat.board.length} meld${S.combat.board.length === 1 ? '' : 's'})` : null;
     if (id === 'bigcatch') return `+${S.catches || 0} max hand`;
     if (id === 'openhouse') return S.phase === 'combat' && S.combat ? `+${S.combat.board.length} max hand` : null;
     // the table's +mult power strings: what they give now
     if (RCChips.COND[id]) { const on = (rules().cond.find((x) => x.id === id) || {}).mult || 0; return S.phase === 'combat' && S.combat ? `+${on} mult` : null; }
     if (id === 'moneytalks') return `+${Math.max(0, S.coins || 0)} points`;
-    if (id === 'piggybank') return `interest up to +${RCCatalogue.interestMax(S.rack)}`;
     const v = RCChips.powerValue(id, { counts: S.counts, at: S.powerAt, combatCounts: S.combat ? S.combat.counts : {} });
     if (!v || !v.grows) return null;
     return v.x !== undefined ? `×${v.x}` : `+${v.chips} points`;
@@ -255,7 +254,7 @@
       if (S && S.combat && e.score >= S.combat.target) lastPlay = { e, notes };
       else scoreToast(e, notes, (e.grew && e.grew.length) || e.polished ? 2600 : 2000);
     } else if (e.type === 'rejected' && e.role === me) showMsg(e.reason);
-    else if (e.type === 'drew') { if (e.lostMomentum) flash(`${who(e.role)} drew: momentum ${e.momentum > 1 ? 'halved' : 'back'} to ×${(e.momentum || 1).toFixed(1)}`, 1300); else if (e.role !== me) flash(`${who(e.role)} drew a chip`, 900); }
+    else if (e.type === 'drew') { if (e.lostMomentum) flash(`${who(e.role)} drew: momentum ${e.momentum > 1 ? 'halved' : 'back'} to ×${(e.momentum || 1).toFixed(1)}`, 1300); else if (e.role !== me) flash(`${who(e.role)} drew ${e.chips && e.chips.length > 1 ? `${e.chips.length} chips` : 'a chip'}`, 900); }
     else if (e.type === 'won') lastWon = e; // shown in the cash-out (or, at the end of the run, a flash)
     else if (e.type === 'power-broke') flash(`⏳ ${POWER_BY_ID[e.id].icon} ${POWER_BY_ID[e.id].name} was glass: it broke`, 2400);
     else if (e.type === 'combat') flash(`<b>Ante ${e.ante + 1} · ${BLINDS[e.blind]}</b><br>Target ${e.target.toLocaleString()}${S && S.mode === 'coop' && e.first ? `<br>${e.first === me ? 'You start' : `${aiOn() ? 'The AI' : 'Your partner'} starts`}` : ''}${e.spiked ? `<br>💎 ${e.spiked} draw${e.spiked > 1 ? 's' : ''} fewer (Diamond Spike)` : ''}${e.boss ? `<br>${BOSS_BY_ID[e.boss].icon} ${BOSS_BY_ID[e.boss].name}: ${bossText(BOSS_BY_ID[e.boss], e.ante)}` : ''}`, 2600);
@@ -368,7 +367,7 @@
     if (c && c.explode && !exploding) { exploding = true; pickChip('💥 Exploding: tap a chip to take out of your bag for good (close to keep them all)', c.hand, (id) => { exploding = false; socket.emit('explode', id); }); }
     if (c && !c.explode) exploding = false;
     // drew with a full hand: put one back (can't be closed: the turn waits for it)
-    if (c && me && c.putBack === me && !puttingBack) { puttingBack = true; pickChip(`✋ Hand full (${c.maxHand}): put one chip back in the bag · swipe to sort`, c.hand, (id) => { puttingBack = false; socket.emit('put-back', id); }, true); }
+    if (c && me && c.putBack === me && !puttingBack) { puttingBack = true; pickChip(`✋ Hand full (${c.maxHand}): put ${c.putBackN > 1 ? `${c.putBackN} chips` : 'one chip'} back in the bag · swipe to sort`, c.hand, (id) => { puttingBack = false; socket.emit('put-back', id); }, true); }
     if (c && (!me || c.putBack !== me)) puttingBack = false;
   }
   let workBase = null, scouting = false, puttingBack = false, exploding = false;
@@ -690,7 +689,7 @@
     // the draws left: a dash each under the Draw button, darkening as they're used
     const pips = $('draws'); pips.innerHTML = '';
     for (let i = 0; i < Math.max(c.drawsMax, c.drawsLeft); i++) { const p = document.createElement('i'); if (i >= c.drawsLeft) p.className = 'used'; pips.append(p); }
-    $('draw').title = `${c.drawsLeft} draw${c.drawsLeft === 1 ? '' : 's'} left this combat${c.freeDraw ? ' (the next is free: Hot Hand)' : ''}`;
+    $('draw').title = `${c.drawsLeft} draw${c.drawsLeft === 1 ? '' : 's'} left this combat${c.sleeves ? ' (2 chips each: Chips up Sleeves)' : ''}`;
     // partner
     // The seat row: your partner on the left, the team's power strings on the right (solo: just
     // the power strings; nothing to show, no row). Your partner: a tag (who, how many), then
@@ -764,7 +763,8 @@
     $('end').disabled = !mine || !work;
     $('end').classList.toggle('dim', !!(mine && work && !checkTurn().ok));
     $('draw').disabled = !mine;
-    $('drawlabel').textContent = `${c.freeDraw ? 'Draw (free)' : c.drawCost > 1 ? `Draw (costs ${c.drawCost})` : 'Draw'}${c.hand.length >= c.maxHand ? ' · put 1 back' : ''}${c.momentum > 1 ? ' · resets momentum' : ''}`;
+    const backs = Math.max(0, c.hand.length + (c.sleeves ? 2 : 1) - Math.max(c.hand.length, c.maxHand));
+    $('drawlabel').textContent = `${c.sleeves ? 'Draw 2' : 'Draw'}${c.drawCost > 1 ? ` (costs ${c.drawCost})` : ''}${backs ? ` · put ${backs} back` : ''}${c.momentum > 1 ? ' · resets momentum' : ''}`;
     $('undo').disabled = !!c.won || !S.canUndo; // (target beaten: no undoing)
     $('reset').hidden = !changed;
     // Pass: only with exactly one chip selected, and it's in your hand

@@ -159,18 +159,29 @@ test('a rejected turn changes nothing; drawing spends a draw and passes the turn
   assert.equal(r.combat.turn, 'p2');
 });
 
-test('out of draws ends the run (unless Second Wind); Hot Hand\'s first draw is free', () => {
+test('out of draws ends the run (unless Second Wind); Chips up Sleeves draws 2', () => {
   const r = room('solo');
   r.combat.drawsLeft = 0;
   g.draw(r, 'p1');
   assert.equal(r.phase, 'over');
   assert.equal(r.result, 'defeat');
   const r2 = room('solo', 2);
-  r2.rack = ['secondwind', 'hothand'];
+  r2.rack = ['secondwind', 'sleeves'];
   g.startCombat(r2);
-  const d = r2.combat.drawsLeft;
+  const d = r2.combat.drawsLeft, h = r2.combat.hands.p1.length;
   g.draw(r2, 'p1');
-  assert.equal(r2.combat.drawsLeft, d, 'free');
+  assert.equal(r2.combat.drawsLeft, d - 1, 'one draw');
+  assert.equal(r2.combat.hands.p1.length, h + 2, '2 chips');
+  assert.equal(r2.combat.putBackN, Math.max(0, h + 2 - g.MAX_HAND), 'past the max hand: put the extra back');
+  r2.combat.putBack = null; r2.combat.putBackN = 0;
+  // at the max hand: put both back, one at a time, then the turn passes
+  r2.combat.turn = 'p1'; r2.combat.hands.p1 = r2.combat.pile.splice(0, g.MAX_HAND);
+  g.draw(r2, 'p1');
+  assert.equal(r2.combat.putBack, 'p1'); assert.equal(r2.combat.putBackN, 2);
+  assert.ok(g.putBack(r2, 'p1', r2.combat.hands.p1[0]));
+  assert.equal(r2.combat.putBack, 'p1', 'one more');
+  assert.ok(g.putBack(r2, 'p1', r2.combat.hands.p1[0]));
+  assert.equal(r2.combat.putBack, null); assert.equal(r2.combat.hands.p1.length, g.MAX_HAND);
   r2.combat.drawsLeft = 0;
   g.draw(r2, 'p1');
   assert.equal(r2.phase, 'combat', 'Second Wind');
@@ -1106,6 +1117,8 @@ test('max hand power strings: Open House, Deep Pockets, Trophy Case', () => {
   g.winCombat(r);
   assert.equal(r.bossesBeaten, 4);
   assert.equal(g.snapshot(r, 'p1').trophies, 3);
+  r.phase = 'shop'; g.next(r, 'p1');
+  assert.equal(r.combat.hands.p1.length, g.HAND + 3, 'Trophy Case: a bigger starting hand too');
 });
 
 test('Big Catch: +1 max hand for each big flush played since you got it', () => {

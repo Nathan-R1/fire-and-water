@@ -28,6 +28,8 @@ const serviceDeal = (room) => Cat.SERVICE_DEAL + Math.max(0, maxHand(room)
   - (has(room, 'openhouse') && room.combat ? room.combat.board.length : 0) - MAX_HAND);
 const catches = (room) => Math.max(0, (room.counts.bigflush || 0) - (room.catchAt || 0));
 const trophies = (room) => Math.max(0, room.bossesBeaten - (room.trophyAt || 0));
+// the starting hand: 14 (Trophy Case: +1 a boss beaten since you got it); a played-out hand refills to it too
+const startHand = (room) => HAND + (has(room, 'trophycase') ? trophies(room) : 0);
 const rackSlots = (room) => bagRule(room, 'rack') || Cat.RACK_SLOTS;
 const hard = (room, id) => Cat.atLeast(room.diff, id); // difficulty: this level or above
 const targetOf = (room) => Cat.target(room.ante, room.blind, room.diff);
@@ -121,11 +123,12 @@ function startCombat(room) {
   // random pick, as the pile is already shuffled); the rest of each hand from the pile.
   // (Spotlight: every enhanced chip counts as Starting)
   const isStarter = (ch) => ch.enh === 'starting' || (has(room, 'spotlight') && !!ch.enh);
-  const starters = pile.filter((id) => isStarter(room.chips[id])).slice(0, HAND * room.roles.length);
+  const size = startHand(room);
+  const starters = pile.filter((id) => isStarter(room.chips[id])).slice(0, size * room.roles.length);
   const offset = Math.floor(room.rand() * room.roles.length);
   starters.forEach((id, i) => hands[room.roles[(i + offset) % room.roles.length]].push(id));
   for (const id of starters) pile.splice(pile.indexOf(id), 1);
-  for (const r of room.roles) hands[r].push(...pile.splice(0, HAND - hands[r].length));
+  for (const r of room.roles) hands[r].push(...pile.splice(0, size - hands[r].length));
   let draws = bagRule(room, 'draws') || Cat.drawsFor(room.ante);
   if (has(room, 'deeppockets')) draws = Math.max(1, draws - DEEP_POCKETS); // Deep Pockets
   // Diamond Spike: a draw less for everything bought in the shop (at least 1 left)
@@ -138,13 +141,14 @@ function startCombat(room) {
   room.combat = {
     target: targetOf(room), drawsLeft: draws, drawsMax: draws,
     pile, hands, board: [], score: 0, momentum: 1, turn: first, turnNo: 0,
-    passesLeft: PASSES, freeDraw: has(room, 'hothand'), recycled: false,
+    passesLeft: PASSES, recycled: false,
     secondWind: has(room, 'secondwind'), played: new Set(),
     used: [],    // action chips used up this combat (back in the bag next combat)
     scout: null, // { role, ids }: Scout's top 5, waiting for its player to take one
     counts: {},  // meld type -> played this combat (the power strings that grow within a combat)
     counted: {}, // meld type -> chip ids already in a counted meld of that type this combat (each chip counts once)
-    putBack: null, // role: drew at the max hand size, must put a chip back before the turn passes
+    putBack: null, // role: drew past the max hand size, must put chips back before the turn passes
+    putBackN: 0, // how many still to put back
   };
   room.phase = 'combat';
   room.shop = null;
@@ -249,7 +253,7 @@ function endTurn(room, role, after) {
   if (c.score >= c.target) return winCombat(room), true;
   // played out your hand (down to 2 or fewer with Encore): a fresh 14 (free: no draw spent, Momentum kept)
   if (c.hands[role].length <= (has(room, 'encore') ? 2 : 0) && c.pile.length) {
-    const got = c.pile.splice(0, HAND - c.hands[role].length);
+    const got = c.pile.splice(0, startHand(room) - c.hands[role].length);
     c.hands[role].push(...got);
     ev(room, 'refilled', { role, count: got.length });
   } else if (room.mode === 'solo' && c.pile.length && c.hands[role].length < maxHand(room)) {
@@ -267,22 +271,23 @@ function draw(room, role) {
   if (!myTurn(room, role) || room.combat.scout) return false;
   const c = room.combat;
   if (!c.pile.length) { lose(room, 'The bag is empty'); return true; }
-  if (c.freeDraw) c.freeDraw = false; // Hot Hand
-  else {
-    if (!spendDraw(room)) return true;
-    // The Miser: a draw costs 2 (with just 1 left, it takes the last one)
-    if (bossActive(room) === 'miser' && c.drawsLeft > 0) c.drawsLeft--;
-  }
-  const full = c.hands[role].length >= maxHand(room);
-  const got = c.pile.shift();
-  c.hands[role].push(got);
+  if (!spendDraw(room)) return true;
+  // The Miser: a draw costs 2 (with just 1 left, it takes the last one)
+  if (bossActive(room) === 'miser' && c.drawsLeft > 0) c.drawsLeft--;
+  // Chips up Sleeves: 2 chips a draw. Past the max hand (or past the hand you had, if that was
+  // already over it): put that many back
+  const had = c.hands[role].length;
+  const got = c.pile.splice(0, has(room, 'sleeves') ? 2 : 1);
+  c.hands[role].push(...got);
+  const over = Math.max(0, c.hands[role].length - Math.max(had, maxHand(room)));
+  const full = over > 0;
   const lost = c.momentum > 1;
   // a draw resets Momentum to ×1 (Steady Hands: halves what it had gained)
   c.momentum = has(room, 'steadyhands') ? Math.round((1 + (c.momentum - 1) / 2) * 10) / 10 : 1;
   // the score shown drops with the Momentum: the board as it stands
   if (lost) c.score = Math.round(Chips.scoreBoard(c.board.map((m) => m.map((id) => room.chips[id])), rules(room)) * c.momentum);
-  ev(room, 'drew', { role, chip: got, lostMomentum: lost, momentum: c.momentum, putBack: full, score: c.score });
-  if (full) c.putBack = role; // the turn passes once they've put one back
+  ev(room, 'drew', { role, chip: got[got.length - 1], chips: got, lostMomentum: lost, momentum: c.momentum, putBack: full, score: c.score });
+  if (full) { c.putBack = role; c.putBackN = over; } // the turn passes once they've put them back
   else nextTurn(room);
   return true;
 }
@@ -295,8 +300,9 @@ function putBack(room, role, id) {
   if (i < 0) return false;
   c.hands[role].splice(i, 1);
   c.pile.splice(Math.floor(room.rand() * (c.pile.length + 1)), 0, id);
-  c.putBack = null;
   ev(room, 'putback', { role });
+  if (--c.putBackN > 0) return true; // (Chips up Sleeves: another to go)
+  c.putBack = null;
   nextTurn(room);
   return true;
 }
@@ -771,7 +777,7 @@ function setBot(room, role, on) {
     p.bot = false;
     const c = room.combat;
     if (room.phase === 'combat') {
-      if (c.putBack === other) putBack(room, other, c.hands[other][c.hands[other].length - 1]);
+      while (c.putBack === other) putBack(room, other, c.hands[other][c.hands[other].length - 1]);
       if (c.turn === other) c.turn = role;
     }
   }
@@ -843,9 +849,9 @@ function leave(room, socketId) {
   for (const r of room.roles) {
     if (room.players[r].socketId !== socketId) continue;
     room.players[r].socketId = null;
-    // gone while owing a put-back: the chip they just drew goes back for them
+    // gone while owing a put-back: the chips they just drew go back for them
     const c = room.combat;
-    if (room.phase === 'combat' && c.putBack === r) putBack(room, r, c.hands[r][c.hands[r].length - 1]);
+    while (room.phase === 'combat' && c.putBack === r) putBack(room, r, c.hands[r][c.hands[r].length - 1]);
   }
   // it was their turn and their partner is still here: hand it over
   if (room.phase === 'combat' && !seated(room, room.combat.turn)) {
@@ -892,7 +898,7 @@ function snapshot(room, role) {
       scout: c.scout && c.scout.role === role ? c.scout.ids.map(chip) : null,
       explode: c.explode === role,
       putBack: c.putBack, maxHand: maxHand(room), counts: { ...c.counts },
-      off: c.off || null, freeDraw: c.freeDraw, drawCost: bossActive(room) === 'miser' ? 2 : 1, canRecycle: has(room, 'recycler') && !c.recycled,
+      off: c.off || null, putBackN: c.putBackN || 0, sleeves: has(room, 'sleeves'), drawCost: bossActive(room) === 'miser' ? 2 : 1, canRecycle: has(room, 'recycler') && !c.recycled,
     };
   }
   if (room.shop) {
