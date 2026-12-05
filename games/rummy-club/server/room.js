@@ -8,7 +8,7 @@ const Cat = require('../shared/catalogue');
 const { rng } = require('./rng');
 const Bot = require('./bot');
 
-const PROTOCOL = 13;
+const PROTOCOL = 14;
 const ROLES = ['p1', 'p2'];
 const HAND = 14;
 const MAX_HAND = 15; // draw at (or over) this and you put a chip back in the bag after
@@ -520,8 +520,12 @@ function dropPower(room, id) {
 }
 // (Creative: no Remove, ever)
 // Each deals its own 14 random chips from the bag to pick from, fixed for the visit.
-const offerServices = (room) => shuffle(room, Cat.SERVICES.map((x) => x.id).filter((id) => !(id === 'remove' && bagRule(room, 'noRemove')))).slice(0, 2)
-  .map((id) => ({ id, used: false, deal: shuffle(room, room.bag.slice()).slice(0, serviceDeal(room)), ...(id === 'enhance' ? { enh: offerEnh(room) } : {}) }));
+// Morph (rare) takes the second service's place 1 time in 10.
+const offerServices = (room) => {
+  const ids = shuffle(room, Cat.SERVICES.filter((x) => !x.rare).map((x) => x.id).filter((id) => !(id === 'remove' && bagRule(room, 'noRemove')))).slice(0, 2);
+  if (ids.length === 2 && room.rand() < Cat.MORPH_CHANCE) ids[1] = 'morph';
+  return ids.map((id) => ({ id, used: false, deal: shuffle(room, room.bag.slice()).slice(0, serviceDeal(room)), ...(id === 'enhance' ? { enh: offerEnh(room) } : {}) }));
+};
 
 function openShop(room) {
   room.shopsOpened++;
@@ -658,6 +662,7 @@ function service(room, role, msg) {
   const offer = room.shop.services[msg.i];
   if (!offer || offer.used) return false;
   const sv = Cat.SERVICE_BY_ID[offer.id];
+  if (sv && sv.id === 'morph') return morph(room, role, offer, sv, msg.changes);
   const ch = room.chips[msg.id];
   if (!sv || !ch || !room.bag.includes(ch.id) || !(offer.deal || []).includes(ch.id) || !canPay(room, sv.cost)) return false;
   switch (sv.id) {
@@ -678,6 +683,24 @@ function service(room, role, msg) {
   room.spike++;
   offer.used = true;
   ev(room, 'service', { role, kind: sv.id, chip: { ...ch }, enh: sv.id === 'enhance' ? msg.arg : null });
+  return true;
+}
+
+// Morph: changes { chipId: 1 | -1 } for chips in its deal (at least one), all at once.
+function morph(room, role, offer, sv, changes) {
+  if (!changes || typeof changes !== 'object' || !canPay(room, sv.cost)) return false;
+  const list = Object.entries(changes).map(([id, dir]) => [Number(id), dir]);
+  if (!list.length || list.some(([id, dir]) => (dir !== 1 && dir !== -1) || !offer.deal.includes(id) || !room.bag.includes(id))) return false;
+  const chips = list.map(([id, dir]) => {
+    const ch = room.chips[id], now = Cat.morphed(ch, dir);
+    for (const k of Object.keys(ch)) delete ch[k]; // (in place: the chip stays the same object)
+    Object.assign(ch, now);
+    return { ...ch };
+  });
+  pay(room, sv.cost);
+  room.spike++;
+  offer.used = true;
+  ev(room, 'service', { role, kind: 'morph', chip: chips[0], chips });
   return true;
 }
 
