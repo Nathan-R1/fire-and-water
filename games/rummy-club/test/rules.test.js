@@ -620,6 +620,8 @@ test('the table\'s +mult power strings: +mult to every meld while their test hol
   assert.equal(m(['natural'], t()), 5); assert.equal(m(['natural'], t({ board: [[ch(4, 'b'), W(), ch(6, 'b')]] })), 0, 'a wild on the board');
   assert.equal(m(['blackhand'], t({ hand: [ch(3, 'k'), ch(9, 'k')] })), 10);
   assert.equal(m(['blackhand'], t({ hand: [ch(3, 'k'), W()] })), 0, 'a wild isn\'t black');
+  assert.equal(m(['blackhand'], t({ hand: [ch(3, 'k'), { id: id++, n: null, c: null, brick: true }, { id: id++, n: null, c: null, action: 'tutor' }] })), 10, 'bricks and action chips don\'t count');
+  assert.equal(m(['blackhand'], t({ hand: [ch(3, 'k'), ch(3, 'r')] })), 0, 'a red chip');
   assert.equal(m(['lightload'], t({ hand: [1, 2, 3, 4].map((n) => ch(n, 'r')) })), 10);
   assert.equal(m(['lightload'], t({ hand: [1, 2, 3, 4, 5].map((n) => ch(n, 'r')) })), 0);
   assert.equal(m(['stockpile'], t({ board: board(3) })), 2, '9 chips'); assert.equal(m(['stockpile'], t({ board: board(7) })), 6, '21 chips: +2 +2×2');

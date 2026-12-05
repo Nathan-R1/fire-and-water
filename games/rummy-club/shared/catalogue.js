@@ -38,7 +38,7 @@
     { id: 'quiettable', rarity: 'common', cost: 4, icon: '🪑', name: 'Quiet Table', desc: '+5 mult to every meld while there are fewer than 4 melds on the board.' },
     { id: 'roomtospare', rarity: 'common', cost: 4, icon: '🔲', name: 'Room to Spare', desc: '+5 mult to every meld while you have a free power string slot.' },
     { id: 'natural', rarity: 'common', cost: 4, icon: '🌿', name: 'Natural', desc: '+5 mult to every meld while there are no wilds on the board.' },
-    { id: 'blackhand', rarity: 'uncommon', cost: 5, icon: '♠', name: 'Black Hand', desc: '+10 mult to every meld while your hand holds only black chips.' },
+    { id: 'blackhand', rarity: 'uncommon', cost: 5, icon: '♠', name: 'Black Hand', desc: '+10 mult to every meld while your hand holds only black chips (bricks and action chips don\'t count).' },
     { id: 'lightload', rarity: 'uncommon', cost: 5, icon: '🪶', name: 'Light Load', desc: '+10 mult to every meld while you hold fewer than 5 chips.' },
     { id: 'stockpile', rarity: 'uncommon', cost: 5, icon: '📦', name: 'Stockpile', desc: '+2 mult to every meld, +2 more for every 10 chips on the board.' },
     { id: 'lonewolf', rarity: 'uncommon', cost: 5, icon: '🐺', name: 'Lone Wolf', desc: '+10 mult to every meld while there are 2 or fewer melds on the board.' },
