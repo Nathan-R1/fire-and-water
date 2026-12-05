@@ -632,6 +632,7 @@
       var bagRule = (room, key) => (Cat.BAG_BY_ID[room.bagType] || {})[key];
       var maxHand = (room) => (bagRule(room, "maxHand") || MAX_HAND) + (has(room, "biggrip") ? 2 : 0) + (has(room, "openhouse") && room.combat ? room.combat.board.length : 0) + (has(room, "deeppockets") ? DEEP_POCKETS : 0) + (has(room, "trophycase") ? trophies(room) : 0) + (has(room, "bigcatch") ? catches(room) : 0);
       var DEEP_POCKETS = 6;
+      var serviceDeal = (room) => Cat.SERVICE_DEAL + Math.max(0, maxHand(room) - (has(room, "openhouse") && room.combat ? room.combat.board.length : 0) - MAX_HAND);
       var catches = (room) => Math.max(0, (room.counts.bigflush || 0) - (room.catchAt || 0));
       var trophies = (room) => Math.max(0, room.bossesBeaten - (room.trophyAt || 0));
       var rackSlots = (room) => bagRule(room, "rack") || Cat.RACK_SLOTS;
@@ -1105,7 +1106,7 @@
         delete room.glass[id];
         delete room.powerAt[id];
       }
-      var offerServices = (room) => shuffle(room, Cat.SERVICES.map((x) => x.id).filter((id) => !(id === "remove" && bagRule(room, "noRemove")))).slice(0, 2).map((id) => ({ id, used: false, deal: shuffle(room, room.bag.slice()).slice(0, Cat.SERVICE_DEAL), ...id === "enhance" ? { enh: offerEnh(room) } : {} }));
+      var offerServices = (room) => shuffle(room, Cat.SERVICES.map((x) => x.id).filter((id) => !(id === "remove" && bagRule(room, "noRemove")))).slice(0, 2).map((id) => ({ id, used: false, deal: shuffle(room, room.bag.slice()).slice(0, serviceDeal(room)), ...id === "enhance" ? { enh: offerEnh(room) } : {} }));
       function openShop(room) {
         room.shopsOpened++;
         const creative = bagRule(room, "firstShop") === "levelups" && room.shopsOpened === 1;

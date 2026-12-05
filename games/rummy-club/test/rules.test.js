@@ -997,6 +997,10 @@ test('shop services deal 14 random chips to pick from, fixed for the visit; Dupl
     assert.equal(new Set(o.deal).size, o.deal.length, 'no repeats');
     assert.ok(o.deal.every((id) => r.bag.includes(id)), 'from the bag');
   }
+  // a bigger max hand deals more: Deep Pockets +6
+  r.rack.push('deeppockets'); g.reroll(r, 'p1');
+  assert.ok(r.shop.services.every((x) => x.deal.length === Cat.SERVICE_DEAL + 6), 'Deep Pockets deals 20');
+  r.rack.pop(); g.reroll(r, 'p1');
   const o = r.shop.services[0];
   const snap = JSON.stringify(o.deal);
   assert.equal(JSON.stringify(g.snapshot(r, 'p1').shop.services[0].deal), snap, 'sent to the client');

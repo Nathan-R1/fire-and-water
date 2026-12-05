@@ -22,6 +22,10 @@ const maxHand = (room) => (bagRule(room, 'maxHand') || MAX_HAND)
   + (has(room, 'trophycase') ? trophies(room) : 0) // Trophy Case: +1 a boss beaten since you got it
   + (has(room, 'bigcatch') ? catches(room) : 0); // Big Catch: +1 a big flush played since you got it
 const DEEP_POCKETS = 6;
+// a shop service's deal: 14, and 1 more for each chip of max hand above the usual 15 (Big
+// Bag, Big Grip, Deep Pockets, Trophy Case, Big Catch; not Open House, as there's no board in the shop)
+const serviceDeal = (room) => Cat.SERVICE_DEAL + Math.max(0, maxHand(room)
+  - (has(room, 'openhouse') && room.combat ? room.combat.board.length : 0) - MAX_HAND);
 const catches = (room) => Math.max(0, (room.counts.bigflush || 0) - (room.catchAt || 0));
 const trophies = (room) => Math.max(0, room.bossesBeaten - (room.trophyAt || 0));
 const rackSlots = (room) => bagRule(room, 'rack') || Cat.RACK_SLOTS;
@@ -478,7 +482,7 @@ function dropPower(room, id) {
 // (Creative: no Remove, ever)
 // Each deals its own 14 random chips from the bag to pick from, fixed for the visit.
 const offerServices = (room) => shuffle(room, Cat.SERVICES.map((x) => x.id).filter((id) => !(id === 'remove' && bagRule(room, 'noRemove')))).slice(0, 2)
-  .map((id) => ({ id, used: false, deal: shuffle(room, room.bag.slice()).slice(0, Cat.SERVICE_DEAL), ...(id === 'enhance' ? { enh: offerEnh(room) } : {}) }));
+  .map((id) => ({ id, used: false, deal: shuffle(room, room.bag.slice()).slice(0, serviceDeal(room)), ...(id === 'enhance' ? { enh: offerEnh(room) } : {}) }));
 
 function openShop(room) {
   room.shopsOpened++;

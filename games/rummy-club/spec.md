@@ -202,8 +202,9 @@ to set later.
   tap the title to switch between what's left in the bag and the full bag (every chip,
   in play or not).
 - **Services** (2 of these on offer each shop). Each deals 14 random chips from the bag
-  (Balatro-style) and you pick one of those. The deal is fixed for the visit: closing and
-  reopening a service shows the same 14. A reroll deals again.
+  (Balatro-style), 1 more for each chip of max hand above 15 (e.g. 20 with Deep Pockets), and
+  you pick one of those. The deal is fixed for the visit: closing and
+  reopening a service shows the same deal. A reroll deals again.
 
 | Service | Cost | Effect |
 |---|---|---|
