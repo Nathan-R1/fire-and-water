@@ -349,7 +349,7 @@ function useAction(room, role, msg) {
       for (const x of ids) c.pile.splice(Math.floor(room.rand() * (c.pile.length + 1)), 0, x);
       break;
     }
-    case 'stoke': c.momentum = Math.round((c.momentum + 0.3) * 10) / 10; break;
+    case 'stoke': c.momentum = Math.round((c.momentum + 0.5) * 10) / 10; break;
     case 'clone': {
       const t = room.chips[msg.target];
       if (!others([msg.target]) || t.action) return false;
