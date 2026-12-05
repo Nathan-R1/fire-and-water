@@ -1042,7 +1042,8 @@
     const sv = sh.services.length ? section('Services') : null;
     sh.services.forEach((o, i) => {
       const x = RCCatalogue.SERVICE_BY_ID[o.id];
-      const desc = o.enh ? `${x.desc} On offer: ${o.enh.map((e) => `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}`).join(' or ')}.` : x.desc;
+      const names = (list) => list.map((e) => `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}`).join(' or ');
+      const desc = o.enh ? `${x.desc} On offer: ${names(o.enh)}${o.enhAction && o.enhAction.length ? `; for an action chip, ${names(o.enhAction)}` : ''}.` : x.desc;
       offer(sv, x.icon, x.name, cost(x.cost), { key: `svc${i}`, price: x.cost, done: o.used ? 'Used' : null, tap: () => useService(i), hold: () => showInfo(x.icon, x.name, 'service', `${desc} Pick from ${o.deal.length} random chips from your bag (the same ones each time you open it).`, '') });
     });
 
@@ -1126,14 +1127,15 @@
     const verbs = { remove: 'take out of the bag for good', duplicate: 'copy', enhance: 'enhance' };
     const ok = {
       remove: () => (S.bag.length <= S.minBag ? `The bag can't go under ${S.minBag} chips` : null),
-      enhance: (ch) => (o.enh.some((e) => RCCatalogue.enhFits(e, ch)) ? null : ch.action ? 'Action chips take Starting or an action enhancement (Replay, Fire, Exploding, Growth)' : 'That\'s for action chips only'),
+      enhance: (ch) => (enhFor(ch).length ? null : 'Nothing on offer fits that chip'),
     }[o.id];
+    const enhFor = (ch) => ((ch.action ? o.enhAction : o.enh) || []).filter((e) => RCCatalogue.enhFits(e, ch));
     const deal = (o.deal || []).map((id) => S.bag.find((c) => c.id === id)).filter(Boolean);
     pickChip(`${x.icon} ${x.name}: tap one of these ${deal.length} to ${verbs[o.id]} · hold to see it`, deal, (id) => {
       const ch = S.bag.find((c) => c.id === id);
       const why = ok && ok(ch);
       if (why) return flash(why, 2500);
-      if (o.id === 'enhance') return pickFrom(`${x.icon} Enhance with…`, o.enh.filter((e) => RCCatalogue.enhFits(e, ch)).map((e) => ({ label: `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}: ${ENH_BY_ID[e].desc}`, value: e })), (e) => send(id, e));
+      if (o.id === 'enhance') return pickFrom(`${x.icon} Enhance with…`, enhFor(ch).map((e) => ({ label: `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}: ${ENH_BY_ID[e].desc}`, value: e })), (e) => send(id, e));
       send(id);
     });
   }

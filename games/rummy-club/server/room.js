@@ -515,7 +515,15 @@ function addPower(room, id, flags = {}) {
   if (Chips.EFFECTS[id]) room.powerAt[id] = Chips.EFFECTS[id].types.reduce((a, t) => a + (room.counts[t] || 0), 0);
 }
 // Enhance's 2 enhancements: the rare ones (Exploding, Growth) only sometimes in the running
-const offerEnh = (room) => shuffle(room, Cat.ENHANCEMENTS.filter((e) => !e.rare || room.rand() < Cat.RARE_ENH_CHANCE).map((e) => e.id)).slice(0, 2);
+// Enhance's options: 2 for number chips (and wilds) and 2 for action chips, so whichever chip
+// you pick there are 2 that fit it (Starting fits both kinds)
+const offerEnh = (room) => {
+  const pool = Cat.ENHANCEMENTS.filter((e) => !e.rare || room.rand() < Cat.RARE_ENH_CHANCE).map((e) => e.id);
+  const pick = (action) => shuffle(room, pool.filter((id) => Cat.enhFits(id, { action }))).slice(0, 2);
+  return { enh: pick(false), enhAction: pick(true) };
+};
+// the Enhance options for this chip
+const enhFor = (offer, ch) => (ch.action ? offer.enhAction : offer.enh) || [];
 // Two random services, each good for one use; an Enhance comes with its 2 enhancements to choose from.
 // A power string leaves the rack (sold or broken).
 function dropPower(room, id) {
@@ -530,7 +538,7 @@ function dropPower(room, id) {
 const offerServices = (room) => {
   const ids = shuffle(room, Cat.SERVICES.filter((x) => !x.rare).map((x) => x.id).filter((id) => !(id === 'remove' && bagRule(room, 'noRemove')))).slice(0, 2);
   if (ids.length === 2 && room.rand() < Cat.MORPH_CHANCE) ids[1] = 'morph';
-  return ids.map((id) => ({ id, used: false, deal: shuffle(room, room.bag.slice()).slice(0, serviceDeal(room)), ...(id === 'enhance' ? { enh: offerEnh(room) } : {}) }));
+  return ids.map((id) => ({ id, used: false, deal: shuffle(room, room.bag.slice()).slice(0, serviceDeal(room)), ...(id === 'enhance' ? offerEnh(room) : {}) }));
 };
 
 function openShop(room) {
@@ -679,7 +687,7 @@ function service(room, role, msg) {
     // (a copy doesn't keep Starting: no stacking up guaranteed wilds in the opening hand)
     case 'duplicate': room.bag.push(newChip(room, { n: ch.n, c: ch.c, wild: ch.wild, enh: ch.enh === 'starting' ? null : ch.enh, action: ch.action, plus: ch.plus || 0 }).id); break;
     case 'enhance':
-      if (!offer.enh.includes(msg.arg)) return false;
+      if (!enhFor(offer, ch).includes(msg.arg)) return false;
       if (!Cat.enhFits(msg.arg, ch)) return false; // action chips: Starting or an action one; the rest: not those
       ch.enh = msg.arg;
       break;
