@@ -1012,7 +1012,7 @@
     sh.services.forEach((o, i) => {
       const x = RCCatalogue.SERVICE_BY_ID[o.id];
       const desc = o.enh ? `${x.desc} On offer: ${o.enh.map((e) => `${ENH_BY_ID[e].icon} ${ENH_BY_ID[e].name}`).join(' or ')}.` : x.desc;
-      offer(sv, x.icon, x.name, cost(x.cost), { key: `svc${i}`, price: x.cost, done: o.used ? 'Used' : null, tap: () => useService(i), hold: () => showInfo(x.icon, x.name, 'service', `${desc} Pick from ${RCCatalogue.SERVICE_DEAL} random chips from your bag (the same ones each time you open it).`, '') });
+      offer(sv, x.icon, x.name, cost(x.cost), { key: `svc${i}`, price: x.cost, done: o.used ? 'Used' : null, tap: () => useService(i), hold: () => showInfo(x.icon, x.name, 'service', `${desc} Pick from ${o.deal.length} random chips from your bag (the same ones each time you open it).`, '') });
     });
 
     const end = h('div', undefined, el, 'shopfoot');

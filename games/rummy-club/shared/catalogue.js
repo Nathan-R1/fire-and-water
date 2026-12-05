@@ -171,7 +171,7 @@
   const REROLL = { cost: 2 };
   // a bag's starter pack (see BAGS' starter): free, in the first shop's power string row
   const STARTER = { name: 'Starter pack', icon: '🎁', desc: 'Free: pick one of these power strings to start the run with.' };
-  // each service deals this many random chips from the bag to pick from (Balatro-style), the
+  // each service deals this many random chips (more with a bigger max hand) from the bag to pick from (Balatro-style), the
   // same deal however often you open it; a reroll deals again
   const SERVICE_DEAL = 14;
 
