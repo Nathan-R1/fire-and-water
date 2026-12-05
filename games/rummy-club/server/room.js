@@ -72,6 +72,8 @@ function createRoom(code, { mode = 'coop', seed = (Math.random() * 2 ** 32) >>> 
     const w = { id: nextId(), n: null, c: null, wild: true, enh: 'starting', timer: true };
     room.chips[w.id] = w; room.bag.push(w.id);
   } else room.bag.filter((id) => room.chips[id].wild).slice(0, roles.length).forEach((id) => { room.chips[id].enh = 'starting'; });
+  // a bag's own opening power string (Black Bag: Colour Blind, so it can make sets)
+  if (bagRule(room, 'power')) addPower(room, bagRule(room, 'power'));
   // Antes 1–3: normal bosses, no repeats; the last ante: a final boss
   const normal = shuffle(room, Cat.BOSSES.filter((b) => !b.final).map((b) => b.id));
   const final = Cat.BOSSES.filter((b) => b.final).map((b) => b.id);

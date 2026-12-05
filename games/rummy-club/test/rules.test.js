@@ -858,6 +858,8 @@ test('starting bags: picked when hosting, kept for a new run', () => {
   assert.equal(black.filter((c) => c.wild).length, 0, 'no wilds');
   assert.equal(black.filter((c) => c.brick).length, 2, '2 bricks');
   assert.equal(g.rackSlots(make('black')), 4, 'one slot fewer');
+  assert.deepEqual(make('black').rack, ['colorblind'], 'Black Bag starts with Colour Blind');
+  assert.deepEqual(make('classic').rack, [], 'other bags start with none');
   const spl = chipsOf(make('splattered'));
   assert.equal(spl.length, 55, 'Splattered: 54 random chips + the timed Starting wild');
   assert.ok(spl.every((c) => c.wild || (c.n >= 1 && c.n <= 13)), 'no bricks');
