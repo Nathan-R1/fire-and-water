@@ -368,7 +368,7 @@ test('Scout: see the top 5, take 1; End turn and Draw wait until you have', () =
   assert.equal(g.snapshot(r, 'p1').combat.scout, null);
 });
 
-test('Refresh swaps up to 3 chips; Stoke adds 0.3 Momentum; Clone copies a chip for this combat only', () => {
+test('Refresh swaps up to 3 chips; Stoke adds 0.5 Momentum; Clone copies a chip for this combat only', () => {
   const r = room('solo', 32);
   const rf = withAction(r, 'p1', 'refresh');
   const back = r.combat.hands.p1.filter((x) => x !== rf.id).slice(0, 3);
@@ -379,7 +379,7 @@ test('Refresh swaps up to 3 chips; Stoke adds 0.3 Momentum; Clone copies a chip 
   assert.ok(back.every((x) => !r.combat.hands.p1.includes(x) && r.combat.pile.includes(x)), 'what you put back stays in the bag');
   const st = withAction(r, 'p1', 'stoke');
   g.useAction(r, 'p1', { id: st.id });
-  assert.equal(r.combat.momentum, 1.3);
+  assert.equal(r.combat.momentum, 1.5);
   const cl = withAction(r, 'p1', 'clone');
   const src = r.chips[r.combat.hands.p1.find((x) => !r.chips[x].action)];
   g.useAction(r, 'p1', { id: cl.id, target: src.id });
@@ -1281,12 +1281,12 @@ test('action chip enhancements: Replay, Fire, Exploding, Growth', () => {
   assert.ok(Cat.enhFits('fire', act) && !Cat.enhFits('fire', num), 'the action ones: action chips only');
   assert.ok(Cat.enhFits('bonus', num) && !Cat.enhFits('bonus', act), 'the rest: not action chips');
   assert.ok(Cat.enhFits('starting', act) && Cat.enhFits('starting', num), 'Starting: any');
-  // Fire: +0.5 Momentum on top of Stoke's +0.3
+  // Fire: +0.5 Momentum on top of Stoke's +0.5
   let r = room('solo', 60);
   let s = withAction(r, 'p1', 'stoke'); s.enh = 'fire';
   const m = r.combat.momentum;
   assert.ok(g.useAction(r, 'p1', { id: s.id }));
-  assert.equal(r.combat.momentum, Math.round((m + 0.8) * 10) / 10);
+  assert.equal(r.combat.momentum, Math.round((m + 1) * 10) / 10);
   // Replay: the first use goes back in the bag, the second is used up
   r = room('solo', 61);
   s = withAction(r, 'p1', 'stoke'); s.enh = 'replay';

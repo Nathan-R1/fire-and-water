@@ -96,7 +96,7 @@
     { id: 'tutor', cost: 5, icon: '🔎', name: 'Tutor', desc: 'Pick any chip left in the bag and take it into your hand.' },
     { id: 'scout', cost: 4, icon: '🔭', name: 'Scout', desc: 'Look at the top 5 chips of the bag and take 1.' },
     { id: 'refresh', cost: 3, icon: '🔄', name: 'Refresh', desc: 'Put up to 3 chips from your hand back in the bag and draw that many. Select them with it, then Use.' },
-    { id: 'stoke', cost: 4, icon: '🔥', name: 'Stoke', desc: '+0.3 Momentum.' },
+    { id: 'stoke', cost: 4, icon: '🔥', name: 'Stoke', desc: '+0.5 Momentum.' },
     { id: 'clone', cost: 5, icon: '🪞', name: 'Clone', desc: 'A copy of a chip in your hand, for this combat only. Select the chip with it, then Use.' },
   ];
 

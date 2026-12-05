@@ -243,7 +243,7 @@ opening hand). They can't go in melds.
 | 🔎 Tutor | Pick any chip left in the bag and take it into your hand |
 | 🔭 Scout | Look at the top 5 chips of the bag and take 1 (the rest stay on top) |
 | 🔄 Refresh | Put 1–3 chips from your hand back in the bag (anywhere) and draw that many |
-| 🔥 Stoke | +0.3 Momentum |
+| 🔥 Stoke | +0.5 Momentum |
 | 🪞 Clone | A copy of a chip in your hand, for this combat only |
 
 The 👜 Bag button shows what's left in the bag (sorted, never in order), so you can plan.
