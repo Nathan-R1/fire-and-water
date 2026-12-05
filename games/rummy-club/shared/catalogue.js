@@ -132,7 +132,27 @@
     { id: 'remove', cost: 3, icon: '🗑', name: 'Remove', desc: 'Take a chip out of the bag for good.' },
     { id: 'duplicate', cost: 5, icon: '⧉', name: 'Duplicate', desc: 'Add a copy of a chip (it doesn\'t copy Starting).' },
     { id: 'enhance', cost: 5, icon: '✨', name: 'Enhance', desc: 'Give a chip an enhancement (choose 1 of 2).' },
+    { id: 'morph', rare: true, cost: 6, icon: '🧬', name: 'Morph', desc: 'Raise or lower any of the chips dealt by 1. Numbers wrap (13 ↔ 1); bricks, wilds and action chips step along brick, wild, Scout, Tutor, Refresh, Stoke, Clone (and round again).' },
   ];
+  // Morph: a rare service, in place of the second service this often
+  const MORPH_CHANCE = 0.1;
+  // the special chips' ladder for Morph (after Clone comes brick again)
+  const MORPH_LADDER = ['brick', 'wild', 'scout', 'tutor', 'refresh', 'stoke', 'clone'];
+  const morphStep = (ch) => (ch.brick ? 'brick' : ch.wild ? 'wild' : ch.action || null);
+  // a chip raised (dir 1) or lowered (dir -1) by Morph: its new kind, keeping enhancements that
+  // still fit it, Polisher's points and Timer. Returns a new chip object (same id).
+  function morphed(ch, dir) {
+    const out = { ...ch };
+    const step = morphStep(ch);
+    if (!step) { out.n = ((ch.n - 1 + dir + 13) % 13) + 1; return out; }
+    const L = MORPH_LADDER, next = L[(L.indexOf(step) + dir + L.length) % L.length];
+    delete out.brick; delete out.action;
+    out.wild = next === 'wild'; out.n = null; out.c = null;
+    if (next === 'brick') out.brick = true;
+    else if (next !== 'wild') out.action = next;
+    if (out.enh && !enhFits(out.enh, out)) out.enh = null;
+    return out;
+  }
   // Level Up: a shop offer (1 in 4 power string slots), not a power string. Pick a meld
   // type: it's worth +1 mult and +20 points for the rest of the run. Stacks.
   const LEVELUP = { id: 'levelup', cost: 5, icon: '⬆', name: 'Level Up', desc: 'Pick a meld type: +1 mult and +20 points for it, for the rest of the run. You can level the same type again and again.' };
@@ -221,7 +241,7 @@
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   return {
-    PRICES_ON, price, SERVICE_DEAL, STARTER, POWER, LEVELUP, LEVELUP_CHANCE, LEVELALL, LEVELALL_CHANCE, ENHANCEMENTS, enhFits, RARE_ENH_CHANCE, ACTIONS, BOSSES, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK, TIMER,
+    PRICES_ON, price, SERVICE_DEAL, STARTER, POWER, LEVELUP, LEVELUP_CHANCE, LEVELALL, LEVELALL_CHANCE, ENHANCEMENTS, enhFits, RARE_ENH_CHANCE, ACTIONS, BOSSES, MORPH_CHANCE, MORPH_LADDER, morphed, ACTION_BY_ID: byId(ACTIONS), SERVICES, PACK, POWERBAG, BIG_PACK, packCost, BAGS, BAG_BY_ID: byId(BAGS), BRICK, TIMER,
     DIFFICULTIES, DIFF, atLeast, INTEREST, interest, interestMax, LAWN_FINAL, PERMANENT_CHANCE, GLASS_CHANCE, GLASS_LIFE, REROLL, BLINDS, TARGETS, target, drawsFor, DRAWS, REWARD, drawCoins,
     POWER_BY_ID: byId(POWER), ENH_BY_ID: byId(ENHANCEMENTS), BOSS_BY_ID: byId(BOSSES), SERVICE_BY_ID: byId(SERVICES),
     RACK_SLOTS: 5,

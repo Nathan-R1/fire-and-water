@@ -649,6 +649,35 @@ test('Money Talks: +1 point to every meld per coin; Piggy Bank: interest up to +
   assert.equal(Cat.interest(37, Cat.interestMax(['piggybank'])), 7);
 });
 
+test('Morph: a rare service; raise or lower dealt chips by 1 (numbers wrap; specials step brick, wild, Scout…)', () => {
+  const M = Cat.morphed;
+  assert.equal(M(ch(5, 'r'), 1).n, 6); assert.equal(M(ch(5, 'r'), -1).n, 4);
+  assert.equal(M(ch(13, 'b'), 1).n, 1, '13 → 1'); assert.equal(M(ch(1, 'b'), -1).n, 13, '1 → 13');
+  assert.equal(M(ch(13, 'b'), 1).c, 'b', 'keeps its colour');
+  const brick = { id: id++, n: null, c: null, wild: false, enh: null, brick: true };
+  assert.equal(M(brick, 1).wild, true, 'brick ▲ wild'); assert.equal(M(brick, 1).brick, undefined);
+  assert.equal(M(W(), 1).action, 'scout', 'wild ▲ Scout'); assert.equal(M(W(), -1).brick, true, 'wild ▼ brick');
+  assert.equal(M(brick, -1).action, 'clone', 'brick ▼ Clone (round again)');
+  const tutor = { id: id++, n: null, c: null, wild: false, enh: 'replay', action: 'tutor' };
+  assert.equal(M(tutor, -1).action, 'scout'); assert.equal(M(tutor, -1).enh, 'replay', 'an action enhancement stays on an action chip');
+  assert.equal(M({ ...tutor, action: 'scout' }, -1).enh, null, 'but not on a wild');
+  assert.equal(M(W({ enh: 'starting' }), 1).enh, 'starting', 'Starting fits anything');
+  // in the shop: 1 in 10 second services; all changes at once, each chip by 1
+  const r = room('solo', 9);
+  r.phase = 'shop'; r.coins = 50; r.shop = { power: [], flags: [], packs: [], services: [], rerolls: 0, ready: {} };
+  const [a, b, c] = r.bag.filter((i) => r.chips[i].n === 5).map((i) => r.chips[i]);
+  r.shop.services = [{ id: 'morph', used: false, deal: [a.id, b.id] }];
+  assert.equal(g.service(r, 'p1', { i: 0, changes: { [c.id]: 1 } }), false, 'not in its deal');
+  assert.equal(g.service(r, 'p1', { i: 0, changes: { [a.id]: 2 } }), false, 'only by 1');
+  assert.equal(g.service(r, 'p1', { i: 0, changes: {} }), false, 'at least one');
+  assert.ok(g.service(r, 'p1', { i: 0, changes: { [a.id]: 1, [b.id]: -1 } }));
+  assert.equal(a.n, 6); assert.equal(b.n, 4); assert.equal(r.coins, 50 - Cat.price(6));
+  assert.equal(g.service(r, 'p1', { i: 0, changes: { [a.id]: 1 } }), false, 'used up');
+  let morphs = 0;
+  for (let k = 0; k < 600; k++) { g.reroll(r, 'p1'); r.coins = 999; morphs += r.shop.services.filter((x) => x.id === 'morph').length; }
+  assert.ok(morphs > 30 && morphs < 95, `${morphs} in 600`);
+});
+
 test('melds played are counted for the growing power strings, from when you get one', () => {
   const r = room('solo', 42);
   g.addPower(r, 'triplets');

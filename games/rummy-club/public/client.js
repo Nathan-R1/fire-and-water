@@ -4,7 +4,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const { POWER_BY_ID, BOSS_BY_ID, ENH_BY_ID, ACTION_BY_ID, SERVICES, BLINDS, TARGETS } = RCCatalogue;
-  const PROTOCOL = 13;
+  const PROTOCOL = 14;
 
   const params = new URLSearchParams(location.search);
   const code = (params.get('room') || '').toUpperCase();
@@ -953,7 +953,8 @@
     else if (e.type === 'added') html = `${name} added to the bag<br><b>${chipText(e.chip)}</b>`;
     else if (e.type === 'service') {
       const x = RCCatalogue.SERVICE_BY_ID[e.kind];
-      html = `${name} used ${x.icon} ${x.name}<br><b>${e.kind === 'remove' ? 'took out ' : e.kind === 'duplicate' ? 'copied ' : ''}${chipText(e.chip)}</b>`;
+      html = e.kind === 'morph' ? `${name} used ${x.icon} ${x.name}<br><b>${e.chips.length} chip${e.chips.length === 1 ? '' : 's'} changed</b>`
+        : `${name} used ${x.icon} ${x.name}<br><b>${e.kind === 'remove' ? 'took out ' : e.kind === 'duplicate' ? 'copied ' : ''}${chipText(e.chip)}</b>`;
     }
     if (html) { flash(html, 2600); partnerFocus = null; }
   }
@@ -1080,12 +1081,48 @@
     const opts = p.options.map((o, k) => ({ id: -1 - k, ...o })).filter((o) => !(p.got || []).includes(-1 - o.id));
     pickChip(`${RCCatalogue.PACK.icon} ${p.big ? `Big Chip Pack: pick ${left} more` : 'Pick one'} of ${opts.length} for your bag · hold to see what it does`, opts, (id) => { if (left > 1) myPack = i; socket.emit('pick-pack', { i, k: -1 - id }); });
   }
+  // Morph: every chip of its deal with ▲ / ▼ (each by 1 at most), then Morph to change them all.
+  function useMorph(i, o, x) {
+    const deal = sortObjs((o.deal || []).map((id) => S.bag.find((c) => c.id === id)).filter(Boolean));
+    const dirs = {};
+    const draw = () => {
+      $('pickerclose').hidden = false;
+      const n = Object.keys(dirs).length;
+      $('pickertitle').textContent = `${x.icon} Morph: ▲ / ▼ any of these by 1 · ${n} changed`;
+      const box = $('pickerlist'); box.innerHTML = ''; box.classList.add('chips');
+      for (const ch of deal) {
+        const now = dirs[ch.id] ? RCCatalogue.morphed(ch, dirs[ch.id]) : ch;
+        const col = document.createElement('div'); col.className = `morphcol${dirs[ch.id] ? ' changed' : ''}`;
+        const arrow = (t, dir) => {
+          const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+          b.className = dirs[ch.id] === dir ? 'on' : '';
+          b.addEventListener('click', () => { if (dirs[ch.id] === dir) delete dirs[ch.id]; else dirs[ch.id] = dir; draw(); });
+          return b;
+        };
+        col.append(arrow('▲', 1), chipEl(now, { onHold: () => chipInfo(now), onClick: () => chipInfo(now) }), arrow('▼', -1));
+        box.append(col);
+      }
+      const go = document.createElement('button'); go.type = 'button'; go.className = 'primary morphgo';
+      go.textContent = n ? `${x.icon} Morph ${n} chip${n === 1 ? '' : 's'} · 🪙 ${x.cost}` : 'Pick ▲ or ▼ on a chip';
+      go.disabled = !n;
+      go.addEventListener('click', () => {
+        if (x.cost > S.coins) return flash(`Not enough coins: Morph is 🪙 ${x.cost}`, 1600);
+        $('picker').hidden = true; box.classList.remove('chips');
+        socket.emit('service', { i, changes: dirs });
+      });
+      box.append(go);
+      $('picker').hidden = false;
+    };
+    pickArgs = null;
+    draw();
+  }
   // A service: pick a chip from its deal (14 random chips from the bag, the same each time you
   // open it this visit), then (for Enhance) the enhancement.
   function useService(i) {
     const o = S.shop.services[i];
     const x = RCCatalogue.SERVICE_BY_ID[o.id];
     const send = (id, arg) => socket.emit('service', { i, id, arg });
+    if (o.id === 'morph') return useMorph(i, o, x);
     const verbs = { remove: 'take out of the bag for good', duplicate: 'copy', enhance: 'enhance' };
     const ok = {
       remove: () => (S.bag.length <= S.minBag ? `The bag can't go under ${S.minBag} chips` : null),
