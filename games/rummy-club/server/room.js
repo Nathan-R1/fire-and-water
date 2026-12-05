@@ -102,6 +102,7 @@ const table = (room) => {
     board: c ? c.board.map((m) => m.map((id) => room.chips[id])) : [],
     hand: c && c.hands[c.turn] ? c.hands[c.turn].map((id) => room.chips[id]) : [],
     freeSlot: room.rack.length < rackSlots(room),
+    coins: room.coins,
   };
 };
 const rules = (room) => Chips.rulesFor(activeRack(room), bossNow(room), { levels: room.levels, counts: room.counts, at: room.powerAt, combatCounts: room.combat ? room.combat.counts : {} }, table(room));
@@ -430,7 +431,8 @@ function winCombat(room) {
     noReward: hard(room, 'dining') && room.blind === 0,
     drawsLeft: c.drawsLeft,
     draws: Cat.drawCoins(c.drawsLeft, has(room, 'banker')),
-    interest: Cat.interest(room.coins),
+    interest: Cat.interest(room.coins, Cat.interestMax(room.rack)),
+    interestMax: Cat.interestMax(room.rack),
     gold: gold * 2,
   };
   income.held = room.coins; // what the interest was paid on
