@@ -326,6 +326,10 @@
       add('coplay', `<span>${who(e.role)} played ${e.played} chip${e.played === 1 ? '' : 's'}</span><b>+${e.gained.toLocaleString()}</b>`);
       add('conotes', notes.map((n) => `<div>${n}</div>`).join(''));
     }
+    // the growing power strings: how much each grew this combat
+    if (lastWon && lastWon.grew && lastWon.grew.length) {
+      add('conotes', lastWon.grew.map((g) => { const p = POWER_BY_ID[g.id]; return `<div>${p.icon} ${p.name} grew ${g.x !== undefined ? `+${g.by} this round: now ×${g.x}` : `+${g.by} points this round: now +${g.chips}`}</div>`; }).join(''));
+    }
     if (lastWon && lastWon.shattered) add('conotes', `<div>💥 ${lastWon.shattered} glass chip${lastWon.shattered > 1 ? 's' : ''} shattered</div>`);
     lastPlay = null; lastWon = null;
     add('cotitle', '🪙 Cash out');
