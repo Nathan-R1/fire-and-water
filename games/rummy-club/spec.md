@@ -190,7 +190,7 @@ to set later.
   what it does):
   1. 2 random **power strings**; each slot has a 1 in 4 chance to be a **Level Up** instead
      (pick a meld type: +1 mult and +20 points for it for the rest of the run; stacks, no rack slot),
-     or (rare, 1 in 20) a **Level Up All** (cost 12: every meld type +1 level, no rack slot);
+     or (rare, 1 in 20) a **Level Up All** (cost 8: every meld type +1 level, no rack slot);
   2. 2 **packs** (either can come **Big**, 1 in 10: 5 to choose from for 1.5 × the price: a Big Chip Pack picks 2 of them, a Big Power Pack 1), each a **Power Pack** 1 in 5 (cost 5) (pick 1 of 3 power strings rolled like the shop's;
      needs a free slot) or otherwise a **chip pack**: open one and pick 1 of 3 chips for the bag (hold a chip to see what
      it does). Each is an action chip (1 in 4), a wild (1 in 10) or an enhanced number chip;
