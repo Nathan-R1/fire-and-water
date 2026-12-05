@@ -120,7 +120,7 @@
   const LEVELUP = { id: 'levelup', cost: 5, icon: '⬆', name: 'Level Up', desc: 'Pick a meld type: +1 mult and +20 points for it, for the rest of the run. You can level the same type again and again.' };
   const LEVELUP_CHANCE = 0.25;
   // Level Up All: a rare shop offer (1 in 20 power string slots): every meld type +1 level.
-  const LEVELALL = { id: 'levelall', cost: 12, icon: '⏫', name: 'Level Up All', desc: 'Every meld type levels up by 1: +1 mult and +20 points each, for the rest of the run.' };
+  const LEVELALL = { id: 'levelall', cost: 8, icon: '⏫', name: 'Level Up All', desc: 'Every meld type levels up by 1: +1 mult and +20 points each, for the rest of the run.' };
   const LEVELALL_CHANCE = 0.05;
   const PACK = { cost: 4, name: 'Chip Pack', icon: '🎁', desc: 'Pick 1 of 3 special chips to add to the bag.' };
   // Starting bags, picked when hosting. Contents are built in chips.js (startingBag).
