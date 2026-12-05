@@ -35,7 +35,7 @@
     // +mult to every meld, while the table is a certain way
     { id: 'twoup', rarity: 'common', cost: 3, icon: '✌', name: 'Two Up', desc: '+2 mult to every meld.' },
     { id: 'packedhouse', rarity: 'common', cost: 4, icon: '🏘', name: 'Packed House', desc: '+5 mult to every meld while there are 6 or more melds on the board.' },
-    { id: 'quiettable', rarity: 'common', cost: 4, icon: '🪑', name: 'Quiet Table', desc: '+5 mult to every meld while there are fewer than 6 melds on the board.' },
+    { id: 'quiettable', rarity: 'common', cost: 4, icon: '🪑', name: 'Quiet Table', desc: '+5 mult to every meld while there are fewer than 4 melds on the board.' },
     { id: 'roomtospare', rarity: 'common', cost: 4, icon: '🔲', name: 'Room to Spare', desc: '+5 mult to every meld while you have a free power string slot.' },
     { id: 'natural', rarity: 'common', cost: 4, icon: '🌿', name: 'Natural', desc: '+5 mult to every meld while there are no wilds on the board.' },
     { id: 'blackhand', rarity: 'uncommon', cost: 5, icon: '♠', name: 'Black Hand', desc: '+10 mult to every meld while your hand holds only black chips.' },

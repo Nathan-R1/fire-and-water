@@ -42,7 +42,7 @@
   const COND = {
     twoup: () => 2,
     packedhouse: (t) => (t.board.length >= 6 ? 5 : 0),
-    quiettable: (t) => (t.board.length < 6 ? 5 : 0),
+    quiettable: (t) => (t.board.length < 4 ? 5 : 0),
     roomtospare: (t) => (t.freeSlot ? 5 : 0),
     natural: (t) => (allChips(t).some((c) => c.wild) ? 0 : 5),
     blackhand: (t) => (t.hand.every((c) => c.c === 'k' && !c.wild && !c.brick && !c.action) ? 10 : 0),
