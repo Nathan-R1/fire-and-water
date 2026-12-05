@@ -33,13 +33,16 @@
     <div id="rack" title="Power strings: tap one to see what it does"></div>
     <div id="partnerhand" hidden></div>
   </section>
+  <!-- the board area: the bag button floats over its corner (not inside it, so it doesn't scroll with the board) -->
+  <div id="tablewrap">
   <main id="table">
     <div id="turn"></div>
     <div id="cashout" hidden></div>
     <div id="board"></div>
     <div id="msg" hidden></div>
-    <button id="bagbtn" type="button" title="Your bag and power strings" aria-label="Bag">👜</button>
   </main>
+  <button id="bagbtn" type="button" title="Your bag and power strings" aria-label="Bag">👜</button>
+  </div>
   <footer id="tray">
     <div id="peek" hidden></div>
     <div id="hand" title="Your hand: tap chips to select them; swipe left to sort by colour, right by number"></div>
